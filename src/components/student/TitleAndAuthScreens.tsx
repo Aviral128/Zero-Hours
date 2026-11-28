@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  BookOpen,
   CheckCircle2,
   Clock,
   Compass,
@@ -163,6 +164,7 @@ function TitleAmbientCanvas({ reducedMotion }: { reducedMotion: boolean }) {
 export function TitleScreen({ onOpenAdminLogin }: { onOpenAdminLogin: () => void }) {
   const setScreen = useGameStore((s) => s.setScreen);
   const setControlsOpen = useGameStore((s) => s.setControlsOpen);
+  const setRulesOpen = useGameStore((s) => s.setRulesOpen);
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
   const settings = useGameStore((s) => s.settings);
   const updateSettings = useGameStore((s) => s.updateSettings);
@@ -374,6 +376,20 @@ export function TitleScreen({ onOpenAdminLogin }: { onOpenAdminLogin: () => void
             <KeyRound className="w-5 h-5" />
             <span>Operator Login</span>
             <ArrowRight className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onMouseEnter={() => soundEngine.playMenuHover()}
+            onClick={() => {
+              soundEngine.unlockNow();
+              soundEngine.playMenuConfirm();
+              setRulesOpen(true);
+            }}
+            className="w-64 sm:w-auto px-6 py-4 rounded-xl chrono-btn-ghost border-[#00F0FF]/40 hover:border-[#00F0FF] text-[#F5F8FC] text-base font-semibold whitespace-nowrap shrink-0 flex items-center justify-center gap-2"
+          >
+            <BookOpen className="w-4 h-4 text-[#00F0FF]" />
+            <span>Rules</span>
           </button>
 
           <button

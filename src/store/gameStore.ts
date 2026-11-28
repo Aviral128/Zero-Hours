@@ -42,6 +42,7 @@ interface GameStoreState {
   journalOpen: boolean;
   settingsOpen: boolean;
   controlsOpen: boolean;
+  rulesOpen: boolean;
   accessibilityOpen: boolean;
   toastBanner: string | null;
   adminBroadcast: AdminBroadcastNotice | null;
@@ -65,6 +66,7 @@ interface GameStoreState {
   setJournalOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setControlsOpen: (open: boolean) => void;
+  setRulesOpen: (open: boolean) => void;
   setAccessibilityOpen: (open: boolean) => void;
   showToast: (msg: string) => void;
   setAdminBroadcast: (notice: AdminBroadcastNotice | null) => void;
@@ -108,6 +110,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   journalOpen: false,
   settingsOpen: false,
   controlsOpen: false,
+  rulesOpen: false,
   accessibilityOpen: false,
   toastBanner: null,
   adminBroadcast: null,
@@ -530,6 +533,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       settingsOpen: false,
       accessibilityOpen: false,
       controlsOpen: false,
+      rulesOpen: false,
       journalOpen: false,
       screen: 'TITLE',
     });
@@ -538,6 +542,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setJournalOpen: (journalOpen) => set({ journalOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setControlsOpen: (controlsOpen) => set({ controlsOpen }),
+  setRulesOpen: (rulesOpen) => set({ rulesOpen }),
   setAccessibilityOpen: (accessibilityOpen) => set({ accessibilityOpen }),
 
   showToast: (toastBanner) => {

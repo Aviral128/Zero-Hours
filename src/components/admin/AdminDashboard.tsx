@@ -12,6 +12,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   Layers,
   Lock,
@@ -162,7 +163,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [loginSubmitting, setLoginSubmitting] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>('OVERVIEW');
-  const [toast, setToast] = useState<{ kind: 'INFO' | 'SUCCESS' | 'ERROR'; text: string } | null>(null);
+  const [toasts, setToasts] = useState<
+    Array<{ id: string; kind: 'INFO' | 'SUCCESS' | 'ERROR'; text: string; ts: string }>
+  >([]);
   const [loading, setLoading] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -261,15 +264,18 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   // Operator X-Ray modal target
   const [xrayStudentId, setXrayStudentId] = useState<number | null>(null);
 
-  const notify = useCallback((kind: 'INFO' | 'SUCCESS' | 'ERROR', text: string) => {
-    setToast({ kind, text });
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(t);
-  }, [toast]);
+  const notify = useCallback((kind: 'INFO' | 'SUCCESS' | 'ERROR', text: string) => {
+    const id = `adm_toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setToasts((prev) => [...prev.slice(-3), { id, kind, text, ts }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 5500);
+  }, []);
 
   // 1-second live tick for batch countdowns & heartbeat age
   useEffect(() => {
@@ -471,7 +477,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     setLocalToken(null);
     setAdminProfile(null);
     setOverview(null);
-    setToast(null);
+    setToasts([]);
     if (tokenToRevoke) {
       try {
         await fetch('/api/admin/logout', {
@@ -1371,21 +1377,80 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         </header>
 
         <main className="flex-1 p-8 overflow-y-auto space-y-6">
-          {/* Instant Feedback Toast */}
-          {toast && (
+          {/* Floating Top-Right Tactical Admin Alert & Info Stack (Always visible above modals) */}
+          {toasts.length > 0 && (
             <div
-              className={`rounded-lg border px-4 py-3 text-sm flex items-center justify-between gap-4 ${
-                toast.kind === 'ERROR'
-                  ? 'bg-[#FF4267]/12 border-[#FF4267]/50 text-[#FFE4EA]'
-                  : toast.kind === 'SUCCESS'
-                    ? 'bg-emerald-500/12 border-emerald-500/50 text-emerald-100'
-                    : 'bg-[#00F0FF]/12 border-[#00F0FF]/50 text-[#E5F1FF]'
-              }`}
+              className="fixed top-5 right-5 z-[70] flex flex-col gap-2.5 w-[min(92vw,26rem)] pointer-events-none"
+              aria-live="polite"
             >
-              <span>{toast.text}</span>
-              <button type="button" onClick={() => setToast(null)} className="text-xs text-slate-400 hover:text-white shrink-0">
-                Dismiss
-              </button>
+              {toasts.map((item) => {
+                const style =
+                  item.kind === 'ERROR'
+                    ? {
+                        label: 'CRITICAL ALERT',
+                        accent: '#FF2A5F',
+                        border: 'border-[#FF2A5F]/75 shadow-[0_18px_48px_rgba(255,42,95,0.32)]',
+                        labelCls: 'text-[#FF5C85]',
+                        iconWrap: 'bg-[#FF2A5F]/18 border-[#FF2A5F]/55 text-[#FF5C85]',
+                        barCls: 'bg-gradient-to-r from-[#FF2A5F] to-[#FF85A1]',
+                        Icon: AlertTriangle,
+                      }
+                    : item.kind === 'SUCCESS'
+                      ? {
+                          label: 'COMMAND EXECUTED',
+                          accent: '#00FF9D',
+                          border: 'border-[#00FF9D]/70 shadow-[0_18px_48px_rgba(0,255,157,0.25)]',
+                          labelCls: 'text-[#00FF9D]',
+                          iconWrap: 'bg-[#00FF9D]/16 border-[#00FF9D]/55 text-[#00FF9D]',
+                          barCls: 'bg-gradient-to-r from-[#00FF9D] to-[#7CFFCB]',
+                          Icon: CheckCircle2,
+                        }
+                      : {
+                          label: 'SYSTEM INFO',
+                          accent: '#00F0FF',
+                          border: 'border-[#00F0FF]/70 shadow-[0_18px_48px_rgba(0,240,255,0.26)]',
+                          labelCls: 'text-[#00F0FF]',
+                          iconWrap: 'bg-[#00F0FF]/16 border-[#00F0FF]/55 text-[#00F0FF]',
+                          barCls: 'bg-gradient-to-r from-[#00F0FF] to-[#00FF9D]',
+                          Icon: Info,
+                        };
+                const Icon = style.Icon;
+                return (
+                  <div
+                    key={item.id}
+                    role={item.kind === 'ERROR' ? 'alert' : 'status'}
+                    className={`pointer-events-auto relative chrono-glass rounded-xl border overflow-hidden admin-toast-in ${style.border}`}
+                  >
+                    <div className="px-4 py-3 flex items-start gap-3 bg-[#04070E]/94">
+                      <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${style.iconWrap}`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${style.labelCls}`}>
+                            {style.label}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#6F829C] tabular-nums">{item.ts}</span>
+                        </div>
+                        <p className="text-xs sm:text-[13px] font-medium text-[#F4F9FF] leading-snug break-words">
+                          {item.text}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => dismissToast(item.id)}
+                        aria-label="Dismiss notification"
+                        className="p-1 rounded-md text-[#7B8FA8] hover:text-white hover:bg-white/[0.08] transition-colors shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="h-[2px] w-full bg-white/[0.08] overflow-hidden">
+                      <div className={`h-full w-full admin-toast-drain-bar ${style.barCls}`} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 

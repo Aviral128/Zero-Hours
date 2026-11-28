@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Activity,
+  AlertTriangle,
+  Award,
   Check,
+  CheckCircle2,
   Copy,
   Cpu,
   Crosshair,
+  Download,
+  Eraser,
+  FileText,
+  Film,
   Flame,
+  Layers,
+  Lock,
   Pause,
   Play,
   Radio,
@@ -17,9 +26,11 @@ import {
   Sparkles,
   Terminal,
   Trash2,
+  Unlock,
   UserX,
   Wifi,
   X,
+  XCircle,
   Zap,
 } from 'lucide-react';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
@@ -234,9 +245,12 @@ export function OperatorXRayModal({
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [whisperText, setWhisperText] = useState('');
-  const [whisperSeverity, setWhisperSeverity] = useState<'INFO' | 'ALERT' | 'ECHO_GLITCH'>('INFO');
-  const [selectedStation, setSelectedStation] = useState<OperatorDossier['stationMatrix'][number] | null>(null);
+  const [whisperSeverity, setWhisperSeverity] = useState<'INFO' | 'ALERT' | 'OVERRIDE' | 'ECHO_GLITCH'>('INFO');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
+  const [rangeSpec, setRangeSpec] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
 
   const loadDossier = useCallback(async () => {
@@ -275,11 +289,89 @@ export function OperatorXRayModal({
       }
       notify('SUCCESS', data.message || 'Root intervention executed.');
       setConfirmReset(false);
+      setConfirmFinish(false);
       await loadDossier();
       onMutated();
     } finally {
       setBusyAction(null);
     }
+  };
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const singleSelectedStation = useMemo(() => {
+    if (!dossier || selectedIds.length !== 1) return null;
+    return dossier.stationMatrix.find((c) => c.id === selectedIds[0]) || null;
+  }, [dossier, selectedIds]);
+
+  const handleCellClick = (idx: number, id: string, shiftKey: boolean) => {
+    if (!dossier) return;
+    if (shiftKey && lastClickedIdx !== null) {
+      const start = Math.min(lastClickedIdx, idx);
+      const end = Math.max(lastClickedIdx, idx);
+      const rangeIds = dossier.stationMatrix.slice(start, end + 1).map((c) => c.id);
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
+    } else {
+      setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    }
+    setLastClickedIdx(idx);
+  };
+
+  const toggleSectorSelection = (chapter: number) => {
+    if (!dossier) return;
+    const chapIds = dossier.stationMatrix.filter((c) => c.chapter === chapter).map((c) => c.id);
+    const allSelected = chapIds.every((id) => selectedSet.has(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !chapIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...chapIds])));
+    }
+  };
+
+  const selectByFilter = (mode: 'ALL' | 'PENDING' | 'CORRECT' | 'INCORRECT' | 'INVERT' | 'CLEAR') => {
+    if (!dossier) return;
+    if (mode === 'CLEAR') {
+      setSelectedIds([]);
+      return;
+    }
+    if (mode === 'ALL') {
+      setSelectedIds(dossier.stationMatrix.map((c) => c.id));
+      return;
+    }
+    if (mode === 'INVERT') {
+      setSelectedIds(dossier.stationMatrix.filter((c) => !selectedSet.has(c.id)).map((c) => c.id));
+      return;
+    }
+    setSelectedIds(dossier.stationMatrix.filter((c) => c.status === mode).map((c) => c.id));
+  };
+
+  const applyRangeSpec = () => {
+    if (!dossier || !rangeSpec.trim()) return;
+    const next = new Set(selectedIds);
+    const parts = rangeSpec.toUpperCase().split(/[,\s]+/).filter(Boolean);
+    for (const part of parts) {
+      const r = part.match(/^Q?(\d{1,3})-Q?(\d{1,3})$/);
+      if (r) {
+        const a = Math.max(1, Math.min(TOTAL_CHALLENGES, Number(r[1])));
+        const b = Math.max(1, Math.min(TOTAL_CHALLENGES, Number(r[2])));
+        for (let i = Math.min(a, b); i <= Math.max(a, b); i++) {
+          next.add(`Q${String(i).padStart(2, '0')}`);
+        }
+        continue;
+      }
+      const s = part.match(/^Q?(\d{1,3})$/);
+      if (s) {
+        const n = Number(s[1]);
+        if (n >= 1 && n <= TOTAL_CHALLENGES) next.add(`Q${String(n).padStart(2, '0')}`);
+      }
+    }
+    setSelectedIds(dossier.stationMatrix.filter((c) => next.has(c.id)).map((c) => c.id));
+    setRangeSpec('');
+  };
+
+  const runBulkStations = async (status: 'CORRECT' | 'INCORRECT' | 'PENDING') => {
+    if (!selectedIds.length) return;
+    await runGodAction('BULK_SET_STATIONS', { challengeIds: selectedIds, status });
   };
 
   const handleWhisper = async (e: FormEvent) => {
@@ -449,32 +541,59 @@ export function OperatorXRayModal({
                   </div>
                 </div>
 
-                {/* Kick & Reset */}
+                {/* Session, Account & God-Mode Tactical Macros */}
                 <div className="lg:col-span-6 chrono-glass-well rounded-xl p-4 space-y-2.5">
                   <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF5C85] flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5" />
-                    <span>Session &amp; Run Override</span>
+                    <span>Session, Account &amp; Run Overrides</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={busyAction !== null}
+                      onClick={() => runGodAction('FORCE_SYNC')}
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 text-[#8BF7FF] hover:bg-[#00F0FF]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>SSE Sync</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
                       onClick={() => runGodAction('FORCE_KICK')}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#FFB800]/12 border border-[#FFB800]/55 text-[#FFD166] hover:bg-[#FFB800]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/12 border border-[#FFB800]/55 text-[#FFD166] hover:bg-[#FFB800]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                     >
                       <UserX className="w-3.5 h-3.5" />
-                      <span>{busyAction === 'FORCE_KICK' ? 'Disconnecting...' : 'Force Kick'}</span>
+                      <span>{busyAction === 'FORCE_KICK' ? 'Kicking...' : 'Force Kick'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => runGodAction('TOGGLE_ACTIVE', { isActive: !dossier.student.isActive })}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 ${
+                        dossier.student.isActive
+                          ? 'bg-[#FF2A5F]/12 border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24'
+                          : 'bg-[#00FF9D]/14 border-[#00FF9D]/55 text-[#00FF9D] hover:bg-[#00FF9D]/24'
+                      }`}
+                    >
+                      {dossier.student.isActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                      <span>{dossier.student.isActive ? 'Freeze Account' : 'Unfreeze Account'}</span>
                     </button>
 
                     {!confirmReset ? (
                       <button
                         type="button"
                         disabled={busyAction !== null}
-                        onClick={() => setConfirmReset(true)}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                        onClick={() => {
+                          setConfirmReset(true);
+                          setConfirmFinish(false);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Wipe Run to Q01</span>
+                        <span>Wipe to Q01</span>
                       </button>
                     ) : (
                       <div className="inline-flex items-center gap-1.5">
@@ -499,104 +618,312 @@ export function OperatorXRayModal({
                 </div>
               </div>
 
+              {/* Sexy God-Tier Tactical Macros Strip */}
+              <div className="chrono-glass-well rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border border-[#C4B5FD]/25">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C4B5FD] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Tactical Root Macros</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => runGodAction('CLEAR_WRONG_ATTEMPTS')}
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00FF9D] hover:text-[#00FF9D] text-xs font-mono font-bold text-[#DCE6F4] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                  >
+                    <Eraser className="w-3.5 h-3.5 text-[#00FF9D]" />
+                    <span>Clear Wrong Tries ({dossier.progress?.incorrectSubmissions ?? 0})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => runGodAction('UNLOCK_CUTSCENES')}
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00F0FF] hover:text-[#00F0FF] text-xs font-mono font-bold text-[#DCE6F4] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                  >
+                    <Film className="w-3.5 h-3.5 text-[#00F0FF]" />
+                    <span>Unlock CS01–CS05</span>
+                  </button>
+
+                  {!confirmFinish ? (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => {
+                        setConfirmFinish(true);
+                        setConfirmReset(false);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#C4B5FD]/14 border border-[#C4B5FD]/55 hover:bg-[#C4B5FD]/26 text-xs font-mono font-bold text-[#E6DCFF] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                    >
+                      <Award className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                      <span>Instant Valid Finish</span>
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => runGodAction('INSTANT_FINISH')}
+                        className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] text-xs font-mono font-bold whitespace-nowrap disabled:opacity-50"
+                      >
+                        {busyAction === 'INSTANT_FINISH' ? 'Finalizing...' : 'Confirm 100/100 Finish'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmFinish(false)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {/* Direct Whisper to This Student */}
-              <form onSubmit={handleWhisper} className="chrono-glass-well rounded-xl p-4 flex flex-wrap items-center gap-2.5">
-                <Radio className="w-4 h-4 text-[#00F0FF] shrink-0" />
-                <select
-                  value={whisperSeverity}
-                  onChange={(e) => setWhisperSeverity(e.target.value as 'INFO' | 'ALERT' | 'ECHO_GLITCH')}
-                  className="px-2.5 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
-                >
-                  <option value="INFO">INFO</option>
-                  <option value="ALERT">ALERT</option>
-                  <option value="ECHO_GLITCH">ECHO GLITCH</option>
-                </select>
-                <input
-                  value={whisperText}
-                  onChange={(e) => setWhisperText(e.target.value)}
-                  maxLength={280}
-                  placeholder={`Direct whisper banner to ${dossier.student.competitionId}...`}
-                  className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00F0FF]"
-                />
-                <button
-                  type="submit"
-                  disabled={busyAction !== null || !whisperText.trim()}
-                  className="chrono-btn-primary px-4 py-2 rounded-lg text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Transmit</span>
-                </button>
+              <form onSubmit={handleWhisper} className="chrono-glass-well rounded-xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Radio className="w-4 h-4 text-[#00F0FF] shrink-0" />
+                  <select
+                    value={whisperSeverity}
+                    onChange={(e) => setWhisperSeverity(e.target.value as 'INFO' | 'ALERT' | 'OVERRIDE' | 'ECHO_GLITCH')}
+                    className="px-2.5 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
+                  >
+                    <option value="INFO">INFO · BRIEFING</option>
+                    <option value="ALERT">ALERT · PRIORITY</option>
+                    <option value="OVERRIDE">OVERRIDE · SYSTEM</option>
+                    <option value="ECHO_GLITCH">ECHO GLITCH</option>
+                  </select>
+                  <input
+                    value={whisperText}
+                    onChange={(e) => setWhisperText(e.target.value)}
+                    maxLength={280}
+                    placeholder={`Direct tactical transmission to ${dossier.student.competitionId}...`}
+                    className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00F0FF]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyAction !== null || !whisperText.trim()}
+                    className="chrono-btn-primary px-4 py-2 rounded-lg text-xs font-mono uppercase tracking-wider inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Transmit</span>
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F829C] mr-1">Quick Presets:</span>
+                  {[
+                    { sev: 'INFO' as const, label: 'Invigilator Coming', text: 'Stay seated — an invigilator is walking over to assist your workstation.' },
+                    { sev: 'ALERT' as const, label: 'Final 5 Min', text: 'Priority Notice: Focus on completing your remaining stations — final stretch!' },
+                    { sev: 'OVERRIDE' as const, label: 'Stations Synced', text: 'Competition Command updated your station records. Continue your mission.' },
+                    { sev: 'ECHO_GLITCH' as const, label: 'ECHO Taunt', text: 'ECHO INTERCEPT: Your temporal signature is unstable. You cannot outrun Zero Hour.' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setWhisperSeverity(preset.sev);
+                        setWhisperText(preset.text);
+                      }}
+                      className="px-2 py-1 rounded bg-white/[0.04] border border-white/[0.09] hover:border-[#00F0FF]/60 hover:text-[#00F0FF] font-mono text-[10px] text-[#A8B8CE] transition-colors"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </form>
 
-              {/* 100-Station Interactive Matrix */}
-              <div className="chrono-glass-well rounded-xl p-4 space-y-3">
+              {/* 100-Station Interactive Bulk Matrix */}
+              <div className="chrono-glass-well rounded-xl p-4 space-y-3.5 border border-[#00F0FF]/20">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
-                      100-Station Neural Matrix (Click any cell to inspect / God-Override)
+                      100-Station Neural Matrix · Bulk Root Selector
+                    </div>
+                    <div className="text-[11px] text-[#8FA4BE] mt-0.5">
+                      Click to toggle cells · Hold <kbd className="chrono-kbd">Shift</kbd> + Click to select a range · Mark selected Correct, Incorrect, or Pending in 1 shot.
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 text-[11px] font-mono text-[#9FB0C8]">
+                  <div className="flex items-center gap-3.5 text-[11px] font-mono text-[#9FB0C8]">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-xs bg-[#00FF9D]" /> Correct
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#00FF9D]" /> Correct ({dossier.progress?.correctChallenges ?? 0})
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-xs bg-[#FFB800]" /> Bypassed
+                      <span className="w-2.5 h-2.5 rounded-xs bg-[#FF2A5F]" /> Incorrect ({dossier.progress?.incorrectChallenges ?? 0})
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-xs bg-white/[0.12]" /> Pending
+                      <span className="w-2.5 h-2.5 rounded-xs bg-white/[0.15]" /> Pending ({TOTAL_CHALLENGES - (dossier.progress?.completedChallenges ?? 0)})
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-10 sm:grid-cols-20 gap-1.5">
-                  {dossier.stationMatrix.map((cell) => {
-                    const isSelected = selectedStation?.id === cell.id;
+                {/* One-Click Bulk Selector Toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((ch) => {
+                      const chapIds = dossier.stationMatrix.filter((c) => c.chapter === ch).map((c) => c.id);
+                      const allIn = chapIds.length > 0 && chapIds.every((id) => selectedSet.has(id));
+                      return (
+                        <button
+                          key={ch}
+                          type="button"
+                          onClick={() => toggleSectorSelection(ch)}
+                          className={`px-2.5 py-1 rounded-md border font-mono text-[10px] font-bold transition-all ${
+                            allIn
+                              ? 'bg-[#00F0FF] text-[#020509] border-[#00F0FF]'
+                              : 'bg-white/[0.04] border-white/[0.1] text-[#C8D6E8] hover:border-[#00F0FF]/70 hover:text-[#00F0FF]'
+                          }`}
+                        >
+                          S{ch} ({String((ch - 1) * 20 + 1).padStart(2, '0')}–{String(ch * 20).padStart(2, '0')})
+                        </button>
+                      );
+                    })}
+                    <span className="h-4 w-px bg-white/[0.1] mx-0.5 hidden sm:inline-block" />
+                    {(
+                      [
+                        ['ALL', 'All 100'],
+                        ['PENDING', 'Pending'],
+                        ['CORRECT', 'Correct'],
+                        ['INCORRECT', 'Incorrect'],
+                        ['INVERT', 'Invert'],
+                        ['CLEAR', 'Clear'],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => selectByFilter(mode)}
+                        className="px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.09] hover:border-[#00F0FF]/60 hover:text-white font-mono text-[10px] text-[#9FB0C8] transition-colors"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Quick Range Selector */}
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      value={rangeSpec}
+                      onChange={(e) => setRangeSpec(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          applyRangeSpec();
+                        }
+                      }}
+                      placeholder="Range: 1-20, 45"
+                      className="w-32 px-2.5 py-1 rounded-md bg-[#03050A] border border-white/[0.12] font-mono text-[11px] text-white placeholder:text-[#556377] focus:outline-none focus:border-[#00F0FF]"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyRangeSpec}
+                      disabled={!rangeSpec.trim()}
+                      className="px-2.5 py-1 rounded-md bg-[#00F0FF]/16 border border-[#00F0FF]/50 text-[#00F0FF] hover:bg-[#00F0FF] hover:text-[#020509] font-mono text-[10px] font-bold disabled:opacity-40 transition-colors"
+                    >
+                      Select
+                    </button>
+                  </div>
+                </div>
+
+                {/* 100-Cell Matrix Grid */}
+                <div className="grid grid-cols-10 sm:grid-cols-20 gap-1.5 select-none">
+                  {dossier.stationMatrix.map((cell, idx) => {
+                    const isSelected = selectedSet.has(cell.id);
                     const colorCls =
                       cell.status === 'CORRECT'
-                        ? 'bg-[#00FF9D]/22 border-[#00FF9D]/65 text-[#00FF9D]'
+                        ? 'bg-[#00FF9D]/20 border-[#00FF9D]/65 text-[#00FF9D]'
                         : cell.status === 'INCORRECT'
-                          ? 'bg-[#FFB800]/20 border-[#FFB800]/65 text-[#FFD166]'
+                          ? 'bg-[#FF2A5F]/22 border-[#FF2A5F]/75 text-[#FF7A9C]'
                           : 'bg-white/[0.03] border-white/[0.1] text-[#6F7D92] hover:border-[#00F0FF]/70 hover:text-[#00F0FF]';
                     return (
                       <button
                         key={cell.id}
                         type="button"
-                        onClick={() => setSelectedStation(cell)}
-                        title={`${cell.id}: ${cell.title} (${cell.status})`}
-                        className={`h-7 rounded border font-mono text-[10px] font-bold transition-all ${colorCls} ${
-                          isSelected ? 'ring-2 ring-[#00F0FF] scale-105' : ''
+                        onClick={(e) => handleCellClick(idx, cell.id, e.shiftKey)}
+                        title={`${cell.id}: ${cell.title} (${cell.status}) — Click to toggle, Shift+Click for range`}
+                        className={`relative h-7 rounded border font-mono text-[10px] font-bold transition-all ${colorCls} ${
+                          isSelected
+                            ? 'ring-2 ring-[#00F0FF] ring-offset-1 ring-offset-[#04070E] scale-105 z-10 brightness-125'
+                            : ''
                         }`}
                       >
                         {cell.id.slice(1)}
+                        {isSelected && (
+                          <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#00F0FF] shadow-[0_0_6px_#00F0FF]" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
 
-                {selectedStation && (
-                  <div className="mt-3 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+                {/* Bulk / Single Action Bar */}
+                {selectedIds.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-[#00F0FF]/25 bg-[#040A14]/90 -mx-4 -mb-4 px-4 py-3.5 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-mono text-xs text-[#00F0FF] font-bold">
-                        {selectedStation.id} · CH0{selectedStation.chapter} · {selectedStation.category}
-                      </div>
-                      <div className="text-sm font-semibold text-white truncate">{selectedStation.title}</div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-xs text-[#9FB0C8]">
-                        Status: <strong className="text-white">{selectedStation.status}</strong>
-                      </span>
-                      {selectedStation.status !== 'CORRECT' && (
-                        <button
-                          type="button"
-                          disabled={busyAction !== null}
-                          onClick={() => runGodAction('FORCE_SOLVE', { challengeId: selectedStation.id })}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#4DFFBC] inline-flex items-center gap-1.5 disabled:opacity-50"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>{busyAction === 'FORCE_SOLVE' ? 'Overriding...' : `Mark ${selectedStation.id} Correct`}</span>
-                        </button>
+                      {singleSelectedStation ? (
+                        <>
+                          <div className="font-mono text-xs text-[#00F0FF] font-bold">
+                            {singleSelectedStation.id} · CH0{singleSelectedStation.chapter} · {singleSelectedStation.category} ·{' '}
+                            <span className="text-white">{singleSelectedStation.status}</span>
+                          </div>
+                          <div className="text-sm font-semibold text-white truncate">{singleSelectedStation.title}</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="font-mono text-xs text-[#00F0FF] font-bold uppercase tracking-wider">
+                            {selectedIds.length} STATIONS SELECTED FOR BULK OVERRIDE
+                          </div>
+                          <div className="font-mono text-[11px] text-[#9FB0C8] truncate max-w-md">
+                            {selectedIds.slice(0, 12).join(', ')}
+                            {selectedIds.length > 12 ? ` … (+${selectedIds.length - 12} more)` : ''}
+                          </div>
+                        </>
                       )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => runBulkStations('CORRECT')}
+                        className="px-3.5 py-2 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_18px_rgba(0,255,157,0.28)]"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>
+                          {busyAction === 'BULK_SET_STATIONS'
+                            ? 'Applying...'
+                            : `Mark Correct (${selectedIds.length})`}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => runBulkStations('INCORRECT')}
+                        className="px-3.5 py-2 rounded-lg bg-[#FF2A5F] text-[#FFFFFF] font-mono text-xs font-bold hover:bg-[#FF517D] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_18px_rgba(255,42,95,0.3)]"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Mark Incorrect ({selectedIds.length})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() => runBulkStations('PENDING')}
+                        className="px-3 py-2 rounded-lg bg-white/[0.06] border border-white/[0.16] hover:border-[#00F0FF] text-[#DCE6F4] hover:text-[#00F0FF] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset Pending</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIds([])}
+                        className="p-2 rounded-lg text-[#8FA4BE] hover:text-white hover:bg-white/[0.08]"
+                        title="Clear selection"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 )}
@@ -690,6 +1017,76 @@ export function GodModeCommandDeck({
 
   // Quick X-Ray lookup
   const [xraySearch, setXraySearch] = useState('');
+
+  // Mass-Ops Batch Tactical Control state
+  const [massBatchId, setMassBatchId] = useState(() => (batches[0] ? String(batches[0].id) : ''));
+  const [massBusy, setMassBusy] = useState<string | null>(null);
+  const [confirmMassKick, setConfirmMassKick] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState<'KEY' | 'BOOKLET' | null>(null);
+
+  const handleDownloadQuestionsPdf = async (includeAnswers: boolean) => {
+    setPdfBusy(includeAnswers ? 'KEY' : 'BOOKLET');
+    try {
+      const res = await adminFetch(`/api/admin/questions/pdf?answers=${includeAnswers ? 'true' : 'false'}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not generate 100-question PDF.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = includeAnswers
+        ? 'CHRONOSPHERE_100_QUESTIONS_MASTER_KEY.pdf'
+        : 'CHRONOSPHERE_100_QUESTIONS_BOOKLET.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify(
+        'SUCCESS',
+        includeAnswers
+          ? 'Downloaded 100-Question Master Answer Key PDF (Q01–Q100).'
+          : 'Downloaded 100-Question Competition Booklet PDF (Questions Only).'
+      );
+    } catch {
+      notify('ERROR', 'Network error while generating PDF.');
+    } finally {
+      setPdfBusy(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!massBatchId && batches[0]) {
+      setMassBatchId(String(batches[0].id));
+    }
+  }, [batches, massBatchId]);
+
+  const runBatchMassOp = async (action: 'RECOVER_ALL' | 'SYNC_ALL' | 'KICK_ALL' | 'TELEPORT_ALL', chapter?: number) => {
+    if (!massBatchId) {
+      notify('ERROR', 'Select a target batch first.');
+      return;
+    }
+    setMassBusy(action);
+    try {
+      const res = await adminFetch(`/api/admin/batches/${massBatchId}/god-bulk`, {
+        method: 'POST',
+        body: JSON.stringify({ action, chapter }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Mass operation failed.');
+        return;
+      }
+      notify('SUCCESS', data.message || 'Batch mass-op executed.');
+      setConfirmMassKick(false);
+      onMutated();
+      void loadTelemetry();
+    } finally {
+      setMassBusy(null);
+    }
+  };
 
   const loadTelemetry = useCallback(async () => {
     try {
@@ -840,7 +1237,25 @@ export function GodModeCommandDeck({
       setCliLines((prev) => [...prev, ...nextLines].slice(-140));
 
       const verb = trimmed.split(/\s+/)[0].toLowerCase();
-      if (['kick', 'teleport', 'solve', 'reset-progress', 'start-batch', 'close-batch', 'broadcast', 'alert'].includes(verb)) {
+      if (
+        [
+          'kick',
+          'teleport',
+          'solve',
+          'incorrect',
+          'pending',
+          'clear-fails',
+          'cutscenes',
+          'finish',
+          'freeze',
+          'unfreeze',
+          'reset-progress',
+          'start-batch',
+          'close-batch',
+          'broadcast',
+          'alert',
+        ].includes(verb)
+      ) {
         onMutated();
         void loadTelemetry();
       }
@@ -1062,7 +1477,7 @@ export function GodModeCommandDeck({
               value={cliInput}
               onChange={(e) => setCliInput(e.target.value)}
               onKeyDown={handleCliKeyDown}
-              placeholder='Try "whois MVA-CS-1001", "broadcast 10 min left!", "teleport <ID> 3"...'
+              placeholder='Try "whois 0001", "solve 0001 Q01-Q20", "incorrect 0001 CH2", "finish 0001", "alert ..."'
               className="flex-1 bg-transparent font-mono text-xs text-[#FFFFFF] placeholder:text-[#556377] focus:outline-none"
               autoComplete="off"
               spellCheck={false}
@@ -1246,6 +1661,56 @@ export function GodModeCommandDeck({
                 <span>{bcastBusy ? 'Transmitting...' : 'Transmit Live'}</span>
               </button>
             </div>
+
+            {/* 1-Click Broadcast Presets */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F829C] mr-1">Quick Templates:</span>
+              {[
+                { sev: 'INFO' as const, label: 'Auto-Save Notice', msg: 'Reminder: All solved consoles auto-save in real time. Do not refresh your browser.' },
+                { sev: 'ALERT' as const, label: '10 Min Warning', msg: 'PRIORITY ALERT: 10 minutes remaining in this session. Finalize your current sector!' },
+                { sev: 'OVERRIDE' as const, label: 'Sector 05 Push', msg: 'SYSTEM OVERRIDE: Central Chronosphere Core unlocked for eligible operators. Proceed to Q100.' },
+                { sev: 'ECHO_GLITCH' as const, label: 'ECHO Intrusion', msg: 'ECHO SIGNAL DETECTED: Facility firewalls destabilizing. Maintain focus on your console!' },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => {
+                    setBcastSeverity(p.sev);
+                    setBcastMessage(p.msg);
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.09] hover:border-[#00F0FF]/65 hover:text-[#00F0FF] font-mono text-[10px] text-[#B4C4D8] transition-colors"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Live Student Screen Preview */}
+            {(() => {
+              const previewTheme =
+                bcastSeverity === 'ECHO_GLITCH'
+                  ? { label: 'ECHO SIGNAL INTRUSION', color: '#FF5C85', border: 'border-[#FF2A5F]/65', headBg: 'bg-[#FF2A5F]/14 hazard-stripe-crimson', Icon: ShieldAlert }
+                  : bcastSeverity === 'ALERT'
+                    ? { label: 'PRIORITY FACILITY ALERT', color: '#FFD166', border: 'border-[#FFB800]/65', headBg: 'bg-[#FFB800]/14 hazard-stripe-amber', Icon: AlertTriangle }
+                    : bcastSeverity === 'OVERRIDE'
+                      ? { label: 'COMMAND SYSTEM OVERRIDE', color: '#00FF9D', border: 'border-[#00FF9D]/60', headBg: 'bg-[#00FF9D]/10', Icon: Terminal }
+                      : { label: 'COMMAND BRIEFING', color: '#00F0FF', border: 'border-[#00F0FF]/60', headBg: 'bg-[#00F0FF]/10', Icon: Radio };
+              const PIcon = previewTheme.Icon;
+              return (
+                <div className={`rounded-xl overflow-hidden border bg-[#03060D]/90 ${previewTheme.border}`}>
+                  <div className={`px-3.5 py-1.5 flex items-center justify-between text-[10px] font-mono font-bold tracking-[0.18em] ${previewTheme.headBg}`} style={{ color: previewTheme.color }}>
+                    <span className="flex items-center gap-1.5">
+                      <PIcon className="w-3 h-3" />
+                      PREVIEW // {previewTheme.label}
+                    </span>
+                    <span className="text-[#8FA4BE]">SCOPE: {bcastScope}</span>
+                  </div>
+                  <div className="px-3.5 py-2.5 text-xs text-[#E8F1FC] truncate">
+                    {bcastMessage.trim() || 'Type a message above to preview the live student HUD broadcast banner...'}
+                  </div>
+                </div>
+              );
+            })()}
           </form>
         </section>
 
@@ -1297,6 +1762,144 @@ export function GodModeCommandDeck({
           </div>
         </section>
       </div>
+
+      {/* Row 3B: MASS-OPS BATCH TACTICAL DECK */}
+      <section className="chrono-glass rounded-2xl border border-[#C4B5FD]/28 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C4B5FD] flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5" />
+              <span>MASS-OPS BATCH TACTICAL COMMAND</span>
+            </div>
+            <p className="text-xs text-[#8B97AB]">
+              Execute instant facility-wide recovery, live SSE sync pulses, emergency kicks, or sector warps across an entire batch.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={massBatchId}
+              onChange={(e) => {
+                setMassBatchId(e.target.value);
+                setConfirmMassKick(false);
+              }}
+              aria-label="Select target batch for mass operations"
+              className="px-3 py-2 rounded-xl bg-[#03050A] border border-white/[0.14] text-xs font-mono text-white"
+            >
+              {batches.length === 0 && <option value="">No batches</option>}
+              {batches.map((b) => (
+                <option key={b.id} value={String(b.id)}>
+                  {b.batchCode} ({b.status})
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              disabled={massBusy !== null || !massBatchId}
+              onClick={() => runBatchMassOp('RECOVER_ALL')}
+              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span>{massBusy === 'RECOVER_ALL' ? 'Unlocking...' : 'Recover All Locks'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={massBusy !== null || !massBatchId}
+              onClick={() => runBatchMassOp('SYNC_ALL')}
+              className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/12 border border-[#00FF9D]/50 text-[#00FF9D] hover:bg-[#00FF9D]/22 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${massBusy === 'SYNC_ALL' ? 'animate-spin' : ''}`} />
+              <span>Force Sync All</span>
+            </button>
+
+            <div className="flex items-center gap-1 bg-[#03050A] border border-white/[0.1] rounded-xl px-2 py-1">
+              <span className="font-mono text-[10px] text-[#8B97AB] px-1">WARP ALL:</span>
+              {[1, 2, 3, 4, 5].map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  disabled={massBusy !== null || !massBatchId}
+                  onClick={() => runBatchMassOp('TELEPORT_ALL', ch)}
+                  className="px-2 py-1 rounded-md bg-white/[0.04] hover:bg-[#C4B5FD] hover:text-[#020509] font-mono text-[10px] font-bold text-[#DCE6F4] disabled:opacity-40 transition-colors"
+                >
+                  S{ch}
+                </button>
+              ))}
+            </div>
+
+            {!confirmMassKick ? (
+              <button
+                type="button"
+                disabled={massBusy !== null || !massBatchId}
+                onClick={() => setConfirmMassKick(true)}
+                className="px-3.5 py-2 rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/26 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+              >
+                <UserX className="w-3.5 h-3.5" />
+                <span>Kick All Live</span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={massBusy !== null}
+                  onClick={() => runBatchMassOp('KICK_ALL')}
+                  className="px-3.5 py-2 rounded-xl bg-[#FF2A5F] text-white font-mono text-xs font-bold"
+                >
+                  {massBusy === 'KICK_ALL' ? 'Kicking...' : 'Confirm Kick All'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmMassKick(false)}
+                  className="px-2.5 py-2 rounded-xl bg-white/[0.08] font-mono text-xs text-slate-300"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 100-Question Master Bank PDF Export Bar */}
+        <div className="mt-4 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/40 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4 text-[#00F0FF]" />
+            </div>
+            <div>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
+                100-QUESTION BANK PDF GENERATOR (Q01–Q100)
+              </div>
+              <div className="text-xs text-[#8B97AB]">
+                Export all 100 questions across all 5 sectors as a formatted PDF booklet or confidential Master Answer Key.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={pdfBusy !== null}
+              onClick={() => handleDownloadQuestionsPdf(false)}
+              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{pdfBusy === 'BOOKLET' ? 'Generating PDF...' : 'Questions Only PDF'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={pdfBusy !== null}
+              onClick={() => handleDownloadQuestionsPdf(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#00FF9D] hover:bg-[#00FF9D]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{pdfBusy === 'KEY' ? 'Generating PDF...' : 'All 100 + Answer Key PDF'}</span>
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Row 4: VELOCITY PULSE + 5-SECTOR HEAT MAP + HARDEST BOTTLENECK RADAR */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

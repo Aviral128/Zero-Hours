@@ -547,6 +547,79 @@ input[type='range'].chrono-slider::-moz-range-thumb {
   will-change: opacity, transform, filter;
 }
 
+@keyframes broadcastDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes echoGlitchPulse {
+  0%, 92%, 100% {
+    text-shadow: 0 0 12px rgba(255, 42, 95, 0.55);
+    transform: translateX(0);
+  }
+  94% {
+    text-shadow: -2px 0 rgba(0, 240, 255, 0.85), 2px 0 rgba(255, 42, 95, 0.95);
+    transform: translateX(-1px);
+  }
+  96% {
+    text-shadow: 2px 0 rgba(0, 240, 255, 0.85), -2px 0 rgba(255, 42, 95, 0.95);
+    transform: translateX(1px);
+  }
+}
+
+@keyframes adminToastIn {
+  0% {
+    opacity: 0;
+    transform: translateX(28px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.broadcast-drain-bar {
+  transform-origin: left center;
+  animation: broadcastDrain 14s linear forwards;
+}
+
+.admin-toast-drain-bar {
+  transform-origin: left center;
+  animation: broadcastDrain 5.5s linear forwards;
+}
+
+.admin-toast-in {
+  animation: adminToastIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.echo-glitch-text {
+  animation: echoGlitchPulse 2.8s infinite;
+}
+
+.hazard-stripe-amber {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 184, 0, 0.16) 0px,
+    rgba(255, 184, 0, 0.16) 10px,
+    transparent 10px,
+    transparent 20px
+  );
+}
+
+.hazard-stripe-crimson {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 42, 95, 0.18) 0px,
+    rgba(255, 42, 95, 0.18) 10px,
+    transparent 10px,
+    transparent 20px
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cutscene-ken-burns,
   .cutscene-elevator-pan,
@@ -556,6 +629,8 @@ input[type='range'].chrono-slider::-moz-range-thumb {
   .drawer-slide-in,
   .hud-battery-low-pulse,
   .hud-battery-critical-pulse,
+  .echo-glitch-text,
+  .admin-toast-in,
   .crt-scanline-overlay::after {
     animation: none !important;
   }

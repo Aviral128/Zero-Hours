@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   attempts,
@@ -18,11 +18,44 @@ import {
 import { decryptAccessCode, type AdminAuthRequest } from '../auth.ts';
 import { getOrCreateProgress, logAudit, serializeBatch } from '../competition.ts';
 import { CHALLENGE_BY_ID, SERVER_CHALLENGES } from '../puzzles/catalog.ts';
+import { generateAllQuestionsPdfBuffer } from '../puzzles/questionsPdf.ts';
 import { realtimeHub, type AdminBroadcastPayload } from '../realtime.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
 
 export const adminGodRouter = Router();
+
+/* ============================================================================
+ * 0. OFFICIAL 100-QUESTION BANK PDF EXPORT (ADMIN-AUTHENTICATED ONLY)
+ * ========================================================================== */
+adminGodRouter.get('/questions/pdf', async (req: AdminAuthRequest, res) => {
+  try {
+    const includeAnswers = String(req.query?.answers ?? 'true').toLowerCase() !== 'false';
+    const pdfBuffer = await generateAllQuestionsPdfBuffer({ includeAnswers });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: includeAnswers ? 'EXPORT_100Q_PDF_MASTER_KEY' : 'EXPORT_100Q_PDF_QUESTIONS_ONLY',
+      targetType: 'CATALOG',
+      targetId: `Q01-Q${TOTAL_CHALLENGES}`,
+      details: { includeAnswers, bytes: pdfBuffer.length },
+    });
+
+    const filename = includeAnswers
+      ? 'CHRONOSPHERE_100_QUESTIONS_MASTER_KEY.pdf'
+      : 'CHRONOSPHERE_100_QUESTIONS_BOOKLET.pdf';
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', String(pdfBuffer.length));
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(pdfBuffer);
+  } catch (err) {
+    console.error('100-question PDF generation error:', err);
+    return res.status(500).json({ error: 'Failed to generate 100-question PDF.' });
+  }
+});
 
 const ALLOWED_SEVERITIES = new Set(['INFO', 'ALERT', 'OVERRIDE', 'ECHO_GLITCH'] as const);
 type BroadcastSeverity = 'INFO' | 'ALERT' | 'OVERRIDE' | 'ECHO_GLITCH';
@@ -59,6 +92,10 @@ async function recomputeStudentProgressCounts(studentId: number) {
         .insert(obstacleCompletions)
         .values({ studentId, obstacleNumber: obsNum })
         .onConflictDoNothing();
+    } else {
+      await db
+        .delete(obstacleCompletions)
+        .where(and(eq(obstacleCompletions.studentId, studentId), eq(obstacleCompletions.obstacleNumber, obsNum)));
     }
   }
 
@@ -68,6 +105,10 @@ async function recomputeStudentProgressCounts(studentId: number) {
         .insert(chapterCompletions)
         .values({ studentId, chapterNumber: chapNum })
         .onConflictDoNothing();
+    } else {
+      await db
+        .delete(chapterCompletions)
+        .where(and(eq(chapterCompletions.studentId, studentId), eq(chapterCompletions.chapterNumber, chapNum)));
     }
   }
 
@@ -85,28 +126,223 @@ async function recomputeStudentProgressCounts(studentId: number) {
   return { completedCount, correctCount, incorrectCount, wrongAttemptsCount };
 }
 
-async function applyForceSolve(studentId: number, batchId: number, challengeId: string) {
-  const def = CHALLENGE_BY_ID[challengeId];
-  if (!def) {
-    throw new Error(`Unknown challenge ID: ${challengeId}`);
+function normalizeChallengeId(raw: string): string | null {
+  const cleaned = raw.trim().toUpperCase();
+  if (CHALLENGE_BY_ID[cleaned]) return cleaned;
+  const numMatch = cleaned.match(/^Q?(\d{1,3})$/);
+  if (numMatch) {
+    const n = Number(numMatch[1]);
+    if (n >= 1 && n <= TOTAL_CHALLENGES) {
+      const candidate = `Q${String(n).padStart(2, '0')}`;
+      if (CHALLENGE_BY_ID[candidate]) return candidate;
+    }
+  }
+  return null;
+}
+
+function parseStationSpec(spec: string): string[] {
+  const raw = spec.trim().toUpperCase();
+  if (!raw) return [];
+  if (raw === 'ALL') return SERVER_CHALLENGES.map((c) => c.id);
+
+  const selected = new Set<string>();
+  const parts = raw.split(/[,\s]+/).filter(Boolean);
+
+  for (const part of parts) {
+    const chapMatch = part.match(/^(?:CH|S|SECTOR)0?([1-5])$/);
+    if (chapMatch) {
+      const chNum = Number(chapMatch[1]);
+      for (const c of SERVER_CHALLENGES) {
+        if (c.chapterNumber === chNum) selected.add(c.id);
+      }
+      continue;
+    }
+
+    const rangeMatch = part.match(/^Q?(\d{1,3})-Q?(\d{1,3})$/);
+    if (rangeMatch) {
+      const a = Math.max(1, Math.min(TOTAL_CHALLENGES, Number(rangeMatch[1])));
+      const b = Math.max(1, Math.min(TOTAL_CHALLENGES, Number(rangeMatch[2])));
+      const start = Math.min(a, b);
+      const end = Math.max(a, b);
+      for (let i = start; i <= end; i++) {
+        const qid = `Q${String(i).padStart(2, '0')}`;
+        if (CHALLENGE_BY_ID[qid]) selected.add(qid);
+      }
+      continue;
+    }
+
+    const single = normalizeChallengeId(part);
+    if (single) selected.add(single);
+  }
+
+  return SERVER_CHALLENGES.filter((c) => selected.has(c.id)).map((c) => c.id);
+}
+
+function extractRequestedChallengeIds(body: Record<string, unknown> | undefined): string[] {
+  const out = new Set<string>();
+  if (Array.isArray(body?.challengeIds)) {
+    for (const item of body.challengeIds) {
+      const qid = normalizeChallengeId(String(item ?? ''));
+      if (qid) out.add(qid);
+    }
+  }
+  if (typeof body?.challengeId === 'string' && body.challengeId.trim()) {
+    for (const qid of parseStationSpec(body.challengeId)) {
+      out.add(qid);
+    }
+  }
+  if (typeof body?.spec === 'string' && body.spec.trim()) {
+    for (const qid of parseStationSpec(body.spec)) {
+      out.add(qid);
+    }
+  }
+  return SERVER_CHALLENGES.filter((c) => out.has(c.id)).map((c) => c.id);
+}
+
+async function applyBulkStationStatus(
+  studentId: number,
+  batchId: number,
+  challengeIds: string[],
+  status: 'CORRECT' | 'INCORRECT' | 'PENDING'
+) {
+  const validIds = Array.from(new Set(challengeIds.filter((id) => Boolean(CHALLENGE_BY_ID[id]))));
+  if (!validIds.length) {
+    throw new Error('No valid station IDs provided (use Q01–Q100).');
   }
   await getOrCreateProgress(studentId, batchId);
 
-  await db
-    .insert(challengeCompletions)
-    .values({
-      studentId,
-      challengeId: def.id,
-      outcome: 'CORRECT',
-      attemptsCount: 1,
-    })
-    .onConflictDoUpdate({
-      target: [challengeCompletions.studentId, challengeCompletions.challengeId],
-      set: { outcome: 'CORRECT', completedAt: new Date() },
-    });
+  if (status === 'PENDING') {
+    await db
+      .delete(challengeCompletions)
+      .where(and(eq(challengeCompletions.studentId, studentId), inArray(challengeCompletions.challengeId, validIds)));
+  } else {
+    const now = new Date();
+    for (const qid of validIds) {
+      await db
+        .insert(challengeCompletions)
+        .values({
+          studentId,
+          challengeId: qid,
+          outcome: status,
+          attemptsCount: 1,
+          completedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [challengeCompletions.studentId, challengeCompletions.challengeId],
+          set: { outcome: status, completedAt: now },
+        });
+    }
+  }
 
   const counts = await recomputeStudentProgressCounts(studentId);
-  return { challenge: def, counts };
+  return { affectedIds: validIds, counts };
+}
+
+async function applyUnlockCutscenes(studentId: number, includeFinale = false) {
+  const ids = includeFinale
+    ? ['CS01', 'CS02', 'CS03', 'CS04', 'CS05', 'CS06']
+    : ['CS01', 'CS02', 'CS03', 'CS04', 'CS05'];
+  const now = new Date();
+  for (const csId of ids) {
+    await db
+      .insert(cutsceneCheckpoints)
+      .values({
+        studentId,
+        cutsceneId: csId,
+        requiredDurationSec: 0,
+        status: 'COMPLETED',
+        startedAt: now,
+        completedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [cutsceneCheckpoints.studentId, cutsceneCheckpoints.cutsceneId],
+        set: { status: 'COMPLETED', completedAt: now },
+      });
+  }
+  return ids;
+}
+
+async function applyInstantFinish(studentId: number, batchId: number) {
+  const prog = await getOrCreateProgress(studentId, batchId);
+  const existing = await db
+    .select({ challengeId: challengeCompletions.challengeId })
+    .from(challengeCompletions)
+    .where(eq(challengeCompletions.studentId, studentId));
+  const doneSet = new Set(existing.map((r) => r.challengeId));
+  const pendingIds = SERVER_CHALLENGES.map((c) => c.id).filter((id) => !doneSet.has(id));
+
+  const now = new Date();
+  for (const qid of pendingIds) {
+    await db
+      .insert(challengeCompletions)
+      .values({
+        studentId,
+        challengeId: qid,
+        outcome: 'CORRECT',
+        attemptsCount: 1,
+        completedAt: now,
+      })
+      .onConflictDoNothing();
+  }
+
+  await applyUnlockCutscenes(studentId, true);
+  const counts = await recomputeStudentProgressCounts(studentId);
+
+  const startedAt = prog.startedPlayingAt || now;
+  const elapsedMs = Math.max(1000, now.getTime() - startedAt.getTime());
+
+  await db
+    .update(playerProgress)
+    .set({
+      currentChapter: 5,
+      currentObstacle: 20,
+      currentSector: 'SECTOR_5_CHRONOSPHERE_CORE',
+      startedPlayingAt: startedAt,
+      completedGameAt: now,
+      updatedAt: now,
+    })
+    .where(eq(playerProgress.studentId, studentId));
+
+  await db
+    .insert(competitionResults)
+    .values({
+      studentId,
+      batchId,
+      completedChallenges: counts.completedCount,
+      correctChallenges: counts.correctCount,
+      incorrectChallenges: counts.incorrectCount,
+      completedObstacles: 20,
+      completedChapters: 5,
+      completedCutscenes: 6,
+      incorrectSubmissions: counts.wrongAttemptsCount,
+      officialElapsedMs: elapsedMs,
+      isValidCompletion: true,
+      completedBeforeDeadline: true,
+      status: 'PENDING_APPROVAL',
+      recordedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [competitionResults.studentId],
+      set: {
+        completedChallenges: counts.completedCount,
+        correctChallenges: counts.correctCount,
+        incorrectChallenges: counts.incorrectCount,
+        completedObstacles: 20,
+        completedChapters: 5,
+        completedCutscenes: 6,
+        incorrectSubmissions: counts.wrongAttemptsCount,
+        officialElapsedMs: elapsedMs,
+        isValidCompletion: true,
+        recordedAt: now,
+      },
+    });
+
+  await db
+    .update(sessions)
+    .set({ status: 'COMPLETED' })
+    .where(and(eq(sessions.studentId, studentId), ne(sessions.status, 'REVOKED')));
+
+  return { counts, elapsedMs, autoSolvedCount: pendingIds.length };
 }
 
 async function applyTeleportChapter(studentId: number, batchId: number, targetChapter: number) {
@@ -535,6 +771,55 @@ adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, re
       });
     }
 
+    if (action === 'TOGGLE_ACTIVE') {
+      const nextActive = typeof req.body?.isActive === 'boolean' ? req.body.isActive : !st.isActive;
+      await db.update(students).set({ isActive: nextActive }).where(eq(students.id, id));
+
+      if (!nextActive) {
+        await db
+          .update(sessions)
+          .set({ status: 'REVOKED', connected: false })
+          .where(and(eq(sessions.studentId, id), ne(sessions.status, 'COMPLETED')));
+        realtimeHub.sendSessionCommand(id, {
+          action: 'KICK',
+          reason: 'Your operator account has been frozen by Competition Command.',
+        });
+      }
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: nextActive ? 'GOD_UNFREEZE_ACCOUNT' : 'GOD_FREEZE_ACCOUNT',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+        details: { isActive: nextActive },
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: nextActive ? 'UNFREEZE_ACCOUNT' : 'FREEZE_ACCOUNT',
+        competitionId: st.competitionId,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        isActive: nextActive,
+        message: nextActive
+          ? `Unfroze ${st.fullName} (${st.competitionId}) — login re-enabled.`
+          : `Froze & disconnected ${st.fullName} (${st.competitionId}) — login blocked.`,
+      });
+    }
+
+    if (action === 'FORCE_SYNC') {
+      const pushed = realtimeHub.sendSessionCommand(id, {
+        action: 'SYNC',
+        reason: 'Telemetry resynchronized by Competition Command.',
+      });
+      return res.json({
+        ok: true,
+        message: `Sent live SSE resync pulse to ${st.competitionId} (${pushed} active socket${pushed === 1 ? '' : 's'}).`,
+      });
+    }
+
     if (!st.batchId) {
       return res.status(400).json({ error: 'Student is not assigned to a batch yet.' });
     }
@@ -571,36 +856,154 @@ adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, re
       });
     }
 
-    if (action === 'FORCE_SOLVE') {
-      const challengeId = String(req.body?.challengeId ?? '').trim().toUpperCase();
-      if (!CHALLENGE_BY_ID[challengeId]) {
-        return res.status(400).json({ error: `Invalid station ID "${challengeId}". Use Q01–Q100.` });
+    if (
+      action === 'FORCE_SOLVE' ||
+      action === 'MARK_INCORRECT' ||
+      action === 'MARK_PENDING' ||
+      action === 'BULK_SET_STATIONS'
+    ) {
+      const targetStatus: 'CORRECT' | 'INCORRECT' | 'PENDING' =
+        action === 'FORCE_SOLVE'
+          ? 'CORRECT'
+          : action === 'MARK_INCORRECT'
+            ? 'INCORRECT'
+            : action === 'MARK_PENDING'
+              ? 'PENDING'
+              : (String(req.body?.status ?? 'CORRECT').trim().toUpperCase() as 'CORRECT' | 'INCORRECT' | 'PENDING');
+
+      if (!['CORRECT', 'INCORRECT', 'PENDING'].includes(targetStatus)) {
+        return res.status(400).json({ error: 'Invalid station status. Use CORRECT, INCORRECT, or PENDING.' });
       }
-      const result = await applyForceSolve(id, st.batchId, challengeId);
+
+      const ids = extractRequestedChallengeIds(req.body as Record<string, unknown>);
+      if (!ids.length) {
+        return res.status(400).json({ error: 'Select at least one valid station (Q01–Q100).' });
+      }
+
+      const result = await applyBulkStationStatus(id, st.batchId, ids, targetStatus);
+      const label =
+        result.affectedIds.length === 1
+          ? result.affectedIds[0]
+          : `${result.affectedIds.length} stations (${result.affectedIds[0]}…${result.affectedIds[result.affectedIds.length - 1]})`;
+
+      const statusPhrase =
+        targetStatus === 'CORRECT'
+          ? 'marked CORRECT'
+          : targetStatus === 'INCORRECT'
+            ? 'marked INCORRECT (0 pts)'
+            : 'reset to PENDING';
+
       realtimeHub.sendSessionCommand(id, {
         action: 'SYNC',
-        reason: `Command verified station ${challengeId} (${result.challenge.title}).`,
+        reason: `Command ${statusPhrase}: ${label}.`,
       });
 
       await logAudit({
         actorType: 'ADMIN',
         actorId: req.adminUser!.email,
-        action: 'GOD_FORCE_SOLVE',
+        action: `GOD_BULK_${targetStatus}`,
         targetType: 'STUDENT',
         targetId: st.competitionId,
-        details: { challengeId, completedCount: result.counts.completedCount },
+        details: {
+          count: result.affectedIds.length,
+          challengeIds: result.affectedIds.slice(0, 25),
+          completedCount: result.counts.completedCount,
+          correctCount: result.counts.correctCount,
+          incorrectCount: result.counts.incorrectCount,
+        },
       });
       realtimeHub.broadcastAdminEvent('god:action', {
-        action: 'FORCE_SOLVE',
+        action: `SET_${targetStatus}`,
         competitionId: st.competitionId,
-        challengeId,
+        challengeId: result.affectedIds.length === 1 ? result.affectedIds[0] : `${result.affectedIds.length} STATIONS`,
         admin: req.adminUser!.username || req.adminUser!.email,
       });
 
       return res.json({
         ok: true,
-        message: `Station ${challengeId} marked CORRECT for ${st.competitionId} (${result.counts.completedCount}/${TOTAL_CHALLENGES}).`,
+        message: `${label} ${statusPhrase} for ${st.competitionId} (${result.counts.correctCount} OK · ${result.counts.incorrectCount} ERR · ${result.counts.completedCount}/${TOTAL_CHALLENGES}).`,
         counts: result.counts,
+        affectedCount: result.affectedIds.length,
+      });
+    }
+
+    if (action === 'CLEAR_WRONG_ATTEMPTS') {
+      await db.delete(attempts).where(and(eq(attempts.studentId, id), eq(attempts.isCorrect, false)));
+      const counts = await recomputeStudentProgressCounts(id);
+      realtimeHub.sendSessionCommand(id, {
+        action: 'SYNC',
+        reason: 'Command cleared your wrong-attempt penalty counter.',
+      });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_CLEAR_WRONG_ATTEMPTS',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: 'CLEAR_FAILS',
+        competitionId: st.competitionId,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Cleared all wrong-attempt penalties for ${st.competitionId} (now 0 fails).`,
+        counts,
+      });
+    }
+
+    if (action === 'UNLOCK_CUTSCENES') {
+      const unlocked = await applyUnlockCutscenes(id, false);
+      realtimeHub.sendSessionCommand(id, {
+        action: 'SYNC',
+        reason: 'Command unlocked Sector Cutscenes CS01–CS05.',
+      });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_UNLOCK_CUTSCENES',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+        details: { cutscenes: unlocked },
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: 'UNLOCK_CUTSCENES',
+        competitionId: st.competitionId,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Unlocked cutscenes CS01–CS05 for ${st.competitionId}.`,
+      });
+    }
+
+    if (action === 'INSTANT_FINISH') {
+      const finished = await applyInstantFinish(id, st.batchId);
+      realtimeHub.sendSessionCommand(id, {
+        action: 'SYNC',
+        reason: 'Competition Command finalized your mission run (100/100 complete).',
+      });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_INSTANT_FINISH',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+        details: { autoSolvedCount: finished.autoSolvedCount, correctCount: finished.counts.correctCount },
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: 'INSTANT_FINISH',
+        competitionId: st.competitionId,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Finalized valid completion for ${st.competitionId}: ${finished.counts.correctCount} OK / ${finished.counts.incorrectCount} ERR (all 6 cutscenes verified).`,
+        counts: finished.counts,
       });
     }
 
@@ -638,6 +1041,135 @@ adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, re
 });
 
 /* ============================================================================
+ * 4B. BATCH-WIDE MASS-OPS TACTICAL OVERRIDE
+ * ========================================================================== */
+adminGodRouter.post('/batches/:batchId/god-bulk', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = Number(req.params.batchId);
+    if (!Number.isInteger(batchId) || batchId <= 0) {
+      return res.status(400).json({ error: 'Invalid batch ID.' });
+    }
+    const action = String(req.body?.action ?? '').trim().toUpperCase();
+    const foundB = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
+    if (!foundB.length) {
+      return res.status(404).json({ error: 'Batch not found.' });
+    }
+    const batch = foundB[0];
+    const batchStudents = await db.select().from(students).where(eq(students.batchId, batchId));
+
+    if (action === 'RECOVER_ALL') {
+      await db
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(eq(sessions.batchId, batchId), ne(sessions.status, 'COMPLETED')));
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_BATCH_RECOVER_ALL',
+        targetType: 'BATCH',
+        targetId: batch.batchCode,
+        details: { studentCount: batchStudents.length },
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: 'BATCH_RECOVER_ALL',
+        competitionId: batch.batchCode,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Released all workstation session locks in ${batch.batchCode} (${batchStudents.length} students can sign in freely).`,
+      });
+    }
+
+    if (action === 'KICK_ALL') {
+      await db
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(eq(sessions.batchId, batchId), ne(sessions.status, 'COMPLETED')));
+      let pushed = 0;
+      for (const st of batchStudents) {
+        pushed += realtimeHub.sendSessionCommand(st.id, {
+          action: 'KICK',
+          reason: `Batch ${batch.batchCode} sessions were reset by Competition Command.`,
+        });
+      }
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_BATCH_KICK_ALL',
+        targetType: 'BATCH',
+        targetId: batch.batchCode,
+        details: { pushedSockets: pushed },
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: 'BATCH_KICK_ALL',
+        competitionId: batch.batchCode,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Forcibly disconnected all active sessions in ${batch.batchCode} (${pushed} live sockets kicked).`,
+      });
+    }
+
+    if (action === 'SYNC_ALL') {
+      let pushed = 0;
+      for (const st of batchStudents) {
+        pushed += realtimeHub.sendSessionCommand(st.id, {
+          action: 'SYNC',
+          reason: `Live facility sync pulse issued for ${batch.batchCode}.`,
+        });
+      }
+      return res.json({
+        ok: true,
+        message: `Dispatched live SSE sync pulse across ${batch.batchCode} (${pushed} live sockets synced).`,
+      });
+    }
+
+    if (action === 'TELEPORT_ALL') {
+      const targetChapter = Number(req.body?.chapter);
+      if (!Number.isInteger(targetChapter) || targetChapter < 1 || targetChapter > 5) {
+        return res.status(400).json({ error: 'Chapter must be between 1 and 5.' });
+      }
+      for (const st of batchStudents) {
+        await applyTeleportChapter(st.id, batchId, targetChapter);
+        realtimeHub.sendSessionCommand(st.id, {
+          action: 'SYNC',
+          reason: `Mass sector warp to Chapter 0${targetChapter} issued by Command.`,
+        });
+      }
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_BATCH_TELEPORT_ALL',
+        targetType: 'BATCH',
+        targetId: batch.batchCode,
+        details: { chapter: targetChapter, affected: batchStudents.length },
+      });
+      realtimeHub.broadcastAdminEvent('god:action', {
+        action: 'BATCH_WARP',
+        competitionId: batch.batchCode,
+        chapter: targetChapter,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Mass-warped ${batchStudents.length} operators in ${batch.batchCode} to Chapter 0${targetChapter}.`,
+      });
+    }
+
+    return res.status(400).json({ error: `Unsupported batch bulk action: ${action}` });
+  } catch (err) {
+    console.error('Batch god-bulk error:', err);
+    return res.status(500).json({ error: 'Failed to execute batch mass-op.' });
+  }
+});
+
+/* ============================================================================
  * 5. ROOT://TERMINAL STRICT ALLOWLISTED COMMAND ENGINE (ZERO SHELL EXEC)
  * ========================================================================== */
 adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
@@ -664,21 +1196,22 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
     if (cmd === 'help' || cmd === '?') {
       lines.push(
         { tone: 'accent', text: 'CHRONOSPHERE ROOT://CLI — AVAILABLE COMMANDS' },
-        { tone: 'info', text: '  status                         Live node heap, DB ping, SSE sockets, active batches' },
-        { tone: 'info', text: '  scan online                    List all currently connected live operators' },
-        { tone: 'info', text: '  scan stuck                     Detect operators with high wrong attempts or idle >2m' },
-        { tone: 'info', text: '  whois <COMP_ID>                Deep dossier, access code & last 5 attempts' },
-        { tone: 'info', text: '  hardest                        Top 8 stations by real failure rate across facility' },
-        { tone: 'info', text: '  broadcast <message>            Push live COMMAND banner to all connected students' },
-        { tone: 'info', text: '  alert <message>                Push ECHO_GLITCH red alert to all connected students' },
-        { tone: 'info', text: '  kick <COMP_ID>                 Forcibly revoke & disconnect student session' },
-        { tone: 'info', text: '  teleport <COMP_ID> <1-5>       Warp student live to Chapter 1–5' },
-        { tone: 'info', text: '  solve <COMP_ID> <Q01-Q100>     God-override: mark station CORRECT for student' },
-        { tone: 'info', text: '  reset-progress <COMP_ID>       Wipe student run back to clean Chapter 01 start' },
-        { tone: 'info', text: '  start-batch <BATCH_CODE>       Start batch stopwatch immediately' },
-        { tone: 'info', text: '  close-batch <BATCH_CODE>       Close batch & conclude all active sessions' },
-        { tone: 'info', text: '  audit                          Show last 10 root/admin audit events' },
-        { tone: 'info', text: '  clear                          Clear local terminal buffer' }
+        { tone: 'info', text: '  status                               Live node heap, DB ping, SSE sockets, active batches' },
+        { tone: 'info', text: '  scan online | scan stuck             List live operators or flag high-friction accounts' },
+        { tone: 'info', text: '  whois <COMP_ID>                      Deep dossier, access code & last 5 attempts' },
+        { tone: 'info', text: '  hardest                              Top 8 stations by real failure rate across facility' },
+        { tone: 'info', text: '  broadcast <msg> | alert <msg>        Push live COMMAND or ECHO_GLITCH banner to all students' },
+        { tone: 'info', text: '  solve <ID> <Q01|Q01-Q20|CH1|ALL>     Mark single, range, chapter, or all stations CORRECT' },
+        { tone: 'info', text: '  incorrect <ID> <Q01|Q01-Q20|CH1>     Mark single, range, or chapter stations INCORRECT (0 pts)' },
+        { tone: 'info', text: '  pending <ID> <Q01|Q01-Q20|CH1>       Revert station(s) back to PENDING (unsolved)' },
+        { tone: 'info', text: '  clear-fails <ID>                     Forgive wrong-attempt penalty counter (reset to 0)' },
+        { tone: 'info', text: '  cutscenes <ID>                       Unlock mandatory cutscenes CS01–CS05' },
+        { tone: 'info', text: '  finish <ID>                          Instant valid completion (100/100 + CS06)' },
+        { tone: 'info', text: '  freeze <ID> | unfreeze <ID>          Block or re-enable student login immediately' },
+        { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp operator live to Chapter 1–5' },
+        { tone: 'info', text: '  reset-progress <ID>                  Wipe student run back to clean Chapter 01 start' },
+        { tone: 'info', text: '  start-batch <CODE> | close-batch <C> Start or close batch stopwatch immediately' },
+        { tone: 'info', text: '  audit | clear                        View last 10 audit logs or clear CLI buffer' }
       );
       return res.json({ ok: true, lines });
     }
@@ -927,31 +1460,140 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       return res.json({ ok: true, lines });
     }
 
-    if (cmd === 'solve') {
+    if (cmd === 'solve' || cmd === 'incorrect' || cmd === 'pending') {
       if (!args[0] || !args[1]) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: solve <COMPETITION_ID> <Q01-Q100>' }] });
+        return res.json({
+          ok: false,
+          lines: [{ tone: 'err', text: `Usage: ${cmd} <COMPETITION_ID> <Q01 | Q01-Q20 | CH1..CH5 | ALL>` }],
+        });
       }
       const st = await findStudentByCompId(args[0]);
       if (!st || !st.batchId) {
         return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
       }
-      const qid = args[1].toUpperCase();
-      if (!CHALLENGE_BY_ID[qid]) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Invalid station "${qid}". Expected Q01–Q100.` }] });
+      const spec = args.slice(1).join(',');
+      const ids = parseStationSpec(spec);
+      if (!ids.length) {
+        return res.json({
+          ok: false,
+          lines: [{ tone: 'err', text: `Invalid station selector "${spec}". Examples: Q05, Q01-Q20, CH2, ALL.` }],
+        });
       }
-      const result = await applyForceSolve(st.id, st.batchId, qid);
-      realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: `Station ${qid} verified by Command.` });
+      const targetStatus = cmd === 'solve' ? 'CORRECT' : cmd === 'incorrect' ? 'INCORRECT' : 'PENDING';
+      const result = await applyBulkStationStatus(st.id, st.batchId, ids, targetStatus);
+      realtimeHub.sendSessionCommand(st.id, {
+        action: 'SYNC',
+        reason: `Command set ${ids.length} station(s) to ${targetStatus}.`,
+      });
       await logAudit({
         actorType: 'ADMIN',
         actorId: req.adminUser!.email,
-        action: 'CLI_FORCE_SOLVE',
+        action: `CLI_BULK_${targetStatus}`,
         targetType: 'STUDENT',
         targetId: st.competitionId,
-        details: { challengeId: qid },
+        details: { count: ids.length, spec },
+      });
+      lines.push({
+        tone: targetStatus === 'CORRECT' ? 'ok' : 'warn',
+        text: `OVERRIDE ACCEPTED: ${st.competitionId} -> ${ids.length} station(s) set ${targetStatus} [Score: ${result.counts.correctCount} OK / ${result.counts.incorrectCount} ERR · ${result.counts.completedCount}/100]`,
+      });
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'clear-fails') {
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: clear-fails <COMPETITION_ID>' }] });
+      }
+      const st = await findStudentByCompId(args[0]);
+      if (!st) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+      }
+      await db.delete(attempts).where(and(eq(attempts.studentId, st.id), eq(attempts.isCorrect, false)));
+      await recomputeStudentProgressCounts(st.id);
+      realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: 'Wrong-attempt penalties cleared by Command.' });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'CLI_CLEAR_FAILS',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+      });
+      lines.push({ tone: 'ok', text: `PENALTY WIPED: ${st.competitionId} wrong attempts reset to 0.` });
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'cutscenes') {
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: cutscenes <COMPETITION_ID>' }] });
+      }
+      const st = await findStudentByCompId(args[0]);
+      if (!st) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+      }
+      await applyUnlockCutscenes(st.id, false);
+      realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: 'Cutscenes CS01–CS05 unlocked by Command.' });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'CLI_UNLOCK_CUTSCENES',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+      });
+      lines.push({ tone: 'ok', text: `UNLOCKED CS01–CS05 for ${st.competitionId}.` });
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'finish') {
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: finish <COMPETITION_ID>' }] });
+      }
+      const st = await findStudentByCompId(args[0]);
+      if (!st || !st.batchId) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+      }
+      const fin = await applyInstantFinish(st.id, st.batchId);
+      realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: 'Run finalized by Competition Command.' });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'CLI_INSTANT_FINISH',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
       });
       lines.push({
         tone: 'ok',
-        text: `OVERRIDE ACCEPTED: ${st.competitionId} -> ${qid} (${result.challenge.title}) [${result.counts.completedCount}/100]`,
+        text: `FINALIZED VALID COMPLETION for ${st.competitionId}: ${fin.counts.correctCount} OK / ${fin.counts.incorrectCount} ERR · CS01–CS06 complete.`,
+      });
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'freeze' || cmd === 'unfreeze') {
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Usage: ${cmd} <COMPETITION_ID>` }] });
+      }
+      const st = await findStudentByCompId(args[0]);
+      if (!st) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+      }
+      const nextActive = cmd === 'unfreeze';
+      await db.update(students).set({ isActive: nextActive }).where(eq(students.id, st.id));
+      if (!nextActive) {
+        await db
+          .update(sessions)
+          .set({ status: 'REVOKED', connected: false })
+          .where(and(eq(sessions.studentId, st.id), ne(sessions.status, 'COMPLETED')));
+        realtimeHub.sendSessionCommand(st.id, { action: 'KICK', reason: 'Account frozen by Root Command.' });
+      }
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: nextActive ? 'CLI_UNFREEZE' : 'CLI_FREEZE',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+      });
+      lines.push({
+        tone: nextActive ? 'ok' : 'warn',
+        text: `${nextActive ? 'UNFROZEN' : 'FROZEN & KICKED'}: ${st.competitionId} (${st.fullName})`,
       });
       return res.json({ ok: true, lines });
     }
