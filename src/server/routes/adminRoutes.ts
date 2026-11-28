@@ -1,0 +1,1434 @@
+import { Router } from 'express';
+import { eq, desc, asc, and, ne, inArray } from 'drizzle-orm';
+import { db } from '../../db/index.ts';
+import {
+  administrators,
+  adminSessions,
+  auditLogs,
+  batches,
+  competitionResults,
+  playerProgress,
+  sessions,
+  students,
+  technicalIncidents,
+} from '../../db/schema.ts';
+import {
+  checkAdminLoginRateLimit,
+  decryptAccessCode,
+  encryptAccessCode,
+  generateReadableAccessCode,
+  generateSessionToken,
+  hashAccessCode,
+  hashPassword,
+  hashToken,
+  requireAdmin,
+  verifyPassword,
+  type AdminAuthRequest,
+} from '../auth.ts';
+import {
+  approveCompetitionQualifiers,
+  buildCsv,
+  computeOfficialRankings,
+  ensureChallengesSeeded,
+  fetchEnrichedResults,
+  logAudit,
+  serializeBatch,
+} from '../competition.ts';
+import { realtimeHub } from '../realtime.ts';
+
+export const adminRouter = Router();
+
+adminRouter.post('/login', async (req, res) => {
+  try {
+    const rawUsername = String(req.body?.username ?? '').trim();
+    const password = String(req.body?.password ?? '');
+    const usernameKey = rawUsername.toLowerCase();
+
+    if (!usernameKey || !password) {
+      return res.status(400).json({ error: 'Username and password are required.' });
+    }
+
+    const rateKey = `${req.ip || 'unknown'}:${usernameKey}`;
+    if (!checkAdminLoginRateLimit(rateKey)) {
+      return res.status(429).json({ error: 'Too many login attempts. Please wait a minute and try again.' });
+    }
+
+    const found = await db
+      .select()
+      .from(administrators)
+      .where(eq(administrators.username, usernameKey))
+      .limit(1);
+
+    if (!found.length || !found[0].passwordHash || !verifyPassword(password, found[0].passwordHash)) {
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: usernameKey,
+        action: 'ADMIN_LOGIN_FAILED',
+        targetType: 'ADMINISTRATOR',
+        targetId: usernameKey,
+      });
+      return res.status(401).json({ error: 'Invalid administrator username or password.' });
+    }
+
+    const admin = found[0];
+    const { rawToken, tokenHash } = generateSessionToken();
+    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 12);
+
+    await db.insert(adminSessions).values({
+      adminId: admin.id,
+      tokenHash,
+      expiresAt,
+    });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: admin.email,
+      action: 'ADMIN_LOGIN_SUCCESS',
+      targetType: 'ADMINISTRATOR',
+      targetId: admin.username || admin.email,
+    });
+
+    return res.json({
+      token: rawToken,
+      admin: {
+        id: admin.id,
+        uid: admin.uid,
+        username: admin.username,
+        email: admin.email,
+        displayName: admin.displayName,
+        role: admin.role,
+      },
+    });
+  } catch (err) {
+    console.error('Admin login error:', err);
+    return res.status(500).json({ error: 'Administrator sign-in failed.' });
+  }
+});
+
+adminRouter.post('/logout', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice(7).trim();
+      if (token) {
+        const tokenHash = hashToken(token);
+        await db.delete(adminSessions).where(eq(adminSessions.tokenHash, tokenHash));
+      }
+    }
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Admin logout error:', err);
+    return res.status(500).json({ error: 'Logout failed.' });
+  }
+});
+
+adminRouter.use(requireAdmin);
+
+adminRouter.get('/me', (req: AdminAuthRequest, res) => {
+  return res.json({ admin: req.adminUser });
+});
+
+adminRouter.get('/overview', async (_req: AdminAuthRequest, res) => {
+  try {
+    await ensureChallengesSeeded();
+    const [allStudents, allBatches, allSessions, allResults, openIncidents] = await Promise.all([
+      db.select().from(students),
+      db.select().from(batches).orderBy(desc(batches.createdAt)),
+      db.select().from(sessions),
+      db.select().from(competitionResults),
+      db.select().from(technicalIncidents).where(eq(technicalIncidents.status, 'OPEN')),
+    ]);
+
+    const now = Date.now();
+    const activeBatches = allBatches.filter((b) => b.status === 'RUNNING' || b.status === 'LOGIN_OPEN').length;
+    const connectedParticipants = allSessions.filter(
+      (s) => s.connected && (s.status === 'ACTIVE' || s.status === 'WAITING') && now - s.lastHeartbeatAt.getTime() < 90_000
+    ).length;
+    const currentlyPlaying = allSessions.filter((s) => s.status === 'ACTIVE').length;
+    const completedGames = allResults.filter((r) => r.isValidCompletion).length;
+    const expiredSessions = allSessions.filter((s) => s.status === 'EXPIRED').length;
+    const sse = realtimeHub.getConnectedCounts();
+
+    return res.json({
+      registeredStudents: allStudents.length,
+      activeBatches,
+      totalBatches: allBatches.length,
+      connectedParticipants,
+      currentlyPlaying,
+      completedGames,
+      expiredSessions,
+      openTechnicalIncidents: openIncidents.length,
+      serverHealth: {
+        status: 'HEALTHY',
+        uptimeSec: Math.round(process.uptime()),
+        sseConnections: sse.total,
+        database: 'CONNECTED',
+        serverNow: new Date().toISOString(),
+      },
+    });
+  } catch (err) {
+    console.error('Admin overview error:', err);
+    return res.status(500).json({ error: 'Failed to load competition overview.' });
+  }
+});
+
+adminRouter.get('/events', (_req: AdminAuthRequest, res) => {
+  realtimeHub.register(res, 'ADMIN');
+});
+
+adminRouter.get('/batches', async (_req: AdminAuthRequest, res) => {
+  try {
+    const rows = await db.select().from(batches).orderBy(desc(batches.createdAt));
+    const [allStudents, allSessions] = await Promise.all([
+      db.select({ id: students.id, batchId: students.batchId }).from(students),
+      db.select().from(sessions),
+    ]);
+
+    const counts = new Map<number, number>();
+    for (const st of allStudents) {
+      if (st.batchId) counts.set(st.batchId, (counts.get(st.batchId) || 0) + 1);
+    }
+
+    const now = Date.now();
+    const onlineCounts = new Map<number, number>();
+    for (const sess of allSessions) {
+      const online =
+        sess.connected &&
+        (sess.status === 'ACTIVE' || sess.status === 'WAITING') &&
+        now - sess.lastHeartbeatAt.getTime() < 90_000;
+      if (online) {
+        onlineCounts.set(sess.batchId, (onlineCounts.get(sess.batchId) || 0) + 1);
+      }
+    }
+
+    return res.json({
+      batches: rows.map((b) => ({
+        ...serializeBatch(b),
+        studentCount: counts.get(b.id) || 0,
+        onlineCount: onlineCounts.get(b.id) || 0,
+      })),
+    });
+  } catch (err) {
+    console.error('List batches error:', err);
+    return res.status(500).json({ error: 'Failed to fetch batches.' });
+  }
+});
+
+adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchCode = String(req.body?.batchCode ?? '').trim().toUpperCase();
+    const name = String(req.body?.name ?? '').trim();
+    const durationMinutes = Math.max(5, Math.min(180, Number(req.body?.durationMinutes ?? 55)));
+
+    if (!batchCode || !name) {
+      return res.status(400).json({ error: 'Batch code and name are required.' });
+    }
+
+    const inserted = await db
+      .insert(batches)
+      .values({
+        batchCode,
+        name,
+        durationMinutes,
+        status: 'DRAFT',
+      })
+      .returning();
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'BATCH_CREATED',
+      targetType: 'BATCH',
+      targetId: batchCode,
+      details: { name, durationMinutes },
+    });
+
+    return res.status(201).json({ batch: serializeBatch(inserted[0]) });
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string };
+    if (pgErr?.code === '23505') {
+      return res.status(409).json({ error: 'A batch with that code already exists.' });
+    }
+    console.error('Create batch error:', err);
+    return res.status(500).json({ error: 'Failed to create batch.' });
+  }
+});
+
+adminRouter.post('/batches/:id/transition', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = Number(req.params.id);
+    const action = String(req.body?.action ?? '').toUpperCase();
+    const rows = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
+    if (!rows.length) {
+      return res.status(404).json({ error: 'Batch not found.' });
+    }
+    const batch = rows[0];
+    const now = new Date();
+    let updated;
+
+    if (action === 'OPEN_LOGIN') {
+      const resRows = await db
+        .update(batches)
+        .set({
+          status: 'LOGIN_OPEN',
+          loginOpenedAt: batch.loginOpenedAt || now,
+          closedAt: null,
+        })
+        .where(eq(batches.id, batchId))
+        .returning();
+      updated = resRows[0];
+    } else if (action === 'LOCK_REGISTRATION') {
+      const resRows = await db
+        .update(batches)
+        .set({ status: 'LOCKED' })
+        .where(eq(batches.id, batchId))
+        .returning();
+      updated = resRows[0];
+    } else if (action === 'START_BATCH') {
+      const sessionExpiry = new Date(now.getTime() + 12 * 60 * 60_000);
+      const resRows = await db
+        .update(batches)
+        .set({
+          status: 'RUNNING',
+          startedAt: now,
+          deadlineAt: null,
+          closedAt: null,
+          loginOpenedAt: batch.loginOpenedAt || now,
+        })
+        .where(eq(batches.id, batchId))
+        .returning();
+      updated = resRows[0];
+
+      // Activate waiting sessions and keep active sessions open until admin explicitly closes the batch
+      await db
+        .update(sessions)
+        .set({ status: 'ACTIVE', expiresAt: sessionExpiry })
+        .where(and(eq(sessions.batchId, batchId), eq(sessions.status, 'WAITING')));
+
+      await db
+        .update(sessions)
+        .set({ expiresAt: sessionExpiry })
+        .where(and(eq(sessions.batchId, batchId), eq(sessions.status, 'ACTIVE')));
+    } else if (action === 'CLOSE_BATCH') {
+      const resRows = await db
+        .update(batches)
+        .set({ status: 'CLOSED', closedAt: now })
+        .where(eq(batches.id, batchId))
+        .returning();
+      updated = resRows[0];
+
+      await db
+        .update(sessions)
+        .set({ status: 'EXPIRED', connected: false })
+        .where(and(eq(sessions.batchId, batchId), ne(sessions.status, 'COMPLETED')));
+    } else {
+      return res.status(400).json({ error: 'Unsupported batch transition action.' });
+    }
+
+    const serialized = serializeBatch(updated);
+    realtimeHub.broadcastBatchUpdate(batchId, serialized);
+    realtimeHub.broadcastAdminEvent('batch:changed', { batchId, status: updated.status });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: `BATCH_${action}`,
+      targetType: 'BATCH',
+      targetId: updated.batchCode,
+    });
+
+    return res.json({ batch: serialized });
+  } catch (err) {
+    console.error('Batch transition error:', err);
+    return res.status(500).json({ error: 'Failed to update batch status.' });
+  }
+});
+
+adminRouter.get('/students', async (req: AdminAuthRequest, res) => {
+  try {
+    const search = String(req.query.search ?? '').trim().toLowerCase();
+    const classFilter = String(req.query.className ?? '').trim();
+    const batchFilter = req.query.batchId ? Number(req.query.batchId) : null;
+
+    const [allRows, allSessions, allProgress] = await Promise.all([
+      db
+        .select({
+          id: students.id,
+          competitionId: students.competitionId,
+          fullName: students.fullName,
+          className: students.className,
+          section: students.section,
+          batchId: students.batchId,
+          accessCodeEnc: students.accessCodeEnc,
+          isActive: students.isActive,
+          createdAt: students.createdAt,
+          batchCode: batches.batchCode,
+          batchName: batches.name,
+        })
+        .from(students)
+        .leftJoin(batches, eq(students.batchId, batches.id))
+        .orderBy(asc(students.competitionId)),
+      db.select().from(sessions).orderBy(desc(sessions.createdAt)),
+      db.select().from(playerProgress),
+    ]);
+
+    const latestSessMap = new Map<number, typeof allSessions[number]>();
+    for (const s of allSessions) {
+      if (!latestSessMap.has(s.studentId)) latestSessMap.set(s.studentId, s);
+    }
+    const progMap = new Map(allProgress.map((p) => [p.studentId, p]));
+    const now = Date.now();
+
+    const filtered = allRows
+      .filter((r) => {
+        if (classFilter && r.className !== classFilter) return false;
+        if (batchFilter && r.batchId !== batchFilter) return false;
+        if (
+          search &&
+          !r.competitionId.toLowerCase().includes(search) &&
+          !r.fullName.toLowerCase().includes(search)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map((r) => {
+        const sess = latestSessMap.get(r.id);
+        const prog = progMap.get(r.id);
+        const online = Boolean(
+          sess &&
+            sess.connected &&
+            (sess.status === 'ACTIVE' || sess.status === 'WAITING') &&
+            now - sess.lastHeartbeatAt.getTime() < 90_000
+        );
+        return {
+          id: r.id,
+          competitionId: r.competitionId,
+          fullName: r.fullName,
+          className: r.className,
+          section: r.section,
+          batchId: r.batchId,
+          batchCode: r.batchCode,
+          batchName: r.batchName,
+          isActive: r.isActive,
+          createdAt: r.createdAt,
+          accessCode: decryptAccessCode(r.accessCodeEnc),
+          sessionStatus: sess?.status || 'NOT_STARTED',
+          online,
+          completedChallenges: prog?.completedChallengesCount ?? 0,
+          correctChallenges: prog?.correctChallengesCount ?? 0,
+          incorrectChallenges: prog?.incorrectChallengesCount ?? 0,
+        };
+      });
+
+    return res.json({ students: filtered });
+  } catch (err) {
+    console.error('List students error:', err);
+    return res.status(500).json({ error: 'Failed to load student roster.' });
+  }
+});
+
+adminRouter.post('/students', async (req: AdminAuthRequest, res) => {
+  try {
+    const competitionId = String(req.body?.competitionId ?? '').trim().toUpperCase();
+    const fullName = String(req.body?.fullName ?? '').trim();
+    const className = String(req.body?.className ?? '10').trim();
+    const section = String(req.body?.section ?? 'A').trim().toUpperCase() || 'A';
+    const rawBatchId = req.body?.batchId;
+    const batchId = rawBatchId !== undefined && rawBatchId !== null && rawBatchId !== '' ? Number(rawBatchId) : null;
+    const customCode = req.body?.accessCode ? String(req.body.accessCode).trim().toUpperCase() : '';
+
+    if (!competitionId || !fullName) {
+      return res.status(400).json({ error: 'Competition ID and Student Full Name are required.' });
+    }
+    if (!['9', '10', '11'].includes(className)) {
+      return res.status(400).json({ error: 'Class must be 9, 10, or 11.' });
+    }
+    if (batchId !== null && !Number.isInteger(batchId)) {
+      return res.status(400).json({ error: 'Invalid batch assignment.' });
+    }
+
+    const plainCode = customCode || generateReadableAccessCode();
+    const accessCodeHash = hashAccessCode(plainCode);
+    const accessCodeEnc = encryptAccessCode(plainCode);
+
+    const inserted = await db
+      .insert(students)
+      .values({
+        competitionId,
+        fullName,
+        className,
+        section,
+        batchId,
+        accessCodeHash,
+        accessCodeEnc,
+        isActive: true,
+      })
+      .returning();
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'STUDENT_CREATED',
+      targetType: 'STUDENT',
+      targetId: competitionId,
+      details: { fullName, className, section, batchId },
+    });
+
+    const created = inserted[0];
+    return res.status(201).json({
+      student: {
+        id: created.id,
+        competitionId: created.competitionId,
+        fullName: created.fullName,
+        className: created.className,
+        section: created.section,
+        batchId: created.batchId,
+        isActive: created.isActive,
+        accessCode: plainCode,
+        createdAt: created.createdAt,
+      },
+      issuedAccessCode: plainCode,
+    });
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string };
+    if (pgErr?.code === '23505') {
+      return res.status(409).json({ error: 'A student with that Competition ID already exists.' });
+    }
+    console.error('Create student error:', err);
+    return res.status(500).json({ error: 'Failed to add student.' });
+  }
+});
+
+adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
+
+    const existing = await db.select().from(students).where(eq(students.id, id)).limit(1);
+    if (!existing.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+
+    const updates: Partial<typeof students.$inferInsert> = {};
+    if (req.body?.competitionId !== undefined) {
+      const cid = String(req.body.competitionId).trim().toUpperCase();
+      if (!cid) return res.status(400).json({ error: 'Competition ID cannot be empty.' });
+      updates.competitionId = cid;
+    }
+    if (req.body?.fullName !== undefined) {
+      const name = String(req.body.fullName).trim();
+      if (!name) return res.status(400).json({ error: 'Full Name cannot be empty.' });
+      updates.fullName = name;
+    }
+    if (req.body?.className !== undefined) {
+      const cls = String(req.body.className).trim();
+      if (!['9', '10', '11'].includes(cls)) {
+        return res.status(400).json({ error: 'Class must be 9, 10, or 11.' });
+      }
+      updates.className = cls;
+    }
+    if (req.body?.section !== undefined) {
+      updates.section = String(req.body.section).trim().toUpperCase() || 'A';
+    }
+    if (req.body?.batchId !== undefined) {
+      if (req.body.batchId === null || req.body.batchId === '') {
+        updates.batchId = null;
+      } else {
+        const bId = Number(req.body.batchId);
+        if (!Number.isInteger(bId)) return res.status(400).json({ error: 'Invalid batch assignment.' });
+        updates.batchId = bId;
+      }
+    }
+    if (req.body?.isActive !== undefined) {
+      updates.isActive = Boolean(req.body.isActive);
+    }
+
+    let issuedAccessCode: string | undefined;
+    if (req.body?.accessCode && String(req.body.accessCode).trim()) {
+      issuedAccessCode = String(req.body.accessCode).trim().toUpperCase();
+      updates.accessCodeHash = hashAccessCode(issuedAccessCode);
+      updates.accessCodeEnc = encryptAccessCode(issuedAccessCode);
+    }
+
+    const updatedRows = await db
+      .update(students)
+      .set(updates)
+      .where(eq(students.id, id))
+      .returning();
+
+    const updated = updatedRows[0];
+
+    if (updates.isActive === false) {
+      await db.update(sessions).set({ status: 'REVOKED', connected: false }).where(eq(sessions.studentId, id));
+    }
+    if (updates.batchId) {
+      await db
+        .update(playerProgress)
+        .set({ batchId: updates.batchId })
+        .where(eq(playerProgress.studentId, id));
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'STUDENT_UPDATED',
+      targetType: 'STUDENT',
+      targetId: updated.competitionId,
+      details: {
+        fullName: updated.fullName,
+        className: updated.className,
+        section: updated.section,
+        batchId: updated.batchId,
+        isActive: updated.isActive,
+        accessCodeChanged: Boolean(issuedAccessCode),
+      },
+    });
+
+    return res.json({
+      student: {
+        id: updated.id,
+        competitionId: updated.competitionId,
+        fullName: updated.fullName,
+        className: updated.className,
+        section: updated.section,
+        batchId: updated.batchId,
+        isActive: updated.isActive,
+        accessCode: decryptAccessCode(updated.accessCodeEnc),
+        createdAt: updated.createdAt,
+      },
+      ...(issuedAccessCode ? { issuedAccessCode } : {}),
+    });
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string };
+    if (pgErr?.code === '23505') {
+      return res.status(409).json({ error: 'Another student already uses that Competition ID.' });
+    }
+    console.error('Update student error:', err);
+    return res.status(500).json({ error: 'Failed to update student.' });
+  }
+});
+
+adminRouter.delete('/students/:id', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
+
+    const deleted = await db.delete(students).where(eq(students.id, id)).returning();
+    if (!deleted.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'STUDENT_DELETED',
+      targetType: 'STUDENT',
+      targetId: deleted[0].competitionId,
+      details: { fullName: deleted[0].fullName },
+    });
+
+    return res.json({ ok: true, deletedId: id, competitionId: deleted[0].competitionId });
+  } catch (err) {
+    console.error('Delete student error:', err);
+    return res.status(500).json({ error: 'Failed to remove student.' });
+  }
+});
+
+adminRouter.post('/students/bulk-delete', async (req: AdminAuthRequest, res) => {
+  try {
+    const rawIds: unknown[] = Array.isArray(req.body?.studentIds) ? req.body.studentIds : [];
+    const rawCompIds: unknown[] = Array.isArray(req.body?.competitionIds) ? req.body.competitionIds : [];
+    const csvText: string = typeof req.body?.csvText === 'string' ? req.body.csvText : '';
+
+    const idSet = new Set<number>();
+    for (const val of rawIds) {
+      const n = Number(val);
+      if (Number.isInteger(n) && n > 0) idSet.add(n);
+    }
+
+    const compIdSet = new Set<string>();
+    const isHeaderCell = (cell: string) => {
+      const lower = cell.toLowerCase().replace(/[\s_-]+/g, '');
+      return lower === 'competitionid' || lower === 'studentid' || lower === 'id' || lower === 'rollno';
+    };
+
+    for (const val of rawCompIds) {
+      const cid = String(val ?? '').trim().toUpperCase();
+      if (cid && !isHeaderCell(cid)) compIdSet.add(cid);
+    }
+
+    if (csvText.trim()) {
+      const lines = csvText
+        .split(/\r?\n/)
+        .map((l: string) => l.trim())
+        .filter(Boolean);
+      for (let i = 0; i < lines.length; i++) {
+        const cols = lines[i]
+          .split(/[,;\t]/)
+          .map((c: string) => c.trim().replace(/^"|"$/g, ''));
+        const firstCell = cols[0] ?? '';
+        if (!firstCell) continue;
+        if (i === 0 && isHeaderCell(firstCell)) continue;
+        compIdSet.add(firstCell.toUpperCase());
+      }
+    }
+
+    if (idSet.size === 0 && compIdSet.size === 0) {
+      return res
+        .status(400)
+        .json({ error: 'Provide at least one selected student or valid Competition ID from CSV.' });
+    }
+
+    if (idSet.size > 2000 || compIdSet.size > 2000) {
+      return res.status(400).json({ error: 'Maximum 2,000 students may be removed in a single request.' });
+    }
+
+    const targetIds = new Set<number>(idSet);
+    const requestedCompIds = Array.from(compIdSet);
+    const matchedCompIds = new Set<string>();
+
+    if (requestedCompIds.length > 0) {
+      const foundByComp = await db
+        .select({ id: students.id, competitionId: students.competitionId })
+        .from(students)
+        .where(inArray(students.competitionId, requestedCompIds));
+      for (const row of foundByComp) {
+        targetIds.add(row.id);
+        matchedCompIds.add(row.competitionId.toUpperCase());
+      }
+    }
+
+    const notFoundCompetitionIds = requestedCompIds.filter((cid) => !matchedCompIds.has(cid));
+    const finalIds = Array.from(targetIds);
+
+    if (finalIds.length === 0) {
+      return res.status(404).json({
+        error: 'No matching students were found in the roster.',
+        deletedCount: 0,
+        notFoundCompetitionIds,
+      });
+    }
+
+    const deleted = await db
+      .delete(students)
+      .where(inArray(students.id, finalIds))
+      .returning({ id: students.id, competitionId: students.competitionId });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'STUDENTS_BULK_DELETED',
+      targetType: 'STUDENT',
+      targetId: `${deleted.length} students`,
+      details: {
+        deletedCount: deleted.length,
+        source: csvText.trim() || requestedCompIds.length > 0 ? 'CSV_OR_COMP_IDS' : 'SELECTION',
+        sampleIds: deleted.slice(0, 10).map((d) => d.competitionId),
+      },
+    });
+
+    return res.json({
+      ok: true,
+      deletedCount: deleted.length,
+      deletedCompetitionIds: deleted.map((d) => d.competitionId),
+      notFoundCompetitionIds,
+    });
+  } catch (err) {
+    console.error('Bulk delete students error:', err);
+    return res.status(500).json({ error: 'Failed to remove selected students.' });
+  }
+});
+
+adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = Number(req.body?.batchId);
+    const csvText = String(req.body?.csvText ?? '');
+    const entries = Array.isArray(req.body?.entries) ? req.body.entries : null;
+
+    if (!Number.isInteger(batchId)) {
+      return res.status(400).json({ error: 'Valid target batch is required.' });
+    }
+
+    const parsed: Array<{ competitionId: string; fullName: string; className: string; section: string; accessCode?: string }> = [];
+
+    if (entries) {
+      for (const item of entries) {
+        const cid = String(item.competitionId ?? '').trim().toUpperCase();
+        const name = String(item.fullName ?? '').trim();
+        const cls = String(item.className ?? '10').trim();
+        const sec = String(item.section ?? 'A').trim();
+        const code = item.accessCode ? String(item.accessCode).trim().toUpperCase() : undefined;
+        if (cid && name) parsed.push({ competitionId: cid, fullName: name, className: cls, section: sec, accessCode: code });
+      }
+    } else if (csvText.trim()) {
+      const lines = csvText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      for (let i = 0; i < lines.length; i++) {
+        const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+        if (i === 0 && cols[0].toLowerCase().includes('competition')) continue;
+        const [cid, name, cls = '10', sec = 'A', customCode] = cols;
+        if (cid && name) {
+          parsed.push({
+            competitionId: cid.toUpperCase(),
+            fullName: name,
+            className: cls,
+            section: sec,
+            accessCode: customCode ? customCode.toUpperCase() : undefined,
+          });
+        }
+      }
+    }
+
+    if (!parsed.length) {
+      return res.status(400).json({ error: 'No valid student rows found. Format: competition_id,full_name,class,section' });
+    }
+
+    const issuedCredentials: Array<{
+      competitionId: string;
+      fullName: string;
+      className: string;
+      section: string;
+      accessCode: string;
+    }> = [];
+
+    for (const row of parsed) {
+      const plainCode = row.accessCode || generateReadableAccessCode();
+      const accessCodeHash = hashAccessCode(plainCode);
+      const accessCodeEnc = encryptAccessCode(plainCode);
+
+      await db
+        .insert(students)
+        .values({
+          competitionId: row.competitionId,
+          fullName: row.fullName,
+          className: row.className,
+          section: row.section,
+          batchId,
+          accessCodeHash,
+          accessCodeEnc,
+          isActive: true,
+        })
+        .onConflictDoUpdate({
+          target: students.competitionId,
+          set: {
+            fullName: row.fullName,
+            className: row.className,
+            section: row.section,
+            batchId,
+            accessCodeHash,
+            accessCodeEnc,
+            isActive: true,
+          },
+        });
+
+      issuedCredentials.push({
+        competitionId: row.competitionId,
+        fullName: row.fullName,
+        className: row.className,
+        section: row.section,
+        accessCode: plainCode,
+      });
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ROSTER_IMPORTED',
+      targetType: 'BATCH',
+      targetId: String(batchId),
+      details: { count: issuedCredentials.length },
+    });
+
+    return res.status(201).json({
+      importedCount: issuedCredentials.length,
+      issuedCredentials,
+    });
+  } catch (err) {
+    console.error('Roster import error:', err);
+    return res.status(500).json({ error: 'Failed to import student roster.' });
+  }
+});
+
+adminRouter.post('/students/:id/reset-code', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const plainCode = generateReadableAccessCode();
+    const accessCodeHash = hashAccessCode(plainCode);
+    const accessCodeEnc = encryptAccessCode(plainCode);
+    const updated = await db
+      .update(students)
+      .set({ accessCodeHash, accessCodeEnc })
+      .where(eq(students.id, id))
+      .returning();
+
+    if (!updated.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ACCESS_CODE_ROTATED',
+      targetType: 'STUDENT',
+      targetId: updated[0].competitionId,
+    });
+
+    return res.json({
+      competitionId: updated[0].competitionId,
+      fullName: updated[0].fullName,
+      accessCode: plainCode,
+    });
+  } catch (err) {
+    console.error('Reset access code error:', err);
+    return res.status(500).json({ error: 'Could not regenerate access code.' });
+  }
+});
+
+adminRouter.post('/students/:id/toggle-active', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const rows = await db.select().from(students).where(eq(students.id, id)).limit(1);
+    if (!rows.length) return res.status(404).json({ error: 'Student not found.' });
+    const nextActive = !rows[0].isActive;
+    await db.update(students).set({ isActive: nextActive }).where(eq(students.id, id));
+    if (!nextActive) {
+      await db.update(sessions).set({ status: 'REVOKED', connected: false }).where(eq(sessions.studentId, id));
+    }
+    return res.json({ id, isActive: nextActive });
+  } catch (err) {
+    console.error('Toggle active error:', err);
+    return res.status(500).json({ error: 'Failed to update student activation.' });
+  }
+});
+
+adminRouter.post('/students/:id/recover-session', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const found = await db.select().from(students).where(eq(students.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+
+    // Clear all active/stuck/expired non-completed workstation locks while keeping 100% of game progress intact
+    await db
+      .update(sessions)
+      .set({ status: 'REVOKED', connected: false })
+      .where(and(eq(sessions.studentId, id), ne(sessions.status, 'COMPLETED')));
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'SESSION_RECOVERY_AUTHORIZED',
+      targetType: 'STUDENT',
+      targetId: found[0].competitionId,
+    });
+
+    realtimeHub.broadcastAdminEvent('student:recovered', {
+      studentId: id,
+      competitionId: found[0].competitionId,
+    });
+
+    return res.json({
+      ok: true,
+      competitionId: found[0].competitionId,
+      fullName: found[0].fullName,
+      accessCode: decryptAccessCode(found[0].accessCodeEnc),
+      message: `Session unlocked for ${found[0].fullName} (${found[0].competitionId}). They can sign back in immediately on any workstation without losing progress.`,
+    });
+  } catch (err) {
+    console.error('Recover session error:', err);
+    return res.status(500).json({ error: 'Session recovery failed.' });
+  }
+});
+
+adminRouter.get('/monitor', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = req.query.batchId ? Number(req.query.batchId) : null;
+    const [allStudents, allProgress, allSessions, allBatches] = await Promise.all([
+      db.select().from(students).orderBy(asc(students.competitionId)),
+      db.select().from(playerProgress),
+      db.select().from(sessions).orderBy(desc(sessions.createdAt)),
+      db.select().from(batches),
+    ]);
+
+    const progMap = new Map(allProgress.map((p) => [p.studentId, p]));
+    const batchMap = new Map(allBatches.map((b) => [b.id, b]));
+    const latestSessionMap = new Map<number, typeof allSessions[number]>();
+    for (const sess of allSessions) {
+      if (!latestSessionMap.has(sess.studentId)) {
+        latestSessionMap.set(sess.studentId, sess);
+      }
+    }
+
+    const now = Date.now();
+    const list = allStudents
+      .filter((st) => (!batchId ? true : st.batchId === batchId))
+      .map((st) => {
+        const prog = progMap.get(st.id);
+        const sess = latestSessionMap.get(st.id);
+        const batch = st.batchId ? batchMap.get(st.batchId) : null;
+        const heartbeatAgeSec = sess ? Math.max(0, Math.round((now - sess.lastHeartbeatAt.getTime()) / 1000)) : null;
+        const online = Boolean(
+          sess && sess.connected && (sess.status === 'ACTIVE' || sess.status === 'WAITING') && (heartbeatAgeSec ?? 999) < 90
+        );
+        const startRef = prog?.startedPlayingAt?.getTime() || batch?.startedAt?.getTime() || null;
+        const endRef = prog?.completedGameAt?.getTime() || now;
+        const elapsedMs = startRef ? Math.max(0, endRef - startRef) : 0;
+
+        return {
+          studentId: st.id,
+          competitionId: st.competitionId,
+          fullName: st.fullName,
+          className: st.className,
+          section: st.section,
+          batchCode: batch?.batchCode || 'UNASSIGNED',
+          accessCode: decryptAccessCode(st.accessCodeEnc),
+          currentChapter: prog?.currentChapter ?? 1,
+          completedChallenges: prog?.completedChallengesCount ?? 0,
+          correctChallenges: prog?.correctChallengesCount ?? 0,
+          incorrectChallenges: prog?.incorrectChallengesCount ?? 0,
+          incorrectSubmissions: prog?.incorrectSubmissionsCount ?? 0,
+          connectionStatus: online ? 'ONLINE' : sess ? 'OFFLINE' : 'NOT_LOGGED_IN',
+          sessionStatus: sess?.status || 'NOT_STARTED',
+          heartbeatAgeSec,
+          elapsedMs,
+        };
+      });
+
+    return res.json({ participants: list, serverNow: new Date().toISOString() });
+  } catch (err) {
+    console.error('Monitor error:', err);
+    return res.status(500).json({ error: 'Failed to load live monitor.' });
+  }
+});
+
+adminRouter.get('/results', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = req.query.batchId ? Number(req.query.batchId) : undefined;
+    const className = req.query.className ? String(req.query.className) : undefined;
+
+    const results = await fetchEnrichedResults({ batchId, className });
+    const allResults = await fetchEnrichedResults();
+    const rankingSummary = computeOfficialRankings(
+      allResults.map((r) => ({
+        studentId: r.studentId,
+        batchId: r.batchId,
+        correctChallenges: r.correctChallenges,
+        officialElapsedMs: r.officialElapsedMs,
+        incorrectSubmissions: r.incorrectSubmissions,
+        isValidCompletion: r.isValidCompletion,
+        completedBeforeDeadline: r.completedBeforeDeadline,
+      }))
+    );
+
+    return res.json({
+      results,
+      qualifierTarget: 72,
+      totalValidCompletions: rankingSummary.totalValidCompletions,
+      shortageCount: rankingSummary.shortageCount,
+    });
+  } catch (err) {
+    console.error('Results error:', err);
+    return res.status(500).json({ error: 'Failed to load competition results.' });
+  }
+});
+
+adminRouter.get('/batch-performance', async (_req: AdminAuthRequest, res) => {
+  try {
+    const [allBatches, allStudents, allProgress, allResults] = await Promise.all([
+      db.select().from(batches).orderBy(desc(batches.closedAt), desc(batches.startedAt), desc(batches.createdAt)),
+      db.select().from(students),
+      db.select().from(playerProgress),
+      db.select().from(competitionResults),
+    ]);
+
+    const progByStudent = new Map(allProgress.map((p) => [p.studentId, p]));
+    const resultByStudent = new Map(allResults.map((r) => [r.studentId, r]));
+    const nowMs = Date.now();
+
+    interface GroupBucket {
+      batchId: number;
+      batchCode: string;
+      batchName: string;
+      batchStatus: string;
+      isPreviousBatch: boolean;
+      startedAt: string | null;
+      closedAt: string | null;
+      className: string;
+      section: string;
+      groupLabel: string;
+      totalStudents: number;
+      participatedCount: number;
+      completedCount: number;
+      scoreSum: number;
+      resolvedSum: number;
+      timeSumMs: number;
+      timeSamples: number;
+      fastestTimeMs: number | null;
+    }
+
+    const batchMap = new Map(allBatches.map((b) => [b.id, b]));
+    const buckets = new Map<string, GroupBucket>();
+
+    for (const st of allStudents) {
+      if (!st.batchId) continue;
+      const batch = batchMap.get(st.batchId);
+      if (!batch) continue;
+
+      const sec = (st.section || 'A').trim().toUpperCase();
+      const cls = (st.className || '10').trim();
+      const key = `${batch.id}::${cls}::${sec}`;
+
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = {
+          batchId: batch.id,
+          batchCode: batch.batchCode,
+          batchName: batch.name,
+          batchStatus: batch.status,
+          isPreviousBatch: batch.status === 'CLOSED' || Boolean(batch.closedAt),
+          startedAt: batch.startedAt ? batch.startedAt.toISOString() : null,
+          closedAt: batch.closedAt ? batch.closedAt.toISOString() : null,
+          className: cls,
+          section: sec,
+          groupLabel: `Class ${cls} · Sec ${sec}`,
+          totalStudents: 0,
+          participatedCount: 0,
+          completedCount: 0,
+          scoreSum: 0,
+          resolvedSum: 0,
+          timeSumMs: 0,
+          timeSamples: 0,
+          fastestTimeMs: null,
+        };
+        buckets.set(key, bucket);
+      }
+
+      bucket.totalStudents += 1;
+
+      const result = resultByStudent.get(st.id);
+      const prog = progByStudent.get(st.id);
+
+      const correct = result?.correctChallenges ?? prog?.correctChallengesCount ?? 0;
+      const resolved = result?.completedChallenges ?? prog?.completedChallengesCount ?? 0;
+      const hasParticipated = Boolean(result || (prog && (prog.completedChallengesCount > 0 || prog.startedPlayingAt)));
+
+      if (hasParticipated) {
+        bucket.participatedCount += 1;
+        bucket.scoreSum += correct;
+        bucket.resolvedSum += resolved;
+      }
+
+      if (result?.isValidCompletion || resolved >= 100) {
+        bucket.completedCount += 1;
+      }
+
+      let elapsedMs: number | null = null;
+      if (result && result.officialElapsedMs > 0) {
+        elapsedMs = result.officialElapsedMs;
+      } else if (hasParticipated) {
+        const startMs = prog?.startedPlayingAt?.getTime() || batch.startedAt?.getTime() || null;
+        if (startMs) {
+          const endMs = prog?.completedGameAt?.getTime() || batch.closedAt?.getTime() || nowMs;
+          if (endMs > startMs) {
+            elapsedMs = endMs - startMs;
+          }
+        }
+      }
+
+      if (elapsedMs !== null && elapsedMs >= 0) {
+        bucket.timeSumMs += elapsedMs;
+        bucket.timeSamples += 1;
+        if (bucket.fastestTimeMs === null || elapsedMs < bucket.fastestTimeMs) {
+          bucket.fastestTimeMs = elapsedMs;
+        }
+      }
+    }
+
+    const groups = Array.from(buckets.values())
+      .map((b) => {
+        const avgScore = b.participatedCount > 0 ? Number((b.scoreSum / b.participatedCount).toFixed(1)) : null;
+        const avgResolved = b.participatedCount > 0 ? Number((b.resolvedSum / b.participatedCount).toFixed(1)) : null;
+        const avgAccuracyPct =
+          b.resolvedSum > 0 ? Math.round((b.scoreSum / b.resolvedSum) * 100) : null;
+        const avgTimeMs = b.timeSamples > 0 ? Math.round(b.timeSumMs / b.timeSamples) : null;
+
+        return {
+          batchId: b.batchId,
+          batchCode: b.batchCode,
+          batchName: b.batchName,
+          batchStatus: b.batchStatus,
+          isPreviousBatch: b.isPreviousBatch,
+          startedAt: b.startedAt,
+          closedAt: b.closedAt,
+          className: b.className,
+          section: b.section,
+          groupLabel: b.groupLabel,
+          totalStudents: b.totalStudents,
+          participatedCount: b.participatedCount,
+          completedCount: b.completedCount,
+          avgScore,
+          avgResolved,
+          avgAccuracyPct,
+          avgTimeMs,
+          fastestTimeMs: b.fastestTimeMs,
+        };
+      })
+      .sort((a, b) => {
+        if (a.isPreviousBatch !== b.isPreviousBatch) return a.isPreviousBatch ? -1 : 1;
+        if (a.batchCode !== b.batchCode) return b.batchCode.localeCompare(a.batchCode);
+        if (a.className !== b.className) return Number(a.className) - Number(b.className);
+        return a.section.localeCompare(b.section);
+      });
+
+    return res.json({ groups });
+  } catch (err) {
+    console.error('Batch performance error:', err);
+    return res.status(500).json({ error: 'Failed to load batch performance analytics.' });
+  }
+});
+
+adminRouter.post('/results/approve', async (req: AdminAuthRequest, res) => {
+  try {
+    const summary = await approveCompetitionQualifiers(req.adminUser!.id);
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'QUALIFIERS_APPROVED',
+      targetType: 'COMPETITION',
+      targetId: 'PHASE_ONE',
+      details: summary,
+    });
+    return res.json(summary);
+  } catch (err) {
+    console.error('Approve results error:', err);
+    return res.status(500).json({ error: 'Failed to approve official rankings.' });
+  }
+});
+
+adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = req.query.batchId ? Number(req.query.batchId) : undefined;
+    const className = req.query.className ? String(req.query.className) : undefined;
+    const rows = await fetchEnrichedResults({ batchId, className });
+
+    const csv = buildCsv(
+      [
+        'Rank',
+        'Competition ID',
+        'Student Name',
+        'Class',
+        'Section',
+        'Batch',
+        'Correct (/100)',
+        'Incorrect (/100)',
+        'Total Resolved',
+        'Wrong Attempts',
+        'Official Elapsed (mm:ss)',
+        'Valid Completion',
+        'Before Deadline',
+        'Status',
+        'Phase Two Qualifier',
+      ],
+      rows.map((r, idx) => {
+        const secs = Math.floor(r.officialElapsedMs / 1000);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        return [
+          r.rankPosition ?? idx + 1,
+          r.competitionId,
+          r.fullName,
+          r.className,
+          r.section,
+          r.batchCode,
+          r.correctChallenges,
+          r.incorrectChallenges,
+          r.completedChallenges,
+          r.incorrectSubmissions,
+          `${mm}:${ss}`,
+          r.isValidCompletion ? 'YES' : 'NO',
+          r.completedBeforeDeadline ? 'YES' : 'NO',
+          r.status,
+          r.qualified ? 'QUALIFIED' : 'NOT_QUALIFIED',
+        ];
+      })
+    );
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-results.csv"');
+    return res.send(csv);
+  } catch (err) {
+    console.error('CSV export error:', err);
+    return res.status(500).json({ error: 'Failed to export CSV.' });
+  }
+});
+
+adminRouter.get('/incidents', async (_req: AdminAuthRequest, res) => {
+  try {
+    const rows = await db
+      .select()
+      .from(technicalIncidents)
+      .orderBy(desc(technicalIncidents.createdAt))
+      .limit(100);
+    return res.json({ incidents: rows });
+  } catch (err) {
+    console.error('Incidents error:', err);
+    return res.status(500).json({ error: 'Failed to fetch incidents.' });
+  }
+});
+
+adminRouter.post('/incidents', async (req: AdminAuthRequest, res) => {
+  try {
+    const category = String(req.body?.category ?? 'WORKSTATION').trim();
+    const description = String(req.body?.description ?? '').trim();
+    const studentId = req.body?.studentId ? Number(req.body.studentId) : null;
+    const batchId = req.body?.batchId ? Number(req.body.batchId) : null;
+    if (!description) {
+      return res.status(400).json({ error: 'Incident description is required.' });
+    }
+    const inserted = await db
+      .insert(technicalIncidents)
+      .values({
+        category,
+        description,
+        studentId,
+        batchId,
+        reportedByAdminId: req.adminUser!.id,
+        status: 'OPEN',
+      })
+      .returning();
+    return res.status(201).json({ incident: inserted[0] });
+  } catch (err) {
+    console.error('Create incident error:', err);
+    return res.status(500).json({ error: 'Failed to log technical incident.' });
+  }
+});
+
+adminRouter.patch('/incidents/:id', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    const resolution = String(req.body?.resolution ?? '').trim();
+    const updated = await db
+      .update(technicalIncidents)
+      .set({
+        resolution: resolution || 'Resolved per competition policy',
+        status: 'RESOLVED',
+        resolvedAt: new Date(),
+      })
+      .where(eq(technicalIncidents.id, id))
+      .returning();
+    if (!updated.length) return res.status(404).json({ error: 'Incident not found.' });
+    return res.json({ incident: updated[0] });
+  } catch (err) {
+    console.error('Resolve incident error:', err);
+    return res.status(500).json({ error: 'Failed to resolve incident.' });
+  }
+});
+
+adminRouter.get('/audit-logs', async (_req: AdminAuthRequest, res) => {
+  try {
+    const rows = await db
+      .select()
+      .from(auditLogs)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(80);
+    return res.json({ logs: rows });
+  } catch (err) {
+    console.error('Audit logs error:', err);
+    return res.status(500).json({ error: 'Failed to load audit logs.' });
+  }
+});
+
+adminRouter.get('/accounts', async (req: AdminAuthRequest, res) => {
+  try {
+    if (req.adminUser?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Super Admin role required.' });
+    }
+    const rows = await db
+      .select({
+        id: administrators.id,
+        username: administrators.username,
+        displayName: administrators.displayName,
+        role: administrators.role,
+        passwordHash: administrators.passwordHash,
+      })
+      .from(administrators)
+      .orderBy(asc(administrators.id));
+
+    return res.json({
+      accounts: rows.map((r) => ({
+        id: r.id,
+        username: r.username,
+        displayName: r.displayName,
+        role: r.role,
+        passwordCount: r.passwordHash ? r.passwordHash.split('|').filter(Boolean).length : 0,
+      })),
+    });
+  } catch (err) {
+    console.error('List admin accounts error:', err);
+    return res.status(500).json({ error: 'Failed to load administrator accounts.' });
+  }
+});
+
+adminRouter.post('/passwords', async (req: AdminAuthRequest, res) => {
+  try {
+    if (req.adminUser?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Super Admin role required to add administrator passwords.' });
+    }
+
+    const rawUsername = String(req.body?.username ?? '').trim().toLowerCase();
+    const newPassword = String(req.body?.password ?? '');
+    if (!rawUsername || newPassword.length < 8) {
+      return res
+        .status(400)
+        .json({ error: 'A valid administrator username and a password of at least 8 characters are required.' });
+    }
+
+    const found = await db
+      .select()
+      .from(administrators)
+      .where(eq(administrators.username, rawUsername))
+      .limit(1);
+
+    if (!found.length) {
+      return res.status(404).json({ error: `Administrator "${rawUsername}" not found.` });
+    }
+
+    const admin = found[0];
+    if (admin.passwordHash && verifyPassword(newPassword, admin.passwordHash)) {
+      return res.status(409).json({ error: 'That password is already active for this administrator.' });
+    }
+
+    const nextHash = hashPassword(newPassword);
+    const combinedHash = admin.passwordHash ? `${admin.passwordHash}|${nextHash}` : nextHash;
+
+    await db
+      .update(administrators)
+      .set({ passwordHash: combinedHash })
+      .where(eq(administrators.id, admin.id));
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser.email,
+      action: 'ADMIN_PASSWORD_ADDED',
+      targetType: 'ADMINISTRATOR',
+      targetId: admin.username || admin.email,
+    });
+
+    return res.status(201).json({
+      ok: true,
+      username: admin.username,
+      passwordCount: combinedHash.split('|').filter(Boolean).length,
+    });
+  } catch (err) {
+    console.error('Add admin password error:', err);
+    return res.status(500).json({ error: 'Failed to add administrator password.' });
+  }
+});

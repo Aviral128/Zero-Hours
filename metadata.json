@@ -1,0 +1,6 @@
+{
+  "name": "CHRONOSPHERE: ZERO HOUR",
+  "description": "MVA Chronosphere — A cinematic 2.5D sci-fi adventure, environmental puzzle investigation, and logical intelligence competition for Macro Vision Academy, Burhanpur.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

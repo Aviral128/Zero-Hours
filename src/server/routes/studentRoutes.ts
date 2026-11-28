@@ -1,0 +1,928 @@
+import { Router } from 'express';
+import { eq, and, ne } from 'drizzle-orm';
+import { db } from '../../db/index.ts';
+import {
+  attempts,
+  batches,
+  challengeCompletions,
+  chapterCompletions,
+  competitionResults,
+  cutsceneCheckpoints,
+  evidenceInventory,
+  obstacleCompletions,
+  playerProgress,
+  sessions,
+  students,
+} from '../../db/schema.ts';
+import {
+  checkSubmissionRateLimit,
+  generateSessionToken,
+  requireStudent,
+  resolveStudentSession,
+  verifyAccessCode,
+  type StudentAuthRequest,
+} from '../auth.ts';
+import {
+  buildProgressSnapshot,
+  ensureChallengesSeeded,
+  getOrCreateProgress,
+  logAudit,
+  recordOfficialCompletion,
+  serializeBatch,
+} from '../competition.ts';
+import { CHALLENGE_BY_ID, toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.ts';
+import { validateChallengeSubmission } from '../puzzles/validators.ts';
+import { CUTSCENES, getCutsceneForChapterStart } from '../../shared/cutscenes.ts';
+import {
+  CHALLENGES_PER_CHAPTER,
+  CHALLENGES_PER_OBSTACLE,
+  TOTAL_CHALLENGES,
+  type ChallengeOutcome,
+  type StudentProgressSnapshot,
+} from '../../shared/types.ts';
+import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
+import { realtimeHub } from '../realtime.ts';
+
+export const studentRouter = Router();
+
+function setSessionCookie(
+  res: Parameters<typeof studentRouter.post>[1] extends (req: never, res: infer R, ...args: never[]) => unknown ? R : never,
+  rawToken: string
+) {
+  res.cookie('cs_session', rawToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    partitioned: true,
+    maxAge: 1000 * 60 * 60 * 12,
+    path: '/',
+  } as Record<string, unknown>);
+}
+
+async function resolveChallengeCompletion(params: {
+  studentId: number;
+  competitionId: string;
+  batchId: number;
+  def: ServerChallengeDef;
+  outcome: ChallengeOutcome;
+  progress: StudentProgressSnapshot;
+  now: Date;
+}) {
+  const { studentId, competitionId, batchId, def, outcome, progress, now } = params;
+  let obstacleCleared = false;
+  let chapterCleared = false;
+  let triggeredCutscene: string | null = null;
+
+  await db.transaction(async (tx) => {
+    const priorAttempts = await tx
+      .select({ id: attempts.id })
+      .from(attempts)
+      .where(and(eq(attempts.studentId, studentId), eq(attempts.challengeId, def.id)));
+
+    await tx
+      .insert(challengeCompletions)
+      .values({
+        studentId,
+        challengeId: def.id,
+        outcome,
+        attemptsCount: Math.max(1, priorAttempts.length),
+        completedAt: now,
+      })
+      .onConflictDoNothing();
+
+    // Always grant story/protocol evidence reward upon station resolution so students never soft-lock on Q100
+    if (def.evidenceReward) {
+      await tx
+        .insert(evidenceInventory)
+        .values({
+          studentId,
+          itemKey: def.evidenceReward.itemKey,
+          title: def.evidenceReward.title,
+          category: def.evidenceReward.category,
+          content: def.evidenceReward.content,
+          chapterNumber: def.chapterNumber,
+          collectedAt: now,
+        })
+        .onConflictDoNothing();
+    }
+
+    const allSolved = await tx
+      .select({
+        challengeId: challengeCompletions.challengeId,
+        outcome: challengeCompletions.outcome,
+      })
+      .from(challengeCompletions)
+      .where(eq(challengeCompletions.studentId, studentId));
+
+    const solvedSet = new Set(allSolved.map((r) => r.challengeId));
+    const correctCount = allSolved.filter((r) => r.outcome !== 'INCORRECT').length;
+    const incorrectCount = allSolved.filter((r) => r.outcome === 'INCORRECT').length;
+
+    // Check obstacle completion (5 stations per obstacle)
+    const obsStart = (def.obstacleNumber - 1) * CHALLENGES_PER_OBSTACLE + 1;
+    const obsIds = Array.from({ length: CHALLENGES_PER_OBSTACLE }, (_, i) =>
+      `Q${String(obsStart + i).padStart(2, '0')}`
+    );
+    if (obsIds.every((id) => solvedSet.has(id))) {
+      obstacleCleared = true;
+      await tx
+        .insert(obstacleCompletions)
+        .values({
+          studentId,
+          obstacleNumber: def.obstacleNumber,
+          completedAt: now,
+        })
+        .onConflictDoNothing();
+    }
+
+    // Check chapter completion (4 obstacles = 20 stations per chapter)
+    const chapStart = (def.chapterNumber - 1) * CHALLENGES_PER_CHAPTER + 1;
+    const chapIds = Array.from({ length: CHALLENGES_PER_CHAPTER }, (_, i) =>
+      `Q${String(chapStart + i).padStart(2, '0')}`
+    );
+    if (chapIds.every((id) => solvedSet.has(id))) {
+      chapterCleared = true;
+      await tx
+        .insert(chapterCompletions)
+        .values({
+          studentId,
+          chapterNumber: def.chapterNumber,
+          completedAt: now,
+        })
+        .onConflictDoNothing();
+    }
+
+    const nextRepaired = Array.from(new Set([...progress.repairedMachinery, def.environmentEffect]));
+    const nextUnlocked = obstacleCleared
+      ? Array.from(new Set([...progress.unlockedPathways, `obstacle_${def.obstacleNumber}`]))
+      : progress.unlockedPathways;
+    const nextObs = Math.min(
+      20,
+      Math.max(progress.currentObstacle, obstacleCleared ? def.obstacleNumber + 1 : def.obstacleNumber)
+    );
+
+    await tx
+      .update(playerProgress)
+      .set({
+        completedChallengesCount: solvedSet.size,
+        correctChallengesCount: correctCount,
+        incorrectChallengesCount: incorrectCount,
+        currentObstacle: nextObs,
+        repairedMachinery: nextRepaired,
+        unlockedPathways: nextUnlocked,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, studentId));
+
+    if (solvedSet.size >= TOTAL_CHALLENGES) {
+      triggeredCutscene = 'CS06';
+      await tx
+        .insert(cutsceneCheckpoints)
+        .values({
+          studentId,
+          cutsceneId: 'CS06',
+          requiredDurationSec: CUTSCENES.CS06.durationSec,
+          status: 'STARTED',
+          startedAt: now,
+        })
+        .onConflictDoNothing();
+    }
+  });
+
+  const updatedProgress = await buildProgressSnapshot(studentId, batchId);
+
+  realtimeHub.broadcastAdminEvent('student:progress', {
+    studentId,
+    competitionId,
+    completedChallenges: updatedProgress.completedChallenges.length,
+    correctChallenges: updatedProgress.correctChallenges.length,
+    incorrectChallenges: updatedProgress.incorrectChallenges.length,
+    currentChapter: updatedProgress.currentChapter,
+  });
+
+  return { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress };
+}
+
+studentRouter.post('/login', async (req, res) => {
+  try {
+    await ensureChallengesSeeded();
+    const competitionId = String(req.body?.competitionId ?? '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode ?? '').trim().toUpperCase();
+
+    if (!competitionId || !accessCode) {
+      return res.status(400).json({ error: 'Competition ID and Access Code are required.' });
+    }
+
+    const found = await db
+      .select()
+      .from(students)
+      .where(eq(students.competitionId, competitionId))
+      .limit(1);
+
+    if (!found.length) {
+      return res.status(401).json({ error: 'Invalid Competition ID or Access Code.' });
+    }
+
+    const student = found[0];
+    if (!student.isActive) {
+      return res.status(403).json({ error: 'Operator account is deactivated. Contact your batch administrator.' });
+    }
+
+    if (!verifyAccessCode(accessCode, student.accessCodeHash)) {
+      await logAudit({
+        actorType: 'STUDENT',
+        actorId: competitionId,
+        action: 'LOGIN_FAILED',
+        targetType: 'STUDENT',
+        targetId: String(student.id),
+      });
+      return res.status(401).json({ error: 'Invalid Competition ID or Access Code.' });
+    }
+
+    if (!student.batchId) {
+      return res.status(403).json({ error: 'Operator is not assigned to an active batch.' });
+    }
+
+    const batchRows = await db
+      .select()
+      .from(batches)
+      .where(eq(batches.id, student.batchId))
+      .limit(1);
+
+    if (!batchRows.length) {
+      return res.status(403).json({ error: 'Assigned batch not found.' });
+    }
+
+    const batch = batchRows[0];
+    if (batch.status === 'DRAFT') {
+      return res.status(403).json({ error: 'Login has not been opened for your batch yet.' });
+    }
+    if (batch.status === 'CLOSED') {
+      return res.status(403).json({ error: 'Your assigned batch has already concluded.' });
+    }
+    if (batch.status === 'LOCKED') {
+      const prior = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(eq(sessions.studentId, student.id))
+        .limit(1);
+      if (!prior.length) {
+        return res.status(403).json({ error: 'Registration is locked for this batch.' });
+      }
+    }
+
+    const prog = await getOrCreateProgress(student.id, batch.id);
+    const now = new Date();
+
+    await db
+      .update(sessions)
+      .set({ status: 'REVOKED', connected: false })
+      .where(and(eq(sessions.studentId, student.id), ne(sessions.status, 'COMPLETED')));
+
+    const { rawToken, tokenHash } = generateSessionToken();
+    const expiresAt = new Date(now.getTime() + 1000 * 60 * 60 * 12);
+
+    const initialStatus = prog.completedGameAt
+      ? 'COMPLETED'
+      : batch.status === 'RUNNING'
+        ? 'ACTIVE'
+        : 'WAITING';
+
+    await db.insert(sessions).values({
+      studentId: student.id,
+      batchId: batch.id,
+      tokenHash,
+      status: initialStatus,
+      connected: true,
+      lastHeartbeatAt: now,
+      expiresAt,
+      clientMeta: {
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 180),
+      },
+    });
+
+    if (batch.status === 'RUNNING' && !prog.startedPlayingAt) {
+      await db
+        .update(playerProgress)
+        .set({ startedPlayingAt: now, updatedAt: now })
+        .where(eq(playerProgress.studentId, student.id));
+    }
+
+    const progressSnapshot = await buildProgressSnapshot(student.id, batch.id);
+    const resultRows = await db
+      .select()
+      .from(competitionResults)
+      .where(eq(competitionResults.studentId, student.id))
+      .limit(1);
+
+    await logAudit({
+      actorType: 'STUDENT',
+      actorId: student.competitionId,
+      action: 'LOGIN_SUCCESS',
+      targetType: 'BATCH',
+      targetId: batch.batchCode,
+    });
+
+    realtimeHub.broadcastAdminEvent('student:connected', {
+      studentId: student.id,
+      competitionId: student.competitionId,
+      batchId: batch.id,
+    });
+
+    setSessionCookie(res, rawToken);
+    return res.json({
+      token: rawToken,
+      bootstrap: {
+        student: {
+          id: student.id,
+          competitionId: student.competitionId,
+          fullName: student.fullName,
+          className: student.className,
+          section: student.section,
+        },
+        batch: serializeBatch(batch),
+        sessionStatus: initialStatus,
+        sessionExpiresAt: expiresAt.toISOString(),
+        progress: progressSnapshot,
+        completionRecord: resultRows.length
+          ? {
+              completedChallenges: resultRows[0].completedChallenges,
+              correctChallenges: resultRows[0].correctChallenges,
+              incorrectChallenges: resultRows[0].incorrectChallenges,
+              officialElapsedMs: resultRows[0].officialElapsedMs,
+              status: resultRows[0].status,
+              recordedAt: resultRows[0].recordedAt.toISOString(),
+            }
+          : null,
+      },
+    });
+  } catch (err) {
+    console.error('Student login error:', err);
+    return res.status(500).json({ error: 'Unable to authenticate operator at this time.' });
+  }
+});
+
+studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
+  try {
+    const resolved = await resolveStudentSession(req);
+    if (!resolved.ok) {
+      return res.json({
+        authenticated: false,
+        expired: resolved.reason === 'EXPIRED',
+        reason: resolved.reason,
+        error: resolved.message,
+      });
+    }
+
+    await ensureChallengesSeeded();
+    const s = resolved.studentSession;
+    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
+    if (!batchRows.length) {
+      return res.status(404).json({ error: 'Batch record not found.' });
+    }
+    const batch = batchRows[0];
+    const now = new Date();
+
+    let sessionStatus = s.sessionStatus;
+    if (batch.status === 'RUNNING' && sessionStatus === 'WAITING') {
+      sessionStatus = 'ACTIVE';
+      await db.update(sessions).set({ status: 'ACTIVE' }).where(eq(sessions.id, s.sessionId));
+    }
+
+    if (batch.status === 'RUNNING' && sessionStatus !== 'COMPLETED') {
+      const prog = await getOrCreateProgress(s.studentId, s.batchId);
+      if (!prog.startedPlayingAt) {
+        await db
+          .update(playerProgress)
+          .set({ startedPlayingAt: now, updatedAt: now })
+          .where(eq(playerProgress.studentId, s.studentId));
+      }
+    }
+
+    if (sessionStatus !== 'COMPLETED' && batch.status === 'CLOSED') {
+      sessionStatus = 'EXPIRED';
+      await db.update(sessions).set({ status: 'EXPIRED' }).where(eq(sessions.id, s.sessionId));
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    const resultRows = await db
+      .select()
+      .from(competitionResults)
+      .where(eq(competitionResults.studentId, s.studentId))
+      .limit(1);
+
+    return res.json({
+      authenticated: true,
+      student: {
+        id: s.studentId,
+        competitionId: s.competitionId,
+        fullName: s.fullName,
+        className: s.className,
+        section: s.section,
+      },
+      batch: serializeBatch(batch),
+      sessionStatus,
+      sessionExpiresAt: s.sessionExpiresAt,
+      progress,
+      completionRecord: resultRows.length
+        ? {
+            completedChallenges: resultRows[0].completedChallenges,
+            correctChallenges: resultRows[0].correctChallenges,
+            incorrectChallenges: resultRows[0].incorrectChallenges,
+            officialElapsedMs: resultRows[0].officialElapsedMs,
+            status: resultRows[0].status,
+            recordedAt: resultRows[0].recordedAt.toISOString(),
+          }
+        : null,
+    });
+  } catch (err) {
+    console.error('Session bootstrap error:', err);
+    return res.status(500).json({ error: 'Failed to retrieve operator session.' });
+  }
+});
+
+studentRouter.post('/logout', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    await db
+      .update(sessions)
+      .set({ status: 'REVOKED', connected: false })
+      .where(eq(sessions.id, s.sessionId));
+    res.clearCookie('cs_session', { path: '/' });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Logout error:', err);
+    return res.status(500).json({ error: 'Logout failed.' });
+  }
+});
+
+studentRouter.get('/events', requireStudent, (req: StudentAuthRequest, res) => {
+  const s = req.studentSession!;
+  realtimeHub.register(res, 'BATCH', s.batchId, s.studentId);
+});
+
+studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    await ensureChallengesSeeded();
+    const s = req.studentSession!;
+    const challengeId = String(req.params.id).toUpperCase();
+    const def = CHALLENGE_BY_ID[challengeId];
+    if (!def) {
+      return res.status(404).json({ error: 'Challenge station not found.' });
+    }
+
+    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
+    const batch = batchRows[0];
+    if (!batch || batch.status !== 'RUNNING') {
+      return res.status(403).json({ error: 'Competition batch is not currently active.' });
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+
+    if (def.chapterNumber > progress.currentChapter) {
+      return res.status(403).json({ error: 'Sector not yet unlocked.' });
+    }
+    const chapterCs = getCutsceneForChapterStart(def.chapterNumber);
+    if (!progress.completedCutscenes.includes(chapterCs)) {
+      return res.status(403).json({ error: 'Mandatory sector briefing must finish first.' });
+    }
+
+    const chapterBaseObs = (def.chapterNumber - 1) * 4 + 1;
+    if (def.obstacleNumber > chapterBaseObs && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
+      return res.status(403).json({ error: 'Previous sector bulkhead is still sealed.' });
+    }
+
+    const priorAttempts = await db
+      .select({ id: attempts.id, isCorrect: attempts.isCorrect })
+      .from(attempts)
+      .where(and(eq(attempts.studentId, s.studentId), eq(attempts.challengeId, def.id)));
+
+    const alreadySolved = progress.completedChallenges.includes(def.id);
+    const outcome = progress.challengeOutcomes[def.id] || null;
+
+    return res.json({
+      challenge: toPublicChallenge(def),
+      alreadySolved,
+      outcome,
+      attemptsOnChallenge: priorAttempts.filter((a) => !a.isCorrect).length,
+    });
+  } catch (err) {
+    console.error('Get challenge error:', err);
+    return res.status(500).json({ error: 'Failed to load station interface.' });
+  }
+});
+
+studentRouter.post('/challenges/:id/submit', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    await ensureChallengesSeeded();
+    const s = req.studentSession!;
+    const challengeId = String(req.params.id).toUpperCase();
+    const def = CHALLENGE_BY_ID[challengeId];
+
+    if (!def) {
+      return res.status(404).json({ error: 'Challenge station not found.' });
+    }
+
+    if (!checkSubmissionRateLimit(s.studentId)) {
+      return res.status(429).json({
+        accepted: false,
+        message: 'Rate limit exceeded. Wait a few seconds before submitting again.',
+      });
+    }
+
+    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
+    const batch = batchRows[0];
+    const now = new Date();
+    if (!batch || batch.status !== 'RUNNING') {
+      return res.status(403).json({ error: 'Competition batch is not active.' });
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (def.chapterNumber > progress.currentChapter) {
+      return res.status(403).json({ error: 'Unauthorized chapter progression.' });
+    }
+    const chapterCs = getCutsceneForChapterStart(def.chapterNumber);
+    if (!progress.completedCutscenes.includes(chapterCs)) {
+      return res.status(403).json({ error: 'Mandatory cutscene must complete first.' });
+    }
+    const chapterBaseObs = (def.chapterNumber - 1) * 4 + 1;
+    if (def.obstacleNumber > chapterBaseObs && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
+      return res.status(403).json({ error: 'Previous obstacle must be cleared first.' });
+    }
+
+    if (def.id === 'Q100' && progress.completedChallenges.length < TOTAL_CHALLENGES - 1) {
+      return res.status(403).json({
+        error: 'All 99 prior facility stations must be resolved before activating the Final Protocol.',
+      });
+    }
+
+    if (progress.completedChallenges.includes(def.id)) {
+      return res.json({
+        accepted: true,
+        alreadySolved: true,
+        outcome: progress.challengeOutcomes[def.id] || 'CORRECT',
+        environmentEffect: def.environmentEffect,
+        progress,
+      });
+    }
+
+    const payload = (req.body?.payload || {}) as Record<string, unknown>;
+    const isCorrect = validateChallengeSubmission(def.validationRule, payload);
+
+    await db.insert(attempts).values({
+      studentId: s.studentId,
+      sessionId: s.sessionId,
+      challengeId: def.id,
+      submittedPayload: payload,
+      isCorrect,
+    });
+
+    if (!isCorrect) {
+      await db
+        .update(playerProgress)
+        .set({
+          incorrectSubmissionsCount: progress.incorrectSubmissionsCount + 1,
+          updatedAt: now,
+        })
+        .where(eq(playerProgress.studentId, s.studentId));
+
+      const wrongAttempts = await db
+        .select({ id: attempts.id })
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.studentId, s.studentId),
+            eq(attempts.challengeId, def.id),
+            eq(attempts.isCorrect, false)
+          )
+        );
+
+      return res.json({
+        accepted: false,
+        attemptsOnChallenge: wrongAttempts.length,
+        canMarkIncorrect: true,
+        message: 'Incorrect sequence. Retry, or choose "Mark Incorrect & Continue" to move forward.',
+      });
+    }
+
+    const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+      await resolveChallengeCompletion({
+        studentId: s.studentId,
+        competitionId: s.competitionId,
+        batchId: s.batchId,
+        def,
+        outcome: 'CORRECT',
+        progress,
+        now,
+      });
+
+    return res.json({
+      accepted: true,
+      outcome: 'CORRECT',
+      environmentEffect: def.environmentEffect,
+      obstacleCleared,
+      chapterCleared,
+      triggeredCutscene,
+      evidenceAdded: def.evidenceReward || null,
+      progress: updatedProgress,
+    });
+  } catch (err) {
+    console.error('Challenge submit error:', err);
+    return res.status(500).json({ error: 'Submission processing error.' });
+  }
+});
+
+// Allows a student who cannot solve a station after trying to log it as INCORRECT and still advance through the facility
+studentRouter.post('/challenges/:id/bypass', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    await ensureChallengesSeeded();
+    const s = req.studentSession!;
+    const challengeId = String(req.params.id).toUpperCase();
+    const def = CHALLENGE_BY_ID[challengeId];
+
+    if (!def) {
+      return res.status(404).json({ error: 'Challenge station not found.' });
+    }
+
+    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
+    const batch = batchRows[0];
+    const now = new Date();
+    if (!batch || batch.status !== 'RUNNING') {
+      return res.status(403).json({ error: 'Competition batch is not active.' });
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (def.chapterNumber > progress.currentChapter) {
+      return res.status(403).json({ error: 'Unauthorized chapter progression.' });
+    }
+    const chapterCs = getCutsceneForChapterStart(def.chapterNumber);
+    if (!progress.completedCutscenes.includes(chapterCs)) {
+      return res.status(403).json({ error: 'Mandatory cutscene must complete first.' });
+    }
+    const chapterBaseObs = (def.chapterNumber - 1) * 4 + 1;
+    if (def.obstacleNumber > chapterBaseObs && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
+      return res.status(403).json({ error: 'Previous obstacle must be cleared first.' });
+    }
+
+    if (def.id === 'Q100' && progress.completedChallenges.length < TOTAL_CHALLENGES - 1) {
+      return res.status(403).json({
+        error: 'All 99 prior facility stations must be resolved before concluding the Final Protocol.',
+      });
+    }
+
+    if (progress.completedChallenges.includes(def.id)) {
+      return res.json({
+        bypassed: true,
+        outcome: progress.challengeOutcomes[def.id] || 'INCORRECT',
+        environmentEffect: def.environmentEffect,
+        progress,
+      });
+    }
+
+    const priorAttempts = await db
+      .select({ id: attempts.id })
+      .from(attempts)
+      .where(and(eq(attempts.studentId, s.studentId), eq(attempts.challengeId, def.id)));
+
+    if (priorAttempts.length < 1) {
+      return res.status(400).json({
+        error: 'Submit at least one attempt on this station before marking it Incorrect to move on.',
+      });
+    }
+
+    const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+      await resolveChallengeCompletion({
+        studentId: s.studentId,
+        competitionId: s.competitionId,
+        batchId: s.batchId,
+        def,
+        outcome: 'INCORRECT',
+        progress,
+        now,
+      });
+
+    await logAudit({
+      actorType: 'STUDENT',
+      actorId: s.competitionId,
+      action: 'CHALLENGE_MARKED_INCORRECT',
+      targetType: 'CHALLENGE',
+      targetId: def.id,
+      details: { attempts: priorAttempts.length },
+    });
+
+    return res.json({
+      bypassed: true,
+      outcome: 'INCORRECT',
+      environmentEffect: def.environmentEffect,
+      obstacleCleared,
+      chapterCleared,
+      triggeredCutscene,
+      evidenceAdded: def.evidenceReward || null,
+      progress: updatedProgress,
+    });
+  } catch (err) {
+    console.error('Challenge bypass error:', err);
+    return res.status(500).json({ error: 'Could not mark station as incorrect.' });
+  }
+});
+
+studentRouter.post('/checkpoint', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    const posX = Math.max(60, Math.min(1540, Math.round(Number(req.body?.posX ?? 170))));
+    const posY = Math.max(60, Math.min(900, Math.round(Number(req.body?.posY ?? 310))));
+    const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId.slice(0, 64) : null;
+
+    const prog = await getOrCreateProgress(s.studentId, s.batchId);
+    const rooms = Array.isArray(prog.discoveredRooms) ? [...(prog.discoveredRooms as string[])] : [];
+    if (roomId && !rooms.includes(roomId)) {
+      rooms.push(roomId);
+    }
+
+    await db
+      .update(playerProgress)
+      .set({
+        posX,
+        posY,
+        discoveredRooms: rooms,
+        updatedAt: new Date(),
+      })
+      .where(eq(playerProgress.studentId, s.studentId));
+
+    return res.json({ ok: true, discoveredRooms: rooms });
+  } catch (err) {
+    console.error('Checkpoint error:', err);
+    return res.status(500).json({ error: 'Failed to save position checkpoint.' });
+  }
+});
+
+studentRouter.post('/advance-chapter', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    const targetChapter = Number(req.body?.targetChapter);
+    if (!Number.isInteger(targetChapter) || targetChapter < 1 || targetChapter > 5) {
+      return res.status(400).json({ error: 'Invalid target chapter.' });
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+
+    if (targetChapter > 1 && !progress.completedChapters.includes(targetChapter - 1)) {
+      return res.status(403).json({ error: 'Previous chapter must be fully resolved before advancing.' });
+    }
+
+    const sectorId = SECTOR_BY_CHAPTER[targetChapter];
+    const mapDef = WORLD_MAPS[sectorId];
+    const rooms = Array.from(new Set([...progress.discoveredRooms, mapDef.rooms[0].id]));
+    const nextMaxChapter = Math.max(progress.currentChapter, targetChapter);
+    const now = new Date();
+
+    await db
+      .update(playerProgress)
+      .set({
+        currentChapter: nextMaxChapter,
+        currentSector: sectorId,
+        posX: mapDef.spawnX,
+        posY: mapDef.spawnY,
+        discoveredRooms: rooms,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, s.studentId));
+
+    const csId = getCutsceneForChapterStart(targetChapter);
+    if (!progress.completedCutscenes.includes(csId)) {
+      await db
+        .insert(cutsceneCheckpoints)
+        .values({
+          studentId: s.studentId,
+          cutsceneId: csId,
+          requiredDurationSec: CUTSCENES[csId].durationSec,
+          status: 'STARTED',
+          startedAt: now,
+        })
+        .onConflictDoNothing();
+    }
+
+    const updated = await buildProgressSnapshot(s.studentId, s.batchId);
+    return res.json({ ok: true, progress: updated });
+  } catch (err) {
+    console.error('Advance chapter error:', err);
+    return res.status(500).json({ error: 'Sector transition failed.' });
+  }
+});
+
+studentRouter.post('/cutscene/start', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    const cutsceneId = String(req.body?.cutsceneId ?? '').toUpperCase() as keyof typeof CUTSCENES;
+    const def = CUTSCENES[cutsceneId];
+    if (!def) {
+      return res.status(400).json({ error: 'Unknown cutscene identifier.' });
+    }
+
+    const now = new Date();
+    const prog = await getOrCreateProgress(s.studentId, s.batchId);
+    if (!prog.startedPlayingAt) {
+      await db
+        .update(playerProgress)
+        .set({ startedPlayingAt: now, updatedAt: now })
+        .where(eq(playerProgress.studentId, s.studentId));
+    }
+    await db
+      .insert(cutsceneCheckpoints)
+      .values({
+        studentId: s.studentId,
+        cutsceneId,
+        requiredDurationSec: def.durationSec,
+        status: 'STARTED',
+        startedAt: now,
+      })
+      .onConflictDoNothing();
+
+    const rows = await db
+      .select()
+      .from(cutsceneCheckpoints)
+      .where(and(eq(cutsceneCheckpoints.studentId, s.studentId), eq(cutsceneCheckpoints.cutsceneId, cutsceneId)))
+      .limit(1);
+
+    return res.json({
+      cutsceneId,
+      startedAt: rows[0].startedAt.toISOString(),
+      requiredDurationSec: rows[0].requiredDurationSec,
+      status: rows[0].status,
+    });
+  } catch (err) {
+    console.error('Cutscene start error:', err);
+    return res.status(500).json({ error: 'Could not register cutscene checkpoint.' });
+  }
+});
+
+studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    const cutsceneId = String(req.body?.cutsceneId ?? '').toUpperCase() as keyof typeof CUTSCENES;
+    const def = CUTSCENES[cutsceneId];
+    if (!def) {
+      return res.status(400).json({ error: 'Unknown cutscene identifier.' });
+    }
+
+    const rows = await db
+      .select()
+      .from(cutsceneCheckpoints)
+      .where(and(eq(cutsceneCheckpoints.studentId, s.studentId), eq(cutsceneCheckpoints.cutsceneId, cutsceneId)))
+      .limit(1);
+
+    if (!rows.length) {
+      return res.status(403).json({ error: 'Cutscene was not initiated properly.' });
+    }
+
+    const checkpoint = rows[0];
+    const now = new Date();
+    if (checkpoint.status !== 'COMPLETED') {
+      // Allow students to read and click through cutscene dialogue at their own pace
+      // (time continues counting on the official mission stopwatch), with a minimal anti-bot floor.
+      const elapsedSec = (now.getTime() - checkpoint.startedAt.getTime()) / 1000;
+      const minClickThroughSec = Math.min(2, Math.max(1, Math.floor(def.beats.length * 0.25)));
+      if (elapsedSec < minClickThroughSec) {
+        return res.status(403).json({
+          error: 'Please read through the story sequence before continuing.',
+          remainingSeconds: Math.ceil(minClickThroughSec - elapsedSec),
+        });
+      }
+
+      await db
+        .update(cutsceneCheckpoints)
+        .set({ status: 'COMPLETED', completedAt: now })
+        .where(eq(cutsceneCheckpoints.id, checkpoint.id));
+    }
+
+    let completionRecord = null;
+    if (cutsceneId === 'CS06') {
+      const rec = await recordOfficialCompletion(s.studentId, s.batchId);
+      await db
+        .update(sessions)
+        .set({ status: 'COMPLETED' })
+        .where(eq(sessions.id, s.sessionId));
+      if (rec) {
+        completionRecord = {
+          completedChallenges: rec.completedChallenges,
+          correctChallenges: rec.correctChallenges,
+          incorrectChallenges: rec.incorrectChallenges,
+          officialElapsedMs: rec.officialElapsedMs,
+          status: rec.status,
+          recordedAt: rec.recordedAt.toISOString(),
+        };
+      }
+      realtimeHub.broadcastAdminEvent('student:completed', {
+        studentId: s.studentId,
+        competitionId: s.competitionId,
+        batchId: s.batchId,
+      });
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    return res.json({ ok: true, progress, completionRecord });
+  } catch (err) {
+    console.error('Cutscene complete error:', err);
+    return res.status(500).json({ error: 'Failed to finalize cutscene checkpoint.' });
+  }
+});

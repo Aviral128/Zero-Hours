@@ -1,0 +1,821 @@
+import { useEffect, useRef, useState } from 'react';
+import { CUTSCENES } from '../../shared/cutscenes.ts';
+import type { CutsceneBeat, CutsceneDef } from '../../shared/types.ts';
+import { useGameStore } from '../../store/gameStore.ts';
+import { soundEngine } from '../../audio/soundEngine.ts';
+import { TEMI_EXPRESSIONS, inferTemiCutsceneMood } from '../../shared/temiExpressions.ts';
+import { EchoLiveAvatar, TemiLiveAvatar } from '../student/TemiLiveAvatar.tsx';
+import {
+  SystemBatteryIndicator,
+  computePersonalTimerTelemetry,
+  type PersonalTimerTelemetry,
+} from '../student/SystemBatteryIndicator.tsx';
+
+const ART = {
+  LAB: '/src/assets/images/sector_lab_environment_1795774813947.jpg',
+  TITLE_LAB: '/src/assets/images/title_lab_backdrop_1795605244313.jpg',
+  ELEVATOR: '/src/assets/images/cutscene_elevator_shaft_1795780274618.jpg',
+  COMMS: '/src/assets/images/cutscene_comms_array_1795780275901.jpg',
+  ARCHIVES: '/src/assets/images/cutscene_research_archives_1795780278381.jpg',
+  TEMPORAL: '/src/assets/images/temporal_sector_chamber_1795774814711.jpg',
+  CHAMBER: '/src/assets/images/central_chronosphere_chamber_1795605247717.jpg',
+  MIRA: '/src/assets/images/dr_mira_sen_portrait_1795605246777.jpg',
+};
+
+interface Props {
+  cutsceneId: CutsceneDef['id'];
+}
+
+function resolveSceneBackdrop(cutsceneId: CutsceneDef['id'], cue?: CutsceneBeat['visualCue']): string {
+  if (cue === 'ELEVATOR_DESCENT') return ART.ELEVATOR;
+  if (cue === 'CHRONOSPHERE_CHAMBER' || cue === 'RING_ACTIVATE' || cue === 'PHASE_TWO_REVEAL') return ART.CHAMBER;
+  if (cue === 'TEMPORAL_RING_CHAMBER') return ART.TEMPORAL;
+  if (cue === 'MIRA_TRANSMISSION') return ART.ARCHIVES;
+  if (cue === 'EMERGENCY_LIGHTS') return ART.TITLE_LAB;
+  if (cue === 'ECHO_APPEAR' || cue === 'CORRUPT_STATIC') {
+    return cutsceneId === 'CS02' ? ART.COMMS : cutsceneId === 'CS03' ? ART.ARCHIVES : ART.TEMPORAL;
+  }
+  if (cutsceneId === 'CS02') return ART.COMMS;
+  if (cutsceneId === 'CS03') return ART.ARCHIVES;
+  if (cutsceneId === 'CS04') return ART.TEMPORAL;
+  if (cutsceneId === 'CS05' || cutsceneId === 'CS06') return ART.CHAMBER;
+  return ART.LAB;
+}
+
+/**
+ * Real-time 60fps HTML5 Canvas moving-scene layer synchronized to each cutscene visualCue.
+ * Renders sliding blast doors, rotating emergency spotlights, descending elevator shaft streaks,
+ * holographic assembly cones, clashing TEMI-vs-ECHO energy arcs, orbiting time-shards, and
+ * colossal 3D-perspective spinning Chronosphere gyro-rings.
+ */
+function CutsceneMotionCanvas({
+  visualCue,
+  speaker,
+  reducedMotion,
+}: {
+  visualCue?: CutsceneBeat['visualCue'];
+  speaker: CutsceneBeat['speaker'];
+  reducedMotion: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cueRef = useRef(visualCue);
+  const speakerRef = useRef(speaker);
+  const cueStartRef = useRef<number>(performance.now());
+
+  useEffect(() => {
+    if (cueRef.current !== visualCue) {
+      cueRef.current = visualCue;
+      cueStartRef.current = performance.now();
+    }
+    speakerRef.current = speaker;
+  }, [visualCue, speaker]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    const particles = Array.from({ length: 68 }, (_, i) => ({
+      x: ((i * 197) % 1000) / 1000,
+      y: ((i * 353) % 1000) / 1000,
+      r: 1.2 + (i % 4) * 0.9,
+      speed: 0.04 + (i % 5) * 0.025,
+      drift: ((i % 7) - 3) * 0.012,
+      hue: i % 3 === 0 ? '#A78BFA' : '#3CE0FF',
+    }));
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const draw = (now: number) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const t = reducedMotion ? 1.5 : now * 0.001;
+      const cueAge = Math.max(0, (now - cueStartRef.current) * 0.001);
+      const cue = cueRef.current;
+      const spk = speakerRef.current;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. BLACK_HUM — Waking optical shutter aperture + blue heartbeat pulse line
+      if (cue === 'BLACK_HUM') {
+        const openAmt = reducedMotion ? 0.5 : Math.min(1, cueAge * 0.35);
+        ctx.fillStyle = '#03050c';
+        ctx.fillRect(0, 0, w, h * (0.48 - openAmt * 0.14));
+        ctx.fillRect(0, h * (0.52 + openAmt * 0.14), w, h);
+
+        ctx.strokeStyle = 'rgba(60, 224, 255, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 8) {
+          const wave = Math.sin(x * 0.015 - t * 3.5) * 14 * Math.exp(-Math.abs(x - w / 2) / 360);
+          const y = h * 0.5 + wave;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // 2. EMERGENCY_LIGHTS — Heavy metallic blast doors sliding apart + twin sweeping red warning beams
+      if (cue === 'EMERGENCY_LIGHTS') {
+        const slide = reducedMotion ? 0.65 : Math.min(1, cueAge * 0.26);
+        const doorW = w * 0.5 * (1 - slide * 0.72);
+
+        // Twin sweeping crimson warning searchlights
+        for (const side of [-1, 1]) {
+          const sx = w * (side < 0 ? 0.22 : 0.78);
+          const sy = 40;
+          const ang = Math.PI * 0.5 + Math.sin(t * 2.4 + side) * 0.62;
+          const beamLen = h * 1.1;
+          const grad = ctx.createLinearGradient(sx, sy, sx + Math.cos(ang) * beamLen, sy + Math.sin(ang) * beamLen);
+          grad.addColorStop(0, 'rgba(255, 66, 103, 0.36)');
+          grad.addColorStop(1, 'rgba(255, 66, 103, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + Math.cos(ang - 0.18) * beamLen, sy + Math.sin(ang - 0.18) * beamLen);
+          ctx.lineTo(sx + Math.cos(ang + 0.18) * beamLen, sy + Math.sin(ang + 0.18) * beamLen);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Sliding armored steel blast doors framing left & right
+        ctx.fillStyle = 'rgba(9, 16, 30, 0.88)';
+        ctx.fillRect(0, 0, doorW, h);
+        ctx.fillRect(w - doorW, 0, doorW, h);
+        ctx.strokeStyle = 'rgba(255, 77, 115, 0.75)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(doorW, 0);
+        ctx.lineTo(doorW, h);
+        ctx.moveTo(w - doorW, 0);
+        ctx.lineTo(w - doorW, h);
+        ctx.stroke();
+      }
+
+      // 3. ELEVATOR_DESCENT — High-speed upward-rushing vertical light rails & depth floor rings
+      if (cue === 'ELEVATOR_DESCENT') {
+        const speed = reducedMotion ? 0 : 620;
+        // Glowing vertical guide lasers
+        for (const rx of [0.16, 0.84]) {
+          const gx = w * rx;
+          const lg = ctx.createLinearGradient(gx - 24, 0, gx + 24, 0);
+          lg.addColorStop(0, 'rgba(60,224,255,0)');
+          lg.addColorStop(0.5, 'rgba(60,224,255,0.45)');
+          lg.addColorStop(1, 'rgba(60,224,255,0)');
+          ctx.fillStyle = lg;
+          ctx.fillRect(gx - 24, 0, 48, h);
+        }
+        // Horizontal structural shaft decks rushing upward past the glass cabin
+        for (let i = 0; i < 8; i++) {
+          const y = h - (((t * speed + i * (h / 7)) % (h + 120)) - 60);
+          ctx.strokeStyle = 'rgba(60, 224, 255, 0.24)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.12, y);
+          ctx.lineTo(w * 0.88, y);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(60, 224, 255, 0.55)';
+          ctx.fillRect(w * 0.16 - 3, y - 16, 6, 32);
+          ctx.fillRect(w * 0.84 - 3, y - 16, 6, 32);
+        }
+      }
+
+      // 4. TEMI_MATERIALIZE / MIRA_TRANSMISSION — Rising holographic projection beam & scan rings
+      if (cue === 'TEMI_MATERIALIZE' || cue === 'MIRA_TRANSMISSION') {
+        const color = cue === 'MIRA_TRANSMISSION' ? '167, 139, 250' : '60, 224, 255';
+        const cx = w * 0.5;
+        const coneGrad = ctx.createLinearGradient(cx, h, cx, h * 0.1);
+        coneGrad.addColorStop(0, `rgba(${color}, 0.28)`);
+        coneGrad.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 120, h);
+        ctx.lineTo(cx + 120, h);
+        ctx.lineTo(cx + 360, h * 0.1);
+        ctx.lineTo(cx - 360, h * 0.1);
+        ctx.closePath();
+        ctx.fill();
+
+        // Rising horizontal holo-reconstruction rings
+        for (let i = 0; i < 4; i++) {
+          const prog = (t * 0.45 + i * 0.25) % 1;
+          const ry = h * 0.85 - prog * h * 0.65;
+          const rx = 110 + prog * 180;
+          ctx.strokeStyle = `rgba(${color}, ${(1 - prog) * 0.55})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, ry, rx, rx * 0.2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 5. ECHO_APPEAR / CORRUPT_STATIC / TEMI_GLITCH — Crimson radar pulse & electrical lightning tears
+      if (cue === 'ECHO_APPEAR' || cue === 'CORRUPT_STATIC' || cue === 'TEMI_GLITCH') {
+        const cx = w * 0.5;
+        const cy = h * 0.45;
+        for (let i = 0; i < 3; i++) {
+          const prog = (t * 0.65 + i * 0.33) % 1;
+          ctx.strokeStyle = `rgba(255, 77, 115, ${(1 - prog) * 0.5})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 40 + prog * Math.min(w, h) * 0.55, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Horizontal glitch interference slices
+        if (!reducedMotion) {
+          for (let s = 0; s < 7; s++) {
+            const sy = ((Math.sin(t * 17 + s * 3.1) * 0.5 + 0.5) * h);
+            const sw = w * (0.2 + ((s * 17) % 5) * 0.12);
+            const sx = ((Math.cos(t * 13 + s * 2.2) * 0.5 + 0.5) * (w - sw));
+            ctx.fillStyle = s % 2 === 0 ? 'rgba(255, 77, 115, 0.18)' : 'rgba(60, 224, 255, 0.16)';
+            ctx.fillRect(sx, sy, sw, 2 + (s % 3));
+          }
+        }
+      }
+
+      // 6. TEMI_ECHO_DUEL — Opposing cyan vs crimson energy streams clashing at center
+      if (cue === 'TEMI_ECHO_DUEL') {
+        const cy = h * 0.44;
+        const midX = w * 0.5 + Math.sin(t * 4.5) * 26;
+
+        // Left cyan beam (TEMI)
+        ctx.strokeStyle = 'rgba(60, 224, 255, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let x = 0; x <= midX; x += 14) {
+          const y = cy + Math.sin(x * 0.035 - t * 9) * 14;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Right crimson beam (ECHO)
+        ctx.strokeStyle = 'rgba(255, 77, 115, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let x = w; x >= midX; x -= 14) {
+          const y = cy + Math.sin(x * 0.04 + t * 11) * 16;
+          if (x === w) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Center clash energy core flare
+        const flare = ctx.createRadialGradient(midX, cy, 4, midX, cy, 78);
+        flare.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+        flare.addColorStop(0.35, 'rgba(167, 139, 250, 0.45)');
+        flare.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = flare;
+        ctx.beginPath();
+        ctx.arc(midX, cy, 78, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 7. TEMPORAL_RING_CHAMBER / CHRONOSPHERE_CHAMBER / RING_ACTIVATE / PHASE_TWO_REVEAL / MONTAGE
+      if (
+        cue === 'TEMPORAL_RING_CHAMBER' ||
+        cue === 'CHRONOSPHERE_CHAMBER' ||
+        cue === 'RING_ACTIVATE' ||
+        cue === 'PHASE_TWO_REVEAL' ||
+        cue === 'MONTAGE' ||
+        cue === 'CHAPTER_TITLE'
+      ) {
+        const cx = w * 0.5;
+        const cy = h * 0.46;
+        const baseR = Math.min(w, h) * (cue === 'RING_ACTIVATE' ? 0.34 : 0.28);
+        const speedMul = cue === 'RING_ACTIVATE' ? 1.85 : 0.65;
+
+        // Outer tilted 3D-perspective Chronosphere gyroscope rings
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        for (let ring = 0; ring < 3; ring++) {
+          ctx.save();
+          ctx.rotate(t * speedMul * (ring % 2 === 0 ? 0.55 : -0.78) + ring * 0.9);
+          const rx = baseR * (1 - ring * 0.17);
+          const ry = rx * (0.42 + 0.22 * Math.sin(t * 0.7 + ring));
+          ctx.strokeStyle =
+            ring === 0
+              ? 'rgba(60, 224, 255, 0.55)'
+              : ring === 1
+                ? 'rgba(167, 139, 250, 0.55)'
+                : 'rgba(103, 232, 249, 0.42)';
+          ctx.lineWidth = ring === 0 ? 3 : 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Orbiting luminous energy node on each ring
+          const nodeA = t * speedMul * (ring + 1.2);
+          const nx = Math.cos(nodeA) * rx;
+          const ny = Math.sin(nodeA) * ry;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(nx, ny, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (cue === 'RING_ACTIVATE') {
+          const pulse = 0.7 + 0.3 * Math.sin(t * 6);
+          const core = ctx.createRadialGradient(0, 0, 6, 0, 0, baseR * 0.75 * pulse);
+          core.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+          core.addColorStop(0.35, 'rgba(60, 224, 255, 0.42)');
+          core.addColorStop(1, 'rgba(60, 224, 255, 0)');
+          ctx.fillStyle = core;
+          ctx.beginPath();
+          ctx.arc(0, 0, baseR * 0.75 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 8. LAB_PAN / Global Volumetric Floating Dust & Parallax Light Motes
+      if (cue !== 'BLACK_HUM') {
+        for (const p of particles) {
+          const px = ((p.x + t * p.drift + 10) % 1) * w;
+          const py = ((p.y - t * p.speed + 10) % 1) * h;
+          const alpha = 0.25 + 0.3 * Math.sin(t * 2.2 + p.x * 12);
+          ctx.fillStyle = spk === 'ECHO' ? `rgba(255, 92, 124, ${alpha})` : p.hue === '#A78BFA' ? `rgba(167, 139, 250, ${alpha})` : `rgba(60, 224, 255, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(px, py, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(draw);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, [reducedMotion]);
+
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true" />;
+}
+
+export function CutscenePlayer({ cutsceneId }: Props) {
+  const def = CUTSCENES[cutsceneId];
+  const bootstrap = useGameStore((s) => s.bootstrap);
+  const startCutscene = useGameStore((s) => s.startCutscene);
+  const completeCutscene = useGameStore((s) => s.completeCutscene);
+  const serverTimeOffsetMs = useGameStore((s) => s.serverTimeOffsetMs);
+  const reducedMotion = useGameStore((s) => s.settings.reducedMotion);
+
+  const [currentBeatIdx, setCurrentBeatIdx] = useState(0);
+  const [beatElapsedSec, setBeatElapsedSec] = useState(0);
+  const [revealInstant, setRevealInstant] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+  const [glitchFlash, setGlitchFlash] = useState(false);
+  const [timerTelemetry, setTimerTelemetry] = useState<PersonalTimerTelemetry>(() =>
+    computePersonalTimerTelemetry(bootstrap, serverTimeOffsetMs)
+  );
+
+  const beatStartRef = useRef<number>(performance.now());
+  const lastSpokenBeatRef = useRef<number>(-1);
+  const finalizingRef = useRef<boolean>(false);
+
+  const beat = def.beats[Math.min(currentBeatIdx, def.beats.length - 1)];
+  const totalBeats = def.beats.length;
+  const isLastBeat = currentBeatIdx >= totalBeats - 1;
+
+  // Register cutscene start with server & start chapter ambient score
+  useEffect(() => {
+    setCurrentBeatIdx(0);
+    setBeatElapsedSec(0);
+    setRevealInstant(false);
+    setFinalizing(false);
+    finalizingRef.current = false;
+    lastSpokenBeatRef.current = -1;
+    beatStartRef.current = performance.now();
+
+    soundEngine.startAmbient(
+      cutsceneId === 'CS06' ? 'REVELATION' : cutsceneId === 'CS05' ? 'ZERO_HOUR' : 'TENSE'
+    );
+    startCutscene(cutsceneId);
+
+    return () => {
+      soundEngine.stopSpeech();
+    };
+  }, [cutsceneId, startCutscene]);
+
+  // Live per-user personal stopwatch + System Battery — cutscene reading time is included in your personal stopwatch
+  useEffect(() => {
+    if (!bootstrap) return;
+    const tick = () => {
+      setTimerTelemetry(computePersonalTimerTelemetry(bootstrap, serverTimeOffsetMs));
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [
+    bootstrap,
+    bootstrap?.progress.startedPlayingAt,
+    bootstrap?.progress.completedGameAt,
+    bootstrap?.batch.startedAt,
+    bootstrap?.batch.deadlineAt,
+    bootstrap?.batch.durationMinutes,
+    bootstrap?.sessionExpiresAt,
+    serverTimeOffsetMs,
+  ]);
+
+  // Smooth typewriter ticker for the currently displayed beat (NEVER auto-advances!)
+  useEffect(() => {
+    beatStartRef.current = performance.now();
+    setBeatElapsedSec(0);
+    setRevealInstant(false);
+
+    if (reducedMotion) {
+      setRevealInstant(true);
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      const secs = (performance.now() - beatStartRef.current) / 1000;
+      setBeatElapsedSec(secs);
+    }, 35);
+    return () => clearInterval(id);
+  }, [currentBeatIdx, cutsceneId, reducedMotion]);
+
+  const visibleChars =
+    reducedMotion || revealInstant
+      ? beat.text.length
+      : Math.min(beat.text.length, Math.floor(beatElapsedSec * 46) + 5);
+  const displayedText = beat.text.slice(0, visibleChars);
+  const isTyping = visibleChars < beat.text.length;
+
+  // Trigger audio cue + voice dictation once per beat
+  useEffect(() => {
+    if (currentBeatIdx !== lastSpokenBeatRef.current) {
+      lastSpokenBeatRef.current = currentBeatIdx;
+      const shouldDictate = beat.visualCue !== 'CHAPTER_TITLE' && beat.speaker !== 'TITLE';
+      const voiceSpeaker = beat.speaker === 'TITLE' ? 'SYSTEM' : beat.speaker;
+      if (beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH') {
+        soundEngine.playGlitch();
+        if (shouldDictate) soundEngine.speakDialogue(beat.text, voiceSpeaker);
+        setGlitchFlash(true);
+        const t = window.setTimeout(() => setGlitchFlash(false), 320);
+        return () => clearTimeout(t);
+      } else if (beat.speaker === 'TEMI') {
+        soundEngine.playTemiCue();
+        if (shouldDictate) soundEngine.speakDialogue(beat.text, 'TEMI');
+      } else if (beat.speaker === 'ECHO') {
+        soundEngine.playEchoCue();
+        if (shouldDictate) soundEngine.speakDialogue(beat.text, 'ECHO');
+      } else if (beat.speaker === 'MIRA') {
+        soundEngine.playMiraCue();
+        if (shouldDictate) soundEngine.speakDialogue(beat.text, 'MIRA');
+      } else if (shouldDictate) {
+        soundEngine.speakDialogue(beat.text, voiceSpeaker);
+      }
+    }
+  }, [beat.speaker, beat.text, beat.visualCue, currentBeatIdx]);
+
+  // Click-to-advance handler:
+  // 1st click while typing completes current line; next click moves to next beat; final click finishes cutscene.
+  const handleAdvance = () => {
+    if (finalizingRef.current) return;
+
+    if (isTyping) {
+      setRevealInstant(true);
+      return;
+    }
+
+    soundEngine.playUiClick();
+    if (!isLastBeat) {
+      setCurrentBeatIdx((idx) => Math.min(totalBeats - 1, idx + 1));
+      return;
+    }
+
+    finalizingRef.current = true;
+    setFinalizing(true);
+    soundEngine.stopSpeech();
+
+    const finish = () => {
+      completeCutscene(cutsceneId).then((result) => {
+        if (!result.ok && !result.fatal) {
+          window.setTimeout(() => {
+            completeCutscene(cutsceneId).then((retryRes) => {
+              if (!retryRes.ok && !retryRes.fatal) {
+                finalizingRef.current = false;
+                setFinalizing(false);
+              }
+            });
+          }, 1100);
+        }
+      });
+    };
+    finish();
+  };
+
+  // Keyboard support: Space / Enter / ArrowRight advances beat-by-beat; Escape is blocked (no skipping cutscene)
+  const advanceRef = useRef(handleAdvance);
+  advanceRef.current = handleAdvance;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        advanceRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  const backdropImg = resolveSceneBackdrop(cutsceneId, beat.visualCue);
+  const temiMood = inferTemiCutsceneMood(beat.text, beat.visualCue);
+  const temiMoodInfo = TEMI_EXPRESSIONS[temiMood];
+  const isGlitchBeat = beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH';
+
+  const cameraMotionClass = reducedMotion
+    ? ''
+    : beat.visualCue === 'ELEVATOR_DESCENT'
+      ? 'cutscene-elevator-pan'
+      : 'cutscene-ken-burns';
+
+  const speakerMeta: Record<string, { label: string; role: string; accent: string; border: string }> = {
+    TEMI: {
+      label: 'TEMI',
+      role: `${temiMoodInfo.label} · UNIT 01`,
+      accent: temiMoodInfo.accentTextClass,
+      border: temiMoodInfo.borderClass,
+    },
+    ECHO: {
+      label: 'ECHO',
+      role: 'ROGUE SHADOW INTELLIGENCE · OVERRIDE',
+      accent: 'text-[#FF4D79]',
+      border: 'border-[#FF2A5F]/85',
+    },
+    MIRA: {
+      label: 'DR. MIRA SEN',
+      role: 'CHIEF TEMPORAL ARCHITECT · ARCHIVED FEED',
+      accent: 'text-[#C4B5FD]',
+      border: 'border-[#A78BFA]/85',
+    },
+  };
+
+  const formatStopwatch = (ms: number) => {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (hrs > 0) {
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const pct = Math.min(100, ((currentBeatIdx + 1) / Math.max(1, totalBeats)) * 100);
+
+  return (
+    <div
+      onClick={handleAdvance}
+      className="fixed inset-0 z-50 bg-[#000000] flex flex-col justify-between select-none overflow-hidden cursor-pointer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Story Sequence ${def.title}`}
+    >
+      {/* Layer 1: Continuously Moving Ken Burns Widescreen Scene Backdrop */}
+      <div className="absolute inset-0 overflow-hidden bg-[#000000]">
+        {beat.visualCue !== 'BLACK_HUM' && (
+          <img
+            key={backdropImg}
+            src={backdropImg}
+            alt="Chronosphere facility scene"
+            referrerPolicy="no-referrer"
+            className={`w-full h-full object-cover transition-opacity duration-700 ${cameraMotionClass} ${
+              beat.visualCue === 'EMERGENCY_LIGHTS'
+                ? 'opacity-58'
+                : isGlitchBeat
+                  ? 'opacity-46 contrast-150 saturate-150'
+                  : beat.visualCue === 'RING_ACTIVATE' || beat.visualCue === 'TEMPORAL_RING_CHAMBER'
+                    ? 'opacity-76'
+                    : 'opacity-58'
+            }`}
+          />
+        )}
+
+        {/* Cinematic atmospheric vignette */}
+        <div
+          className={`absolute inset-0 transition-colors duration-700 ${
+            beat.visualCue === 'EMERGENCY_LIGHTS'
+              ? 'bg-gradient-to-b from-[#FF2A5F]/24 via-[#000000]/55 to-[#000000]/96'
+              : isGlitchBeat || beat.speaker === 'ECHO'
+                ? 'bg-gradient-to-b from-[#FF2A5F]/18 via-[#0A0306]/58 to-[#000000]/96'
+                : 'bg-gradient-to-b from-[#000000]/75 via-[#000000]/42 to-[#000000]/96'
+          }`}
+        />
+
+        {/* Layer 2: Real-Time 60fps Animated Moving Scene Canvas */}
+        <CutsceneMotionCanvas
+          visualCue={beat.visualCue}
+          speaker={beat.speaker}
+          reducedMotion={reducedMotion}
+        />
+
+        {/* Brief glitch flash VFX */}
+        {glitchFlash && !reducedMotion && (
+          <div className="absolute inset-0 bg-[#FF2A5F]/24 mix-blend-screen pointer-events-none" />
+        )}
+      </div>
+
+      {/* Top Cinema Letterbox Header with Live Mission Stopwatch */}
+      <div className="relative z-10 px-6 sm:px-8 py-3.5 flex items-center justify-between border-b border-[#1E2430] bg-[#000000]/92 backdrop-blur-md">
+        <div className="flex items-center gap-3 text-xs sm:text-sm font-mono text-[#D0DFF2]">
+          <span className="text-[#00F0FF] font-bold">{def.id}</span>
+          <span className="text-[#4B5568]">·</span>
+          <span className="text-[#FFFFFF] font-semibold">{def.title}</span>
+          <span className="hidden sm:inline text-[#4B5568]">·</span>
+          <span className="hidden sm:inline text-[#A6B3C6]">{def.subtitle}</span>
+        </div>
+        <div className="flex items-center gap-3 sm:gap-4 font-mono text-xs sm:text-sm font-semibold tabular-nums">
+          <span className="text-[#00F0FF]">
+            MY STOPWATCH · <strong className="text-[#FFFFFF]">{formatStopwatch(timerTelemetry.elapsedMs)}</strong>
+          </span>
+          <span className="hidden md:inline text-[#4B5568]">|</span>
+          <span className="hidden md:inline-flex">
+            <SystemBatteryIndicator telemetry={timerTelemetry} compact />
+          </span>
+          <span className="text-[#4B5568]">|</span>
+          <span className="text-[#B8C4D4]">
+            {finalizing ? 'SYNCHRONIZING…' : `LINE ${currentBeatIdx + 1} / ${totalBeats}`}
+          </span>
+        </div>
+      </div>
+
+      {/* Center Live Character & Motion Stage (Stays on Screen Until User Clicks) */}
+      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-4 max-w-5xl w-full mx-auto">
+        {beat.visualCue === 'CHAPTER_TITLE' || beat.visualCue === 'PHASE_TWO_REVEAL' ? (
+          <div key={currentBeatIdx} className="text-center space-y-5 cutscene-enter">
+            <div className="font-mono text-xs sm:text-sm font-bold tracking-[0.38em] text-[#00F0FF]">
+              MVA CHRONOSPHERE · PROJECT ZERO
+            </div>
+            <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#FFFFFF] drop-shadow-[0_6px_30px_rgba(0,0,0,0.92)]">
+              {beat.text}
+            </h1>
+            {beat.subtext && (
+              <p className="font-mono text-sm sm:text-lg font-semibold tracking-[0.2em] text-[#C4B5FD] max-w-2xl mx-auto">
+                {beat.subtext}
+              </p>
+            )}
+          </div>
+        ) : beat.visualCue === 'TEMI_ECHO_DUEL' ? (
+          <div key={`duel-${currentBeatIdx}`} className="w-full max-w-4xl space-y-6 cutscene-enter">
+            <div className="flex items-center justify-between gap-6">
+              <div
+                className={`transition-all duration-500 ${
+                  beat.speaker === 'TEMI' ? 'scale-105 opacity-100' : 'scale-95 opacity-60'
+                }`}
+              >
+                <TemiLiveAvatar mood="ALERT" size="lg" speaking={beat.speaker === 'TEMI' && isTyping} />
+              </div>
+
+              <div className="hidden sm:flex flex-col items-center gap-2 text-center px-3">
+                <div className="font-mono text-xs font-bold tracking-[0.26em] text-[#E2EEFF]">SIGNAL CLASH</div>
+                <div className="w-24 h-0.5 bg-gradient-to-r from-[#00F0FF] via-[#FFFFFF] to-[#FF2A5F]" />
+              </div>
+
+              <div
+                className={`transition-all duration-500 ${
+                  beat.speaker === 'ECHO' ? 'scale-105 opacity-100' : 'scale-95 opacity-60'
+                }`}
+              >
+                <EchoLiveAvatar size="lg" speaking={beat.speaker === 'ECHO' && isTyping} glitch />
+              </div>
+            </div>
+
+            <div className="bg-[#050608]/94 border border-[#232A38] rounded-xl p-6 text-center space-y-2 shadow-[0_26px_80px_rgba(0,0,0,0.9)] backdrop-blur-md">
+              {beat.speaker !== 'SYSTEM' && speakerMeta[beat.speaker] && (
+                <div className={`font-mono text-xs sm:text-sm tracking-[0.22em] font-bold ${speakerMeta[beat.speaker].accent}`}>
+                  {speakerMeta[beat.speaker].label} · {speakerMeta[beat.speaker].role}
+                </div>
+              )}
+              <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#FFFFFF]">
+                &ldquo;{displayedText}&rdquo;
+              </p>
+            </div>
+          </div>
+        ) : beat.speaker === 'TEMI' || beat.speaker === 'ECHO' || beat.speaker === 'MIRA' ? (
+          <div
+            key={`beat-${currentBeatIdx}`}
+            className="w-full max-w-4xl flex flex-col md:flex-row items-center gap-7 cutscene-enter"
+          >
+            {/* Animated Realistic Character Portrait */}
+            {beat.speaker === 'TEMI' ? (
+              <TemiLiveAvatar mood={temiMood} size="lg" speaking={isTyping} />
+            ) : beat.speaker === 'ECHO' ? (
+              <EchoLiveAvatar size="lg" speaking={isTyping} glitch={isGlitchBeat || true} />
+            ) : (
+              <div className="relative w-56 h-72 sm:w-64 sm:h-80 shrink-0 rounded-2xl overflow-hidden border border-[#A78BFA]/85 shadow-[0_0_40px_rgba(167,139,250,0.3)] bg-[#06060A] temi-anim-calm">
+                <img
+                  src={ART.MIRA}
+                  alt="Dr. Mira Sen hologram"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#000000] via-transparent to-transparent" />
+                <div className="absolute bottom-3 inset-x-3 flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold tracking-[0.18em] text-[#C4B5FD]">DR. MIRA SEN</span>
+                  <span className="font-mono text-[11px] font-semibold text-[#E5F0FF]">ARCHIVE</span>
+                </div>
+              </div>
+            )}
+
+            {/* Cinema Dialogue Card */}
+            <div className="relative flex-1 bg-[#050608]/94 border border-[#232A38] rounded-xl p-6 sm:p-7 text-left space-y-3 backdrop-blur-md shadow-[0_26px_80px_rgba(0,0,0,0.9)]">
+              <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[#00F0FF]/70 rounded-tl-xl" />
+              <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[#00F0FF]/70 rounded-br-xl" />
+              <div className={`font-mono text-xs sm:text-sm tracking-[0.2em] font-bold ${speakerMeta[beat.speaker].accent}`}>
+                {speakerMeta[beat.speaker].role}
+              </div>
+              <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#FFFFFF] min-h-[4.5rem]">
+                &ldquo;{displayedText}&rdquo;
+              </p>
+              {beat.subtext && (
+                <div className="font-mono text-xs sm:text-sm text-[#B8C4D4] pt-3 border-t border-[#1E2430]">
+                  {beat.subtext}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div
+            key={`sys-${currentBeatIdx}`}
+            className="max-w-3xl text-center bg-[#050608]/92 border border-[#232A38] rounded-xl px-8 py-6 backdrop-blur-md space-y-2.5 shadow-2xl cutscene-enter"
+          >
+            <div className="font-mono text-xs font-bold tracking-[0.3em] text-[#00F0FF]">
+              FACILITY TELEMETRY LOG
+            </div>
+            <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#FFFFFF]">
+              {displayedText}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Cinema Letterbox Bar with Click-to-Continue Action */}
+      <div className="relative z-10 px-6 sm:px-8 py-4 bg-[#000000]/94 border-t border-[#1E2430] backdrop-blur-md">
+        <div className="max-w-5xl mx-auto space-y-2.5">
+          <div className="w-full h-1.5 bg-[#121620] rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-300 ${
+                beat.speaker === 'ECHO' ? 'bg-[#FF2A5F]' : 'bg-[#00F0FF]'
+              }`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#B8C4D4]">
+            <span>
+              {isTyping
+                ? 'Click anywhere to show full text · Stopwatch running'
+                : 'Click anywhere or press Space / Enter to continue · Stopwatch running'}
+            </span>
+            <button
+              type="button"
+              disabled={finalizing}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleAdvance();
+              }}
+              className={`px-5 py-2 rounded-lg font-display font-bold text-xs sm:text-sm uppercase tracking-wider transition-all whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                beat.speaker === 'ECHO'
+                  ? 'bg-[#FF2A5F] text-[#FFFFFF] hover:bg-[#FF4D79]'
+                  : 'bg-[#00F0FF] text-[#000000] hover:bg-[#5CF6FF]'
+              }`}
+            >
+              {finalizing
+                ? 'Entering Sector...'
+                : isTyping
+                  ? 'Show Full Text'
+                  : isLastBeat
+                    ? cutsceneId === 'CS06'
+                      ? 'Finish Mission →'
+                      : 'Continue to Sector →'
+                    : 'Next →'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

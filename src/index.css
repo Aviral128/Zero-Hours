@@ -1,0 +1,357 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+    --font-body: 'Sora', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --surface-canvas: #000000;
+    --surface-panel: #07080B;
+    --surface-elevated: #0E1016;
+    --border-crisp: #222936;
+    --text-primary: #F5F8FC;
+    --text-secondary: #B8C4D4;
+    --accent-cyan: #00F0FF;
+    --accent-emerald: #00FF9D;
+    --accent-violet: #A78BFA;
+    --accent-crimson: #FF2A5F;
+  }
+
+  html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition: font-size 150ms ease;
+    background-color: #000000;
+  }
+
+  html.large-text-mode {
+    font-size: 18.5px;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    overflow-x: hidden;
+    line-height: 1.55;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: 0.02em;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #00F0FF;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.obsidian-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.cyber-panel {
+  background-color: rgba(7, 8, 11, 0.94);
+  border: 1px solid #222936;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 60px rgba(0, 0, 0, 0.85);
+}
+
+.cyber-surface {
+  background-color: #07080B;
+  border: 1px solid #1E2430;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.student-lockdown {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.student-lockdown input,
+.student-lockdown textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spinReverseSlow {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.animate-ring-slow {
+  animation: spinSlow 48s linear infinite;
+}
+
+.animate-ring-reverse {
+  animation: spinReverseSlow 32s linear infinite;
+}
+
+@keyframes temiFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes temiHappyBounce {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  35% { transform: translateY(-4px) scale(1.03); }
+  65% { transform: translateY(-1px) scale(1.01); }
+}
+
+@keyframes temiAlertPulse {
+  0%, 100% { transform: translateX(0px); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-1.5px); }
+  80% { transform: translateX(1.5px); }
+}
+
+@keyframes temiBlink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.12); }
+}
+
+@keyframes temiScan {
+  0%, 100% { transform: translateX(-2.2px); }
+  50% { transform: translateX(2.2px); }
+}
+
+@keyframes waveBar {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes echoGlitch {
+  0%, 88%, 100% { transform: translate(0, 0); filter: none; }
+  90% { transform: translate(-2px, 1px); filter: contrast(1.25) saturate(1.4); }
+  94% { transform: translate(2px, -1px); filter: hue-rotate(-14deg); }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes cutsceneSlideUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.temi-anim-calm {
+  animation: temiFloat 4.2s ease-in-out infinite;
+}
+
+.temi-anim-happy {
+  animation: temiHappyBounce 1.15s ease-in-out infinite;
+}
+
+.temi-anim-alert {
+  animation: temiAlertPulse 0.45s ease-in-out 2;
+}
+
+.temi-anim-thinking {
+  animation: temiFloat 2.8s ease-in-out infinite;
+}
+
+.temi-visor-blink {
+  animation: temiBlink 4.6s ease-in-out infinite;
+}
+
+.temi-visor-scan {
+  animation: temiScan 2.2s ease-in-out infinite;
+}
+
+.temi-wave-bar {
+  transform-origin: bottom;
+  animation: waveBar 0.55s ease-in-out infinite;
+}
+
+.echo-anim-glitch {
+  animation: echoGlitch 2.8s steps(2, end) infinite;
+}
+
+.hud-slide-in {
+  animation: slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cutscene-enter {
+  animation: cutsceneSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.reduced-motion .animate-ring-slow,
+.reduced-motion .animate-ring-reverse,
+.reduced-motion .temi-anim-calm,
+.reduced-motion .temi-anim-happy,
+.reduced-motion .temi-anim-alert,
+.reduced-motion .temi-anim-thinking,
+.reduced-motion .temi-visor-blink,
+.reduced-motion .temi-visor-scan,
+.reduced-motion .temi-wave-bar,
+.reduced-motion .echo-anim-glitch,
+.reduced-motion .hud-slide-in,
+.reduced-motion .cutscene-enter,
+.reduced-motion .cutscene-ken-burns,
+.reduced-motion .cutscene-elevator-pan,
+.reduced-motion .hud-battery-low-pulse,
+.reduced-motion .hud-battery-critical-pulse,
+.reduced-motion .crt-scanline-overlay::after {
+  animation: none !important;
+}
+
+/* Continuous smooth GPU-composited Ken Burns camera motion during click-to-advance cutscenes */
+@keyframes cutsceneKenBurns {
+  0% { transform: scale(1.06) translate3d(-1.8%, -0.8%, 0); }
+  50% { transform: scale(1.13) translate3d(1.8%, 0.8%, 0); }
+  100% { transform: scale(1.06) translate3d(-1.8%, -0.8%, 0); }
+}
+
+@keyframes cutsceneElevatorPan {
+  0% { transform: scale(1.14) translate3d(0, -3.5%, 0); }
+  50% { transform: scale(1.18) translate3d(0, 3.5%, 0); }
+  100% { transform: scale(1.14) translate3d(0, -3.5%, 0); }
+}
+
+.cutscene-ken-burns {
+  animation: cutsceneKenBurns 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.cutscene-elevator-pan {
+  animation: cutsceneElevatorPan 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Full-screen classic sci-fi CRT monitor scanline overlay (low opacity, zero interaction block) */
+@keyframes crtBeamSweep {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+.crt-scanline-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      rgba(0, 0, 0, 0.42) 1px,
+      rgba(0, 0, 0, 0.42) 3px
+    ),
+    radial-gradient(circle at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.55) 100%);
+  mix-blend-mode: normal;
+}
+
+.crt-scanline-overlay::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 110px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 240, 255, 0.08) 50%,
+    transparent 100%
+  );
+  animation: crtBeamSweep 9s linear infinite;
+  will-change: transform;
+}
+
+/* Dynamic System Battery low/critical warning color pulse */
+@keyframes batteryLowPulse {
+  0%, 100% {
+    opacity: 1;
+    border-color: rgba(255, 184, 0, 0.9);
+    filter: drop-shadow(0 0 5px rgba(255, 184, 0, 0.45));
+  }
+  50% {
+    opacity: 0.74;
+    border-color: rgba(255, 42, 95, 0.98);
+    filter: drop-shadow(0 0 14px rgba(255, 42, 95, 0.9));
+  }
+}
+
+@keyframes batteryCriticalPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    border-color: rgba(255, 42, 95, 1);
+    filter: drop-shadow(0 0 8px rgba(255, 42, 95, 0.7));
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.03);
+    border-color: rgba(255, 184, 0, 0.95);
+    filter: drop-shadow(0 0 18px rgba(255, 42, 95, 1));
+  }
+}
+
+.hud-battery-low-pulse {
+  animation: batteryLowPulse 1.4s ease-in-out infinite;
+  will-change: opacity, filter;
+}
+
+.hud-battery-critical-pulse {
+  animation: batteryCriticalPulse 0.8s ease-in-out infinite;
+  will-change: opacity, transform, filter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cutscene-ken-burns,
+  .cutscene-elevator-pan,
+  .hud-battery-low-pulse,
+  .hud-battery-critical-pulse,
+  .crt-scanline-overlay::after {
+    animation: none !important;
+  }
+}
+
+/* High-contrast sleek obsidian scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #232A38;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #00F0FF;
+}

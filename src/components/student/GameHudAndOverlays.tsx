@@ -1,0 +1,1313 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  Compass,
+  Keyboard,
+  LogOut,
+  Map as MapIcon,
+  Maximize2,
+  MonitorCheck,
+  Radio,
+  Settings,
+  Timer,
+  Volume2,
+  WifiOff,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { useGameStore } from '../../store/gameStore.ts';
+import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
+import { PhaserFacilityView } from '../../game/PhaserFacilityView.tsx';
+import { ChallengeModal } from '../puzzles/ChallengeModal.tsx';
+import { CutscenePlayer } from '../cutscene/CutscenePlayer.tsx';
+import { TOTAL_CHALLENGES, type SectorId } from '../../shared/types.ts';
+import { TEMI_EXPRESSIONS, type TemiMood } from '../../shared/temiExpressions.ts';
+import { createEchoIntercept, type EchoInterceptMessage } from '../../shared/echoReactions.ts';
+import { EchoLiveAvatar, TemiLiveAvatar } from './TemiLiveAvatar.tsx';
+import { formatDurationMs } from './TitleAndAuthScreens.tsx';
+import { SystemBatteryIndicator, computePersonalTimerTelemetry, type PersonalTimerTelemetry } from './SystemBatteryIndicator.tsx';
+import { soundEngine } from '../../audio/soundEngine.ts';
+
+const CHAPTER_OBJECTIVES: Record<number, string> = {
+  1: 'Restore the Engineering Wing entrance, power station, security corridor, and elevator.',
+  2: 'Investigate the Communications Laboratory and trace ECHO’s unauthorized transmission.',
+  3: 'Search the Research Archives for Dr. Mira Sen’s records and repair my memory core.',
+  4: 'Navigate the Temporal Sector and reconcile the paradox across the chamber records.',
+  5: 'Enter the Central Chronosphere Chamber and execute the Final Protocol (Q100).',
+};
+
+function chamferPoints(x: number, y: number, w: number, h: number, cut = 34): string {
+  return [
+    `${x + cut},${y}`,
+    `${x + w - cut},${y}`,
+    `${x + w},${y + cut}`,
+    `${x + w},${y + h - cut}`,
+    `${x + w - cut},${y + h}`,
+    `${x + cut},${y + h}`,
+    `${x},${y + h - cut}`,
+    `${x},${y + cut}`,
+  ].join(' ');
+}
+
+/* ============================================================================
+ * PLAYABLE GAME WORKSPACE + STOPWATCH HUD + TEMI EXPRESSIONS + LIVE ECHO + MAP
+ * ========================================================================== */
+export function GameWorkspace() {
+  const bootstrap = useGameStore((s) => s.bootstrap);
+  const serverTimeOffsetMs = useGameStore((s) => s.serverTimeOffsetMs);
+  const connectionState = useGameStore((s) => s.connectionState);
+  const activeChallenge = useGameStore((s) => s.activeChallenge);
+  const lastVfxEvent = useGameStore((s) => s.lastVfxEvent);
+  const toastBanner = useGameStore((s) => s.toastBanner);
+
+  const openChallenge = useGameStore((s) => s.openChallenge);
+  const saveCheckpoint = useGameStore((s) => s.saveCheckpoint);
+  const advanceChapter = useGameStore((s) => s.advanceChapter);
+  const setJournalOpen = useGameStore((s) => s.setJournalOpen);
+  const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
+
+  const [nearbyPrompt, setNearbyPrompt] = useState<string | null>(null);
+  const [fullMapOpen, setFullMapOpen] = useState(false);
+  const [livePos, setLivePos] = useState<{ x: number; y: number; roomId: string }>({
+    x: bootstrap?.progress.posX ?? 170,
+    y: bootstrap?.progress.posY ?? 310,
+    roomId: 'engineering_entrance',
+  });
+  const [timerTelemetry, setTimerTelemetry] = useState<PersonalTimerTelemetry>(() =>
+    computePersonalTimerTelemetry(bootstrap, serverTimeOffsetMs)
+  );
+  const [temiReaction, setTemiReaction] = useState<{ mood: TemiMood; message: string; expiresAt: number } | null>(null);
+  const [echoIntercept, setEchoIntercept] = useState<(EchoInterceptMessage & { expiresAt: number }) | null>(null);
+  const lowBatteryWarnedRef = useRef<'NONE' | 'LOW' | 'CRITICAL'>('NONE');
+
+  const prevSectorRef = useRef<string | null>(null);
+  const prevRoomRef = useRef<string | null>(null);
+
+  const progress = bootstrap?.progress;
+  const activeSectorId: SectorId = progress?.currentSector || 'SECTOR_1_ENGINEERING';
+  const sectorMap = WORLD_MAPS[activeSectorId];
+  const activeCutsceneId = progress?.activeCutsceneId || null;
+
+  const triggerEchoMessage = useCallback(
+    (kind: Parameters<typeof createEchoIntercept>[0], chapterNum?: number) => {
+      const msg = createEchoIntercept(kind, chapterNum);
+      setEchoIntercept({ ...msg, expiresAt: Date.now() + 5600 });
+      soundEngine.playEchoCue();
+      soundEngine.speakDialogue(msg.line, 'ECHO');
+    },
+    []
+  );
+
+  // Chapter-adaptive ambient electronic BGM
+  useEffect(() => {
+    if (!activeCutsceneId) {
+      soundEngine.setChapterMood(sectorMap.chapterNumber);
+    }
+  }, [activeCutsceneId, sectorMap.chapterNumber]);
+
+  // Trigger ECHO surveillance intercept when entering a new sector (after cutscene finishes)
+  useEffect(() => {
+    if (activeCutsceneId) return;
+    if (prevSectorRef.current !== activeSectorId) {
+      prevSectorRef.current = activeSectorId;
+      const t = window.setTimeout(() => {
+        triggerEchoMessage('SECTOR_ENTER', sectorMap.chapterNumber);
+      }, 1100);
+      return () => clearTimeout(t);
+    }
+  }, [activeCutsceneId, activeSectorId, sectorMap.chapterNumber, triggerEchoMessage]);
+
+  // Trigger ECHO chamber scan intercept when student crosses into a new chamber
+  useEffect(() => {
+    if (activeCutsceneId || !livePos.roomId) return;
+    if (prevRoomRef.current && prevRoomRef.current !== livePos.roomId) {
+      triggerEchoMessage('ROOM_ENTER');
+    }
+    prevRoomRef.current = livePos.roomId;
+  }, [activeCutsceneId, livePos.roomId, triggerEchoMessage]);
+
+  // Keyboard shortcut: 'M' toggles Full Sector Blueprint Map
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (activeChallenge || activeCutsceneId) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setFullMapOpen((v) => !v);
+      } else if (e.key === 'Escape' && fullMapOpen) {
+        setFullMapOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeChallenge, activeCutsceneId, fullMapOpen]);
+
+  // Trigger live TEMI expression reactions + ECHO active counter-reactions on solve / wrong attempt / door unlock
+  useEffect(() => {
+    if (!lastVfxEvent) return;
+    const now = Date.now();
+    if (lastVfxEvent.type === 'DOOR_UNLOCK') {
+      setTemiReaction({
+        mood: 'HAPPY',
+        message: 'Bulkhead opened! Follow the lit walkway to the next chamber.',
+        expiresAt: now + 6500,
+      });
+      triggerEchoMessage('DOOR_UNLOCK');
+    } else if (lastVfxEvent.type === 'CORRECT') {
+      const msg = 'Awesome job! Station restored and logged as Correct.';
+      setTemiReaction({
+        mood: 'HAPPY',
+        message: msg,
+        expiresAt: now + 5500,
+      });
+      soundEngine.speakDialogue(msg, 'TEMI');
+    } else if (lastVfxEvent.type === 'INCORRECT') {
+      setTemiReaction({
+        mood: 'ALERT',
+        message: 'Careful! Check the evidence closely, or mark Incorrect if you want to move on.',
+        expiresAt: now + 5500,
+      });
+      triggerEchoMessage('INCORRECT');
+    } else if (lastVfxEvent.type === 'BYPASS') {
+      setTemiReaction({
+        mood: 'ALERT',
+        message: 'Station logged as Incorrect. Follow the glowing path to the next console!',
+        expiresAt: now + 5500,
+      });
+      triggerEchoMessage('BYPASS');
+    }
+  }, [lastVfxEvent, triggerEchoMessage]);
+
+  // Auto-clear temporary TEMI reaction & ECHO intercept after timeout
+  useEffect(() => {
+    if (!temiReaction) return;
+    const wait = Math.max(200, temiReaction.expiresAt - Date.now());
+    const t = window.setTimeout(() => setTemiReaction(null), wait);
+    return () => clearTimeout(t);
+  }, [temiReaction]);
+
+  useEffect(() => {
+    if (!echoIntercept) return;
+    const wait = Math.max(200, echoIntercept.expiresAt - Date.now());
+    const t = window.setTimeout(() => setEchoIntercept(null), wait);
+    return () => clearTimeout(t);
+  }, [echoIntercept]);
+
+  // Server-authoritative per-user personal STOPWATCH + System Battery reserve monitor
+  useEffect(() => {
+    if (!bootstrap) return;
+    const tick = () => {
+      const next = computePersonalTimerTelemetry(bootstrap, serverTimeOffsetMs);
+      setTimerTelemetry(next);
+      if (next.level === 'CRITICAL' && lowBatteryWarnedRef.current !== 'CRITICAL') {
+        lowBatteryWarnedRef.current = 'CRITICAL';
+        soundEngine.playReject();
+      } else if (next.level === 'LOW' && lowBatteryWarnedRef.current === 'NONE') {
+        lowBatteryWarnedRef.current = 'LOW';
+        soundEngine.playEchoCue();
+      } else if (!next.isLowWarning) {
+        lowBatteryWarnedRef.current = 'NONE';
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [
+    bootstrap,
+    bootstrap?.progress.startedPlayingAt,
+    bootstrap?.progress.completedGameAt,
+    bootstrap?.batch.startedAt,
+    bootstrap?.batch.deadlineAt,
+    bootstrap?.batch.durationMinutes,
+    bootstrap?.sessionExpiresAt,
+    serverTimeOffsetMs,
+  ]);
+
+  const sectorSolvedCount = sectorMap.interactables.filter((n) =>
+    progress?.completedChallenges.includes(n.challengeId)
+  ).length;
+  const sectorComplete = sectorSolvedCount >= sectorMap.interactables.length;
+
+  // Resolve current live TEMI mood & dialogue line (shared with both HUD and in-world Phaser model!)
+  let activeTemiMood: TemiMood = 'CALM';
+  let activeTemiLine = CHAPTER_OBJECTIVES[sectorMap.chapterNumber];
+
+  if (temiReaction) {
+    activeTemiMood = temiReaction.mood;
+    activeTemiLine = temiReaction.message;
+  } else if (activeChallenge) {
+    activeTemiMood = 'THINKING';
+    activeTemiLine = `Analyzing ${activeChallenge.id}: ${activeChallenge.title}. Read the evidence carefully.`;
+  } else if (sectorComplete && sectorMap.exitElevator) {
+    activeTemiMood = 'HAPPY';
+    activeTemiLine = `All ${sectorMap.interactables.length} stations complete! Follow the green path to ${sectorMap.exitElevator.label}.`;
+  }
+
+  const dynamicState = useMemo(
+    () => ({
+      map: sectorMap,
+      spawnX: progress?.posX ?? sectorMap.spawnX,
+      spawnY: progress?.posY ?? sectorMap.spawnY,
+      completedChallenges: progress?.completedChallenges ?? [],
+      challengeOutcomes: progress?.challengeOutcomes ?? {},
+      completedObstacles: progress?.completedObstacles ?? [],
+      completedChapters: progress?.completedChapters ?? [],
+      graphicsPreset: 'HIGH' as const,
+      inputLocked: Boolean(activeChallenge || activeCutsceneId || fullMapOpen),
+      lastVfxEvent,
+      temiMood: activeTemiMood,
+    }),
+    [
+      activeChallenge,
+      activeCutsceneId,
+      activeTemiMood,
+      fullMapOpen,
+      lastVfxEvent,
+      progress?.challengeOutcomes,
+      progress?.completedChallenges,
+      progress?.completedChapters,
+      progress?.completedObstacles,
+      progress?.posX,
+      progress?.posY,
+      sectorMap,
+    ]
+  );
+
+  const handleInteractChallenge = useCallback((cid: string) => openChallenge(cid), [openChallenge]);
+  const handleUseElevator = useCallback((targetChapter: number) => advanceChapter(targetChapter), [advanceChapter]);
+  const handleCheckpoint = useCallback(
+    (x: number, y: number, roomId?: string) => saveCheckpoint(x, y, roomId),
+    [saveCheckpoint]
+  );
+  const handleOpenSettings = useCallback(() => setSettingsOpen(true), [setSettingsOpen]);
+  const handlePositionChange = useCallback((x: number, y: number, roomId: string) => {
+    setLivePos({ x, y, roomId });
+  }, []);
+
+  if (!bootstrap || !progress) return null;
+
+  const unlockedChapters = [1];
+  for (let ch = 2; ch <= 5; ch++) {
+    if (progress.completedChapters.includes(ch - 1)) unlockedChapters.push(ch);
+  }
+
+  const sectorProgressPct = Math.round((sectorSolvedCount / Math.max(1, sectorMap.interactables.length)) * 100);
+  const completedCount = progress.completedChallenges.length;
+  const correctCount = progress.correctChallenges.length;
+  const incorrectCount = progress.incorrectChallenges.length;
+  const remainingCount = Math.max(0, TOTAL_CHALLENGES - completedCount);
+  const overallProgressPct = Math.round((completedCount / TOTAL_CHALLENGES) * 100);
+  const temiVisual = TEMI_EXPRESSIONS[activeTemiMood];
+  const nextOpenStation = sectorMap.interactables.find((n) => !progress.completedChallenges.includes(n.challengeId));
+  const activeRoom = sectorMap.rooms.find((r) => r.id === livePos.roomId);
+
+  return (
+    <div className="relative w-screen h-screen overflow-hidden bg-[#000000] select-none">
+      {/* Phaser 3 2.5D Sculpted Non-Cube Facility World */}
+      <PhaserFacilityView
+        dynamicState={dynamicState}
+        callbacks={{
+          onInteractChallenge: handleInteractChallenge,
+          onUseElevator: handleUseElevator,
+          onCheckpoint: handleCheckpoint,
+          onOpenSettings: handleOpenSettings,
+          onNearbyPromptChange: setNearbyPrompt,
+          onPlayerPositionChange: handlePositionChange,
+        }}
+      />
+
+      {/* Top Pitch-Black Stealth Command Bar */}
+      <header className="absolute top-0 inset-x-0 z-20 px-3 xl:px-4 pt-2.5 pb-2 flex items-center justify-between gap-2 xl:gap-3 bg-gradient-to-b from-[#000000]/96 via-[#000000]/65 to-transparent pointer-events-none">
+        {/* Sector & Operator Identity */}
+        <div className="pointer-events-auto min-w-0 max-w-[230px] xl:max-w-[340px] flex items-center gap-3 bg-[#050608]/95 border border-[#232A38] rounded-xl px-3.5 py-2 backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.85)]">
+          <div className="min-w-0">
+            <div className="font-mono text-xs font-bold text-[#00F0FF] tracking-wide flex items-center gap-1.5 truncate">
+              <span className="shrink-0">CH 0{sectorMap.chapterNumber}</span>
+              <span className="text-[#4B5568] shrink-0">·</span>
+              <span className="truncate">{sectorMap.title.toUpperCase()}</span>
+              {activeRoom && (
+                <>
+                  <span className="text-[#4B5568] hidden xl:inline shrink-0">·</span>
+                  <span className="text-[#C8D1DF] font-medium hidden xl:inline truncate">{activeRoom.name}</span>
+                </>
+              )}
+            </div>
+            <div className="text-sm font-medium text-[#F5F8FC] mt-0.5 flex items-center gap-2 truncate">
+              <span className="truncate">
+                {bootstrap.student.fullName} · <span className="font-mono text-[#8A98AD]">{bootstrap.student.competitionId}</span>
+              </span>
+              <span className="lg:hidden font-mono text-xs font-bold text-[#00F0FF] tabular-nums shrink-0">
+                · {completedCount}/{TOTAL_CHALLENGES}
+              </span>
+            </div>
+          </div>
+
+          {unlockedChapters.length > 1 && (
+            <div className="hidden 2xl:flex items-center gap-1.5 pl-3 border-l border-[#1E2430] shrink-0">
+              {unlockedChapters.map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => advanceChapter(ch)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all whitespace-nowrap shrink-0 ${
+                    SECTOR_BY_CHAPTER[ch] === activeSectorId
+                      ? 'bg-[#00F0FF] text-[#000000] shadow-[0_0_16px_rgba(0,240,255,0.35)]'
+                      : 'bg-[#0A0C10] border border-[#232A38] text-[#B8C4D4] hover:text-[#FFFFFF] hover:border-[#00F0FF]'
+                  }`}
+                >
+                  S0{ch}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Center Per-User STOPWATCH + Live Score + System Battery Telemetry */}
+        <div
+          className={`relative pointer-events-auto shrink-0 px-3.5 xl:px-5 py-2 rounded-xl border bg-[#040508]/95 text-[#FFFFFF] backdrop-blur-2xl shadow-[0_16px_46px_rgba(0,0,0,0.92)] flex items-center gap-3 xl:gap-5 transition-colors ${
+            timerTelemetry.isLowWarning ? 'border-[#FF2A5F]/85' : 'border-[#263042]'
+          }`}
+        >
+          <span
+            className={`pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t border-l rounded-tl-xl ${
+              timerTelemetry.isLowWarning ? 'border-[#FF2A5F]' : 'border-[#00F0FF]/80'
+            }`}
+          />
+          <span
+            className={`pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t border-r rounded-tr-xl ${
+              timerTelemetry.isLowWarning ? 'border-[#FF2A5F]' : 'border-[#00F0FF]/80'
+            }`}
+          />
+          <div className="text-center" title="Your personal mission stopwatch (tracked separately for each operator)">
+            <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#00F0FF] flex items-center justify-center gap-1 whitespace-nowrap">
+              <Timer className="w-3 h-3" /> MY STOPWATCH
+            </div>
+            <div className="font-mono text-xl xl:text-2xl font-extrabold tabular-nums leading-tight tracking-tight text-[#FFFFFF]">
+              {formatDurationMs(timerTelemetry.elapsedMs)}
+            </div>
+          </div>
+
+          <div className="h-8 w-px bg-[#1F2633]" />
+
+          <div className="flex items-center gap-3 xl:gap-4">
+            <div className="text-center">
+              <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#00FF9D] flex items-center justify-center gap-1">
+                <CheckCircle2 className="w-3 h-3" /> CORRECT
+              </div>
+              <div className="font-mono text-base font-extrabold text-[#00FF9D] tabular-nums leading-tight">
+                {correctCount}
+              </div>
+            </div>
+
+            <div className="text-center">
+              <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#FFB800] flex items-center justify-center gap-1">
+                <XCircle className="w-3 h-3" /> INCORRECT
+              </div>
+              <div className="font-mono text-base font-extrabold text-[#FFB800] tabular-nums leading-tight">
+                {incorrectCount}
+              </div>
+            </div>
+          </div>
+
+          <div className="h-8 w-px bg-[#1F2633]" />
+
+          <SystemBatteryIndicator telemetry={timerTelemetry} />
+        </div>
+
+        {/* Right Command Actions */}
+        <div className="pointer-events-auto flex items-center gap-2">
+          {connectionState !== 'CONNECTED' && (
+            <div className="px-3 py-2.5 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#FFE8EE] flex items-center gap-1.5">
+              <WifiOff className="w-4 h-4" />
+              <span>Syncing</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playMapToggle();
+              setFullMapOpen(true);
+            }}
+            className="px-3.5 py-2.5 rounded-xl bg-[#050608]/95 border border-[#232A38] hover:border-[#00F0FF] hover:bg-[#0C0F14] text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 backdrop-blur-xl shadow-lg"
+          >
+            <MapIcon className="w-4 h-4 text-[#00F0FF]" />
+            <span className="hidden md:inline">Map</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setJournalOpen(true);
+            }}
+            className="px-3.5 py-2.5 rounded-xl bg-[#050608]/95 border border-[#232A38] hover:border-[#00F0FF] hover:bg-[#0C0F14] text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 backdrop-blur-xl shadow-lg"
+          >
+            <BookOpen className="w-4 h-4 text-[#00F0FF]" />
+            <span>Journal ({progress.evidenceInventory.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setSettingsOpen(true);
+            }}
+            className="px-3.5 py-2.5 rounded-xl bg-[#050608]/95 border border-[#232A38] hover:border-[#00F0FF] hover:bg-[#0C0F14] text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 backdrop-blur-xl shadow-lg"
+            aria-label="Open Settings"
+          >
+            <Settings className="w-4 h-4 text-[#00F0FF]" />
+            <span className="hidden sm:inline">Settings</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Live Non-Blocking ECHO Intercept Transmission with Realistic Portrait (Top-Right under Header) */}
+      {echoIntercept && !activeCutsceneId && !fullMapOpen && (
+        <div
+          key={echoIntercept.id}
+          className="absolute top-[74px] right-4 z-30 w-80 sm:w-96 bg-[#070204]/96 border border-[#FF2A5F]/85 rounded-xl p-3.5 flex items-center gap-3.5 backdrop-blur-2xl shadow-[0_20px_54px_rgba(255,42,95,0.3)] hud-slide-in pointer-events-none"
+          role="status"
+          aria-live="polite"
+        >
+          <EchoLiveAvatar size="md" speaking glitch />
+          <div className="min-w-0 flex-1">
+            <div className="font-mono text-[11px] font-bold tracking-[0.16em] text-[#FF4D79] flex items-center gap-1.5">
+              <Radio className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{echoIntercept.tag}</span>
+            </div>
+            <p className="text-sm text-[#FFF0F4] leading-snug mt-1 font-medium">&ldquo;{echoIntercept.line}&rdquo;</p>
+          </div>
+        </div>
+      )}
+
+      {/* Environmental Toast Banner */}
+      {toastBanner && (
+        <div className="absolute top-[76px] left-1/2 -translate-x-1/2 z-30 px-5 py-2 rounded-xl bg-[#040508]/96 border border-[#00F0FF]/85 text-sm font-semibold text-[#FFFFFF] shadow-[0_16px_46px_rgba(0,0,0,0.92)] backdrop-blur-2xl">
+          {toastBanner}
+        </div>
+      )}
+
+      {/* Floating Proximity Interaction Prompt */}
+      {nearbyPrompt && !activeChallenge && !activeCutsceneId && !fullMapOpen && (
+        <div className="absolute bottom-[92px] left-1/2 -translate-x-1/2 z-20 px-5 py-2.5 rounded-xl bg-[#040508]/96 border border-[#00F0FF] text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_34px_rgba(0,240,255,0.28)] backdrop-blur-2xl whitespace-nowrap">
+          {nearbyPrompt}
+        </div>
+      )}
+
+      {/* Real-Time 100-Question Mission Progress Matrix (Bottom-Center Dock so Upper Playfield Stays Wide Open) */}
+      <section
+        aria-label="Mission Progress"
+        className="hidden lg:block absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(36vw,480px)] pointer-events-auto"
+      >
+        <div className="relative bg-[#040508]/95 border border-[#222936] rounded-xl px-3.5 py-2 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.88)] space-y-1.5">
+          <span className="pointer-events-none absolute top-0 left-0 w-2 h-2 border-t border-l border-[#00F0FF]/70 rounded-tl-xl" />
+          <span className="pointer-events-none absolute top-0 right-0 w-2 h-2 border-t border-r border-[#00F0FF]/70 rounded-tr-xl" />
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2">
+              <span className="font-display font-bold tracking-wide text-[#FFFFFF]">
+                Mission Progress
+              </span>
+              <span className="font-mono font-bold text-[#00F0FF] tabular-nums">
+                {completedCount}/{TOTAL_CHALLENGES}
+              </span>
+              <span className="font-mono text-[#8B97AB] tabular-nums">
+                ({overallProgressPct}%)
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-[#9BA8BC]">
+              <span className="text-[#00FF9D]">{correctCount} OK</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#FFB800]">{incorrectCount} Err</span>
+              <span aria-hidden="true">·</span>
+              <span>{remainingCount} Left</span>
+            </div>
+          </div>
+
+          {/* 5-Sector × 20-Station Live 100-Cell Matrix */}
+          <div
+            className="grid grid-cols-5 gap-1.5"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={TOTAL_CHALLENGES}
+            aria-valuenow={completedCount}
+            aria-label={`${completedCount} of ${TOTAL_CHALLENGES} questions completed`}
+          >
+            {[1, 2, 3, 4, 5].map((sectorNum) => {
+              const startIdx = (sectorNum - 1) * 20 + 1;
+              const isActiveSector = sectorMap.chapterNumber === sectorNum;
+              return (
+                <div key={sectorNum} className="space-y-0.5">
+                  <div className="flex items-center gap-[1px] h-2 bg-[#000000] p-[1.5px] rounded-sm border border-[#1B212C]">
+                    {Array.from({ length: 20 }, (_, offset) => {
+                      const qNum = startIdx + offset;
+                      const qId = `Q${String(qNum).padStart(2, '0')}`;
+                      const outcome = progress.challengeOutcomes?.[qId];
+                      const done = progress.completedChallenges.includes(qId);
+                      const isNext = nextOpenStation?.challengeId === qId;
+
+                      let cellColor = 'bg-[#171C26]';
+                      let statusLabel = 'Pending';
+                      if (outcome === 'CORRECT' || (done && outcome !== 'INCORRECT')) {
+                        cellColor = 'bg-[#00FF9D] shadow-[0_0_6px_rgba(0,255,157,0.45)]';
+                        statusLabel = 'Correct';
+                      } else if (outcome === 'INCORRECT') {
+                        cellColor = 'bg-[#FFB800]';
+                        statusLabel = 'Incorrect';
+                      } else if (isNext) {
+                        cellColor = 'bg-[#00F0FF] shadow-[0_0_8px_rgba(0,240,255,0.85)]';
+                        statusLabel = 'Next Station';
+                      }
+
+                      return (
+                        <div
+                          key={qId}
+                          title={`${qId} · ${statusLabel}`}
+                          className={`flex-1 h-full rounded-[1px] transition-colors duration-200 ${cellColor}`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between font-mono text-[9px] tabular-nums px-0.5">
+                    <span className={isActiveSector ? 'text-[#00F0FF] font-bold' : 'text-[#667387]'}>
+                      S0{sectorNum}
+                    </span>
+                    <span className="text-[#667387]">
+                      {startIdx}–{startIdx + 19}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom-Left Expressive Realistic TEMI Companion Dock */}
+      <div
+        className={`absolute bottom-4 left-4 z-20 max-w-sm bg-[#040508]/96 border ${temiVisual.borderClass} ${temiVisual.glowShadow} rounded-xl p-3 flex items-center gap-3.5 backdrop-blur-2xl transition-all duration-300`}
+      >
+        <TemiLiveAvatar mood={activeTemiMood} size="md" speaking={Boolean(temiReaction)} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className={`font-mono text-xs font-bold tracking-wider ${temiVisual.accentTextClass}`}>
+              {temiVisual.label}
+            </span>
+            <span className="font-mono text-xs font-bold text-[#DCEBFF] tabular-nums">
+              SECTOR {sectorSolvedCount}/{sectorMap.interactables.length}
+            </span>
+          </div>
+          <p className="text-sm text-[#F5F8FC] leading-snug mt-1">{activeTemiLine}</p>
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <div className="flex-1 h-1.5 bg-[#000000] rounded-full overflow-hidden border border-[#1E2532]">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  activeTemiMood === 'HAPPY'
+                    ? 'bg-[#00FF9D]'
+                    : activeTemiMood === 'ALERT'
+                      ? 'bg-[#FF2A5F]'
+                      : activeTemiMood === 'THINKING'
+                        ? 'bg-[#C4B5FD]'
+                        : 'bg-[#00F0FF]'
+                }`}
+                style={{ width: `${sectorProgressPct}%` }}
+              />
+            </div>
+            {nextOpenStation && !sectorComplete && (
+              <span className="font-mono text-[11px] font-bold text-[#00F0FF] whitespace-nowrap">
+                NEXT: {nextOpenStation.challengeId}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom-Right Architectural Chamfered Sector Radar */}
+      <div className="absolute bottom-4 right-4 z-20 w-64 bg-[#050608]/95 border border-[#232A38] rounded-xl p-3 hidden sm:block backdrop-blur-xl shadow-[0_18px_48px_rgba(0,0,0,0.9)]">
+        <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#B8C4D4] mb-1.5">
+          <span className="flex items-center gap-1.5 text-[#00F0FF]">
+            <Compass className="w-3.5 h-3.5" /> SECTOR RADAR
+          </span>
+          <button
+            type="button"
+            onClick={() => setFullMapOpen(true)}
+            className="inline-flex items-center gap-1 text-[11px] text-[#F5F8FC] hover:text-[#00F0FF] transition-colors"
+            title="Expand full sector map (M)"
+          >
+            <span>MAP [M]</span>
+            <Maximize2 className="w-3 h-3" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setFullMapOpen(true)}
+          className="block w-full text-left rounded-lg overflow-hidden border border-[#1E2532] hover:border-[#00F0FF] transition-colors"
+          aria-label="Open Full Sector Map"
+        >
+          <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-32 bg-[#000000]">
+            {/* Chamfered Octagonal Rooms */}
+            {sectorMap.rooms.map((room, idx) => {
+              const discovered = progress.discoveredRooms.includes(room.id) || room.id === livePos.roomId;
+              const isCurrent = room.id === livePos.roomId;
+              return (
+                <g key={room.id}>
+                  <polygon
+                    points={chamferPoints(room.x, room.y, room.width, room.height, 42)}
+                    fill={isCurrent ? '#172E54' : discovered ? '#0E1C36' : '#081020'}
+                    stroke={isCurrent ? '#3CE0FF' : discovered ? '#34588A' : '#1B2B47'}
+                    strokeWidth={isCurrent ? '16' : '10'}
+                  />
+                  <text
+                    x={room.x + 48}
+                    y={room.y + 76}
+                    fill={discovered ? '#9CC4F0' : '#3E557A'}
+                    fontSize="44"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="bold"
+                  >
+                    C0{idx + 1}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Connecting Corridor Conduit */}
+            <path
+              d="M 170 250 L 1190 250 L 1190 710 L 150 710"
+              fill="none"
+              stroke="#3CE0FF"
+              strokeOpacity="0.34"
+              strokeWidth="18"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Bulkhead Doors */}
+            {sectorMap.doors.map((door) => {
+              const open = progress.completedObstacles.includes(door.unlockAfterObstacle);
+              return (
+                <rect
+                  key={door.id}
+                  x={door.x}
+                  y={door.y}
+                  width={door.width}
+                  height={door.height}
+                  rx="14"
+                  fill={open ? '#4ADE80' : '#FF4D73'}
+                  opacity={open ? '0.8' : '0.95'}
+                />
+              );
+            })}
+
+            {/* Circular Exit Elevator */}
+            {sectorMap.exitElevator && (
+              <circle
+                cx={sectorMap.exitElevator.x}
+                cy={sectorMap.exitElevator.y}
+                r="48"
+                fill={
+                  progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)
+                    ? '#4ADE80'
+                    : '#FF4D73'
+                }
+                opacity="0.88"
+              />
+            )}
+
+            {/* Station Nodes */}
+            {sectorMap.interactables.map((node) => {
+              const outcome = progress.challengeOutcomes?.[node.challengeId];
+              const isNext = nextOpenStation?.challengeId === node.challengeId;
+              const fill =
+                outcome === 'CORRECT' ? '#4ADE80' : outcome === 'INCORRECT' ? '#FCD34D' : isNext ? '#3CE0FF' : '#C4B5FD';
+              return (
+                <g key={node.challengeId}>
+                  {isNext && <circle cx={node.x} cy={node.y} r="44" fill="none" stroke="#3CE0FF" strokeWidth="10" />}
+                  <circle cx={node.x} cy={node.y} r={isNext ? '28' : '22'} fill={fill} opacity="0.96" />
+                </g>
+              );
+            })}
+
+            {/* Operator Live Position */}
+            <circle cx={livePos.x} cy={livePos.y} r="40" fill="#FFFFFF" stroke="#3CE0FF" strokeWidth="16" />
+          </svg>
+        </button>
+
+        <div className="flex items-center justify-between text-[11px] font-mono font-semibold mt-2">
+          <span className="text-[#4ADE80]">● Correct</span>
+          <span className="text-[#FCD34D]">● Incorrect</span>
+          <span className="text-[#3CE0FF]">◎ Next</span>
+          <span className="text-[#C4B5FD]">● Open</span>
+        </div>
+      </div>
+
+      {/* Interactive Full Sector Blueprint Map Overlay */}
+      {fullMapOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full Sector Blueprint Map"
+        >
+          <div className="w-full max-w-5xl max-h-[92vh] bg-[#06070A] border border-[#242C3B] rounded-xl overflow-hidden flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.95)]">
+            <div className="px-6 py-4 bg-[#000000] border-b border-[#1E2430] flex items-center justify-between gap-4">
+              <div>
+                <div className="font-mono text-xs font-bold tracking-[0.22em] text-[#00F0FF]">
+                  CHAPTER 0{sectorMap.chapterNumber} · FACILITY BLUEPRINT MAP · {completedCount}/{TOTAL_CHALLENGES} TOTAL
+                </div>
+                <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">
+                  {sectorMap.title} ({sectorSolvedCount}/{sectorMap.interactables.length} Stations)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFullMapOpen(false)}
+                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#11151E]"
+                aria-label="Close sector map"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Detailed Architectural Chamfered SVG Map */}
+              <div className="lg:col-span-8 space-y-3">
+                <div className="rounded-xl overflow-hidden border border-[#222936] bg-[#000000] p-2">
+                  <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-auto">
+                    {sectorMap.rooms.map((room, idx) => {
+                      const isCurrent = room.id === livePos.roomId;
+                      const roomNodes = sectorMap.interactables.filter((n) => n.roomId === room.id);
+                      const roomDone = roomNodes.filter((n) => progress.completedChallenges.includes(n.challengeId)).length;
+                      return (
+                        <g key={room.id}>
+                          <polygon
+                            points={chamferPoints(room.x, room.y, room.width, room.height, 36)}
+                            fill={isCurrent ? '#172E54' : '#0D1A32'}
+                            stroke={isCurrent ? '#3CE0FF' : '#314F80'}
+                            strokeWidth={isCurrent ? '10' : '6'}
+                          />
+                          <text
+                            x={room.x + 42}
+                            y={room.y + 46}
+                            fill="#FFFFFF"
+                            fontSize="26"
+                            fontFamily="Outfit, sans-serif"
+                            fontWeight="bold"
+                          >
+                            0{idx + 1}. {room.name} ({roomDone}/{roomNodes.length})
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Illuminated Main Path */}
+                    <path
+                      d="M 170 250 L 1190 250 L 1190 710 L 150 710"
+                      fill="none"
+                      stroke="#3CE0FF"
+                      strokeOpacity="0.45"
+                      strokeWidth="14"
+                      strokeDasharray="24 14"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+
+                    {/* Doors */}
+                    {sectorMap.doors.map((door) => {
+                      const open = progress.completedObstacles.includes(door.unlockAfterObstacle);
+                      return (
+                        <g key={door.id}>
+                          <rect
+                            x={door.x}
+                            y={door.y}
+                            width={door.width}
+                            height={door.height}
+                            rx="12"
+                            fill={open ? '#4ADE80' : '#FF4D73'}
+                          />
+                          <text
+                            x={door.x + door.width / 2}
+                            y={door.y + door.height / 2 + 8}
+                            textAnchor="middle"
+                            fill="#040812"
+                            fontSize="20"
+                            fontFamily="JetBrains Mono, monospace"
+                            fontWeight="bold"
+                          >
+                            {open ? 'OPEN' : 'LOCK'}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Circular Exit Elevator */}
+                    {sectorMap.exitElevator && (
+                      <g>
+                        <circle
+                          cx={sectorMap.exitElevator.x}
+                          cy={sectorMap.exitElevator.y}
+                          r="48"
+                          fill={
+                            progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)
+                              ? '#164E37'
+                              : '#451424'
+                          }
+                          stroke={
+                            progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)
+                              ? '#4ADE80'
+                              : '#FF4D73'
+                          }
+                          strokeWidth="6"
+                        />
+                        <text
+                          x={sectorMap.exitElevator.x}
+                          y={sectorMap.exitElevator.y + 8}
+                          textAnchor="middle"
+                          fill="#FFFFFF"
+                          fontSize="22"
+                          fontFamily="JetBrains Mono, monospace"
+                          fontWeight="bold"
+                        >
+                          EXIT
+                        </text>
+                      </g>
+                    )}
+
+                    {/* All Labeled Stations */}
+                    {sectorMap.interactables.map((node) => {
+                      const outcome = progress.challengeOutcomes?.[node.challengeId];
+                      const isNext = nextOpenStation?.challengeId === node.challengeId;
+                      const fill =
+                        outcome === 'CORRECT'
+                          ? '#4ADE80'
+                          : outcome === 'INCORRECT'
+                            ? '#FCD34D'
+                            : isNext
+                              ? '#3CE0FF'
+                              : '#C4B5FD';
+                      return (
+                        <g key={node.challengeId}>
+                          {isNext && (
+                            <circle cx={node.x} cy={node.y} r="36" fill="none" stroke="#3CE0FF" strokeWidth="6" />
+                          )}
+                          <circle cx={node.x} cy={node.y} r="22" fill={fill} stroke="#050A16" strokeWidth="4" />
+                          <text
+                            x={node.x}
+                            y={node.y - 28}
+                            textAnchor="middle"
+                            fill="#F4F9FF"
+                            fontSize="22"
+                            fontFamily="JetBrains Mono, monospace"
+                            fontWeight="bold"
+                          >
+                            {node.challengeId}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Player */}
+                    <circle cx={livePos.x} cy={livePos.y} r="26" fill="#FFFFFF" stroke="#3CE0FF" strokeWidth="10" />
+                  </svg>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-mono text-[#D0DFF2] px-1">
+                  <span className="text-[#FFFFFF]">● You Are Here</span>
+                  <span className="text-[#3CE0FF]">◎ Next Station</span>
+                  <span className="text-[#4ADE80]">■ Correct / Open</span>
+                  <span className="text-[#FCD34D]">■ Incorrect</span>
+                  <span className="text-[#FF6B8A]">■ Sealed Bulkhead</span>
+                </div>
+              </div>
+
+              {/* Station Checklist Sidebar */}
+              <div className="lg:col-span-4 bg-[#000000] border border-[#1E2430] rounded-xl p-4 flex flex-col max-h-[520px]">
+                <div className="font-mono text-xs font-bold tracking-wider text-[#00F0FF] mb-3">
+                  SECTOR STATIONS ({sectorSolvedCount}/{sectorMap.interactables.length})
+                </div>
+                <div className="flex-1 overflow-y-auto divide-y divide-[#1C2E4D] pr-1">
+                  {sectorMap.interactables.map((node) => {
+                    const outcome = progress.challengeOutcomes?.[node.challengeId];
+                    const isNext = nextOpenStation?.challengeId === node.challengeId;
+                    return (
+                      <div key={node.challengeId} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-[#3CE0FF]">{node.challengeId}</span>
+                            {isNext && (
+                              <span className="font-mono text-[11px] font-bold text-[#FFFFFF]">· NEXT</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#CBD9EC] truncate">{node.label}</div>
+                        </div>
+                        <span
+                          className={`font-mono text-xs font-bold shrink-0 ${
+                            outcome === 'CORRECT'
+                              ? 'text-[#4ADE80]'
+                              : outcome === 'INCORRECT'
+                                ? 'text-[#FCD34D]'
+                                : 'text-[#A6BBD9]'
+                          }`}
+                        >
+                          {outcome === 'CORRECT' ? 'CORRECT' : outcome === 'INCORRECT' ? 'INCORRECT' : 'OPEN'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Active Puzzle Station Overlay */}
+      <ChallengeModal />
+
+      {/* Mandatory Unskippable Cutscene Engine */}
+      {activeCutsceneId && <CutscenePlayer cutsceneId={activeCutsceneId} />}
+    </div>
+  );
+}
+
+/* ============================================================================
+ * EVIDENCE JOURNAL DRAWER
+ * ========================================================================== */
+export function EvidenceJournalDrawer() {
+  const open = useGameStore((s) => s.journalOpen);
+  const setOpen = useGameStore((s) => s.setJournalOpen);
+  const evidenceInventory = useGameStore((s) => s.bootstrap?.progress.evidenceInventory);
+  const items = evidenceInventory ?? [];
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#000000]/85 backdrop-blur-sm flex justify-end"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-lg bg-[#06070A] border-l border-[#242C3B] h-full flex flex-col shadow-2xl">
+        <div className="px-6 py-5 border-b border-[#1E2430] flex items-center justify-between bg-[#000000]">
+          <div>
+            <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#00F0FF]">OPERATOR ARCHIVE</div>
+            <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">Evidence Journal</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#11151E] transition-colors"
+            aria-label="Close journal"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {items.length === 0 ? (
+            <div className="text-center py-14 text-base text-[#9BA8BC] leading-relaxed">
+              No evidence records recovered yet. Resolve stations across the five sectors to log protocol fragments and forensic notes here.
+            </div>
+          ) : (
+            items.map((item) => (
+              <div key={item.itemKey} className="bg-[#000000] border border-[#222936] rounded-xl p-5 space-y-2">
+                <div className="font-mono text-xs font-bold text-[#00F0FF]">
+                  CHAPTER {item.chapterNumber} · {item.category}
+                </div>
+                <div className="text-base font-bold text-[#FFFFFF]">{item.title}</div>
+                <p className="text-sm text-[#D2DCEB] leading-relaxed">{item.content}</p>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * CONTROLS & SETTINGS MODALS (Auto HIGH Graphics + Full Contrast · Optional Large Text)
+ * ========================================================================== */
+export function UtilityModals() {
+  const controlsOpen = useGameStore((s) => s.controlsOpen);
+  const settingsOpen = useGameStore((s) => s.settingsOpen);
+  const accessibilityOpen = useGameStore((s) => s.accessibilityOpen);
+  const setControlsOpen = useGameStore((s) => s.setControlsOpen);
+  const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
+  const setAccessibilityOpen = useGameStore((s) => s.setAccessibilityOpen);
+  const bootstrap = useGameStore((s) => s.bootstrap);
+  const logout = useGameStore((s) => s.logout);
+  const settings = useGameStore((s) => s.settings);
+  const updateSettings = useGameStore((s) => s.updateSettings);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (!settingsOpen && !accessibilityOpen) {
+      setConfirmSignOut(false);
+      setSigningOut(false);
+    }
+  }, [settingsOpen, accessibilityOpen]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    await logout();
+    setSigningOut(false);
+    setConfirmSignOut(false);
+  };
+
+  return (
+    <>
+      {controlsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/88 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg bg-[#06070A] border border-[#262F3F] rounded-xl p-7 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Keyboard className="w-6 h-6 text-[#00F0FF]" />
+                <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Game Controls</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setControlsOpen(false)}
+                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#121620]"
+                aria-label="Close controls"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="divide-y divide-[#1C222E] text-sm sm:text-base">
+              {[
+                ['W / Up Arrow', 'Move North'],
+                ['S / Down Arrow', 'Move South'],
+                ['A / Left Arrow', 'Move West'],
+                ['D / Right Arrow', 'Move East'],
+                ['Left Click / Hold', 'Walk to Point or Steer with Mouse'],
+                ['Click Station / E / Space', 'Open Station or Use Elevator'],
+                ['M', 'Open / Close Full Sector Map'],
+                ['Shift', 'Walk Faster (Sprint)'],
+                ['D / F / J / K', 'Rhythm Synchronization Keys'],
+                ['Escape', 'Open Settings'],
+              ].map(([k, desc]) => (
+                <div key={k} className="py-2.5 flex items-center justify-between gap-4">
+                  <span className="font-mono text-xs sm:text-sm font-bold text-[#00F0FF]">{k}</span>
+                  <span className="text-[#E6EEF8] text-right">{desc}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {(settingsOpen || accessibilityOpen) && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/88 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-xl bg-[#06070A] border border-[#262F3F] rounded-xl p-7 space-y-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Volume2 className="w-6 h-6 text-[#00F0FF]" />
+                <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Audio &amp; Session Settings</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setAccessibilityOpen(false);
+                }}
+                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#121620]"
+                aria-label="Close settings"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Locked High-Quality Display Status */}
+            <div className="rounded-xl bg-[#000000] border border-[#222936] px-4 py-3.5 flex items-center gap-3 text-sm text-[#D6E0EE]">
+              <MonitorCheck className="w-5 h-5 text-[#00F0FF] shrink-0" />
+              <span>
+                Display automatically locked to <strong className="text-white">High Visual Detail</strong> and{' '}
+                <strong className="text-white">Full Contrast</strong>.
+              </span>
+            </div>
+
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  Master ({Math.round(settings.masterVolume * 100)}%)
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={settings.masterVolume}
+                    onChange={(e) => updateSettings({ masterVolume: Number(e.target.value) })}
+                    className="w-full mt-2 accent-[#3CE0FF]"
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  Music / BGM ({Math.round(settings.musicVolume * 100)}%)
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={settings.musicVolume}
+                    onChange={(e) => updateSettings({ musicVolume: Number(e.target.value) })}
+                    className="w-full mt-2 accent-[#3CE0FF]"
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  SFX ({Math.round(settings.sfxVolume * 100)}%)
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={settings.sfxVolume}
+                    onChange={(e) => updateSettings({ sfxVolume: Number(e.target.value) })}
+                    className="w-full mt-2 accent-[#3CE0FF]"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-sm font-semibold text-[#F4F9FF]">Dialogue Voice Effects</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ['NATURAL', 'Natural Voice'],
+                      ['COMMS', 'Sci-Fi Comms'],
+                      ['OFF', 'Off'],
+                    ] as const
+                  ).map(([mode, label]) => {
+                    const active = settings.voiceMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playUiClick();
+                          updateSettings({ voiceMode: mode });
+                        }}
+                        className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
+                          active
+                            ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#FFFFFF]'
+                            : 'bg-[#000000] border-[#222936] text-[#B8C4D4] hover:border-[#3CE0FF]/50 hover:text-[#FFFFFF]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  Rhythm Audio Latency Offset ({settings.audioLatencyOffsetMs} ms)
+                  <input
+                    type="range"
+                    min={-150}
+                    max={150}
+                    step={10}
+                    value={settings.audioLatencyOffsetMs}
+                    onChange={(e) => updateSettings({ audioLatencyOffsetMs: Number(e.target.value) })}
+                    className="w-full mt-2 accent-[#3CE0FF]"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-3 pt-4 border-t border-[#223557]">
+                {[
+                  ['largeText', 'Large Readable Text'],
+                  ['reducedMotion', 'Reduced Motion Animations'],
+                  ['captionsEnabled', 'Subtitles & Narrative Captions'],
+                ].map(([key, label]) => {
+                  const active = Boolean(settings[key as keyof typeof settings]);
+                  return (
+                    <label
+                      key={key}
+                      className="flex items-center justify-between text-base font-medium text-[#F4F9FF] cursor-pointer py-1"
+                    >
+                      <span>{label}</span>
+                      <input
+                        type="checkbox"
+                        checked={active}
+                        onChange={(e) => updateSettings({ [key]: e.target.checked })}
+                        className="w-5 h-5 accent-[#3CE0FF]"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="text-xs sm:text-sm text-[#B4C8E4]">
+              Note: Opening Settings does not pause the official server stopwatch.
+            </div>
+
+            {bootstrap && (
+              <div className="pt-5 border-t border-[#223557] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-[#FFFFFF]">Session Account</div>
+                    <div className="text-xs sm:text-sm text-[#CBD9EC]">
+                      Signed in as{' '}
+                      <span className="font-mono font-bold text-[#3CE0FF]">{bootstrap.student.competitionId}</span> ·
+                      Progress is saved on the server.
+                    </div>
+                  </div>
+                  {!confirmSignOut && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmSignOut(true)}
+                      className="px-4 py-2.5 rounded-xl bg-[#FF4D73]/16 border-2 border-[#FF4D73]/75 hover:bg-[#FF4D73]/28 text-[#FFD6DF] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Quit / Sign Out</span>
+                    </button>
+                  )}
+                </div>
+
+                {confirmSignOut && (
+                  <div className="rounded-xl bg-[#FF4D73]/15 border-2 border-[#FF4D73] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-sm text-[#FFF0F4]">
+                      Sign out and return to the Title Screen? Your progress remains saved, and your personal stopwatch keeps running.
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSignOut(false)}
+                        disabled={signingOut}
+                        className="px-4 py-2 rounded-lg bg-[#060C1A] border border-[#304A74] hover:border-[#FFFFFF] text-[#F4F9FF] text-sm font-semibold transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        disabled={signingOut}
+                        className="px-4 py-2 rounded-lg bg-[#FF4D73] hover:bg-[#ff6686] text-[#FFFFFF] text-sm font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>{signingOut ? 'Signing Out…' : 'Confirm Sign Out'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
