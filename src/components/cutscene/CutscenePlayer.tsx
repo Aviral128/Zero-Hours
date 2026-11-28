@@ -640,25 +640,25 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       </div>
 
       {/* Top Cinema Letterbox Header with Live Mission Stopwatch */}
-      <div className="relative z-10 px-6 sm:px-8 py-3.5 flex items-center justify-between border-b border-[#1E2430] bg-[#000000]/92 backdrop-blur-md">
-        <div className="flex items-center gap-3 text-xs sm:text-sm font-mono text-[#D0DFF2]">
-          <span className="text-[#00F0FF] font-bold">{def.id}</span>
-          <span className="text-[#4B5568]">·</span>
-          <span className="text-[#FFFFFF] font-semibold">{def.title}</span>
-          <span className="hidden sm:inline text-[#4B5568]">·</span>
-          <span className="hidden sm:inline text-[#A6B3C6]">{def.subtitle}</span>
+      <div className="relative z-10 px-6 sm:px-8 py-3.5 flex items-center justify-between border-b border-white/[0.08] bg-[#020408]/88 backdrop-blur-xl">
+        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-mono text-[#D0DFF2] min-w-0">
+          <span className="text-[#00F0FF] font-bold shrink-0">{def.id}</span>
+          <span className="text-white/25" aria-hidden="true">·</span>
+          <span className="text-[#FFFFFF] font-semibold truncate">{def.title}</span>
+          <span className="hidden sm:inline text-white/25" aria-hidden="true">·</span>
+          <span className="hidden sm:inline text-[#9FB0C8] truncate">{def.subtitle}</span>
         </div>
-        <div className="flex items-center gap-3 sm:gap-4 font-mono text-xs sm:text-sm font-semibold tabular-nums">
-          <span className="text-[#00F0FF]">
-            MY STOPWATCH · <strong className="text-[#FFFFFF]">{formatStopwatch(timerTelemetry.elapsedMs)}</strong>
+        <div className="flex items-center gap-3 sm:gap-4 font-mono text-xs sm:text-sm font-semibold tabular-nums shrink-0">
+          <span className="text-[#00F0FF] whitespace-nowrap">
+            STOPWATCH · <strong className="text-[#FFFFFF]">{formatStopwatch(timerTelemetry.elapsedMs)}</strong>
           </span>
-          <span className="hidden md:inline text-[#4B5568]">|</span>
+          <span className="hidden md:inline text-white/20">|</span>
           <span className="hidden md:inline-flex">
             <SystemBatteryIndicator telemetry={timerTelemetry} compact />
           </span>
-          <span className="text-[#4B5568]">|</span>
-          <span className="text-[#B8C4D4]">
-            {finalizing ? 'SYNCHRONIZING…' : `LINE ${currentBeatIdx + 1} / ${totalBeats}`}
+          <span className="text-white/20">|</span>
+          <span className="text-[#B8C6D8] whitespace-nowrap">
+            {finalizing ? 'SYNCHRONIZING…' : `BEAT ${currentBeatIdx + 1} / ${totalBeats}`}
           </span>
         </div>
       </div>
@@ -667,10 +667,14 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-4 max-w-5xl w-full mx-auto">
         {beat.visualCue === 'CHAPTER_TITLE' || beat.visualCue === 'PHASE_TWO_REVEAL' ? (
           <div key={currentBeatIdx} className="text-center space-y-5 cutscene-enter">
-            <div className="font-mono text-xs sm:text-sm font-bold tracking-[0.38em] text-[#00F0FF]">
-              MVA CHRONOSPHERE · PROJECT ZERO
+            <div className="flex items-center justify-center gap-3.5">
+              <span className="h-px w-10 sm:w-16 bg-gradient-to-r from-transparent to-[#00F0FF]/70" />
+              <span className="font-mono text-xs sm:text-sm font-bold tracking-[0.34em] text-[#00F0FF]">
+                MVA CHRONOSPHERE · PROJECT ZERO
+              </span>
+              <span className="h-px w-10 sm:w-16 bg-gradient-to-l from-transparent to-[#00F0FF]/70" />
             </div>
-            <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#FFFFFF] drop-shadow-[0_6px_30px_rgba(0,0,0,0.92)]">
+            <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight chrono-title-glow">
               {beat.text}
             </h1>
             {beat.subtext && (
@@ -684,27 +688,41 @@ export function CutscenePlayer({ cutsceneId }: Props) {
             <div className="flex items-center justify-between gap-6">
               <div
                 className={`transition-all duration-500 ${
-                  beat.speaker === 'TEMI' ? 'scale-105 opacity-100' : 'scale-95 opacity-60'
+                  beat.speaker === 'TEMI' ? 'scale-105 opacity-100' : 'scale-95 opacity-55'
                 }`}
               >
                 <TemiLiveAvatar mood="ALERT" size="lg" speaking={beat.speaker === 'TEMI' && isTyping} />
               </div>
 
               <div className="hidden sm:flex flex-col items-center gap-2 text-center px-3">
-                <div className="font-mono text-xs font-bold tracking-[0.26em] text-[#E2EEFF]">SIGNAL CLASH</div>
-                <div className="w-24 h-0.5 bg-gradient-to-r from-[#00F0FF] via-[#FFFFFF] to-[#FF2A5F]" />
+                <div className="font-mono text-xs font-bold tracking-[0.28em] text-[#E2EEFF]">SIGNAL CLASH</div>
+                <div className="w-28 h-0.5 bg-gradient-to-r from-[#00F0FF] via-[#FFFFFF] to-[#FF2A5F]" />
               </div>
 
               <div
                 className={`transition-all duration-500 ${
-                  beat.speaker === 'ECHO' ? 'scale-105 opacity-100' : 'scale-95 opacity-60'
+                  beat.speaker === 'ECHO' ? 'scale-105 opacity-100' : 'scale-95 opacity-55'
                 }`}
               >
                 <EchoLiveAvatar size="lg" speaking={beat.speaker === 'ECHO' && isTyping} glitch />
               </div>
             </div>
 
-            <div className="bg-[#050608]/94 border border-[#232A38] rounded-xl p-6 text-center space-y-2 shadow-[0_26px_80px_rgba(0,0,0,0.9)] backdrop-blur-md">
+            <div
+              className={`relative chrono-glass rounded-2xl p-6 text-center space-y-2 overflow-hidden ${
+                beat.speaker === 'ECHO'
+                  ? 'border-[#FF2A5F]/45 shadow-[0_24px_80px_rgba(255,42,95,0.18)]'
+                  : 'border-[#00F0FF]/35 shadow-[0_24px_80px_rgba(0,240,255,0.14)]'
+              }`}
+            >
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r ${
+                  beat.speaker === 'ECHO'
+                    ? 'from-transparent via-[#FF2A5F]/85 to-transparent'
+                    : 'from-transparent via-[#00F0FF]/85 to-transparent'
+                }`}
+              />
               {beat.speaker !== 'SYSTEM' && speakerMeta[beat.speaker] && (
                 <div className={`font-mono text-xs sm:text-sm tracking-[0.22em] font-bold ${speakerMeta[beat.speaker].accent}`}>
                   {speakerMeta[beat.speaker].label} · {speakerMeta[beat.speaker].role}
@@ -726,25 +744,59 @@ export function CutscenePlayer({ cutsceneId }: Props) {
             ) : beat.speaker === 'ECHO' ? (
               <EchoLiveAvatar size="lg" speaking={isTyping} glitch={isGlitchBeat || true} />
             ) : (
-              <div className="relative w-56 h-72 sm:w-64 sm:h-80 shrink-0 rounded-2xl overflow-hidden border border-[#A78BFA]/85 shadow-[0_0_40px_rgba(167,139,250,0.3)] bg-[#06060A] temi-anim-calm">
+              <div className="relative w-56 h-72 sm:w-64 sm:h-80 shrink-0 rounded-2xl overflow-hidden border border-[#A78BFA]/70 shadow-[0_0_44px_rgba(167,139,250,0.28)] bg-[#05060C] temi-anim-calm">
                 <img
                   src={ART.MIRA}
                   alt="Dr. Mira Sen hologram"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#000000] via-transparent to-transparent" />
-                <div className="absolute bottom-3 inset-x-3 flex items-center justify-between">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#020408] via-transparent to-transparent" />
+                <div className="absolute bottom-3 inset-x-3.5 flex items-center justify-between">
                   <span className="font-mono text-xs font-bold tracking-[0.18em] text-[#C4B5FD]">DR. MIRA SEN</span>
-                  <span className="font-mono text-[11px] font-semibold text-[#E5F0FF]">ARCHIVE</span>
+                  <span className="font-mono text-[11px] font-semibold text-[#D6E2F0]">ARCHIVE</span>
                 </div>
               </div>
             )}
 
-            {/* Cinema Dialogue Card */}
-            <div className="relative flex-1 bg-[#050608]/94 border border-[#232A38] rounded-xl p-6 sm:p-7 text-left space-y-3 backdrop-blur-md shadow-[0_26px_80px_rgba(0,0,0,0.9)]">
-              <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[#00F0FF]/70 rounded-tl-xl" />
-              <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[#00F0FF]/70 rounded-br-xl" />
+            {/* Cinema Dialogue Card — speaker-tinted obsidian glass */}
+            <div
+              className={`relative flex-1 chrono-glass rounded-2xl p-6 sm:p-7 text-left space-y-3 overflow-hidden ${
+                beat.speaker === 'ECHO'
+                  ? 'border-[#FF2A5F]/40 shadow-[0_26px_80px_rgba(255,42,95,0.16)]'
+                  : beat.speaker === 'MIRA'
+                    ? 'border-[#A78BFA]/40 shadow-[0_26px_80px_rgba(167,139,250,0.16)]'
+                    : 'border-[#00F0FF]/30 shadow-[0_26px_80px_rgba(0,0,0,0.88)]'
+              }`}
+            >
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r ${
+                  beat.speaker === 'ECHO'
+                    ? 'from-transparent via-[#FF2A5F]/85 to-transparent'
+                    : beat.speaker === 'MIRA'
+                      ? 'from-transparent via-[#A78BFA]/85 to-transparent'
+                      : 'from-transparent via-[#00F0FF]/80 to-transparent'
+                }`}
+              />
+              <span
+                className={`pointer-events-none absolute top-0 left-0 w-3.5 h-3.5 border-t border-l rounded-tl-2xl ${
+                  beat.speaker === 'ECHO'
+                    ? 'border-[#FF2A5F]/75'
+                    : beat.speaker === 'MIRA'
+                      ? 'border-[#A78BFA]/75'
+                      : 'border-[#00F0FF]/75'
+                }`}
+              />
+              <span
+                className={`pointer-events-none absolute bottom-0 right-0 w-3.5 h-3.5 border-b border-r rounded-br-2xl ${
+                  beat.speaker === 'ECHO'
+                    ? 'border-[#FF2A5F]/75'
+                    : beat.speaker === 'MIRA'
+                      ? 'border-[#A78BFA]/75'
+                      : 'border-[#00F0FF]/75'
+                }`}
+              />
               <div className={`font-mono text-xs sm:text-sm tracking-[0.2em] font-bold ${speakerMeta[beat.speaker].accent}`}>
                 {speakerMeta[beat.speaker].role}
               </div>
@@ -752,7 +804,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                 &ldquo;{displayedText}&rdquo;
               </p>
               {beat.subtext && (
-                <div className="font-mono text-xs sm:text-sm text-[#B8C4D4] pt-3 border-t border-[#1E2430]">
+                <div className="font-mono text-xs sm:text-sm text-[#A8B8CE] pt-3 border-t border-white/[0.08]">
                   {beat.subtext}
                 </div>
               )}
@@ -761,8 +813,12 @@ export function CutscenePlayer({ cutsceneId }: Props) {
         ) : (
           <div
             key={`sys-${currentBeatIdx}`}
-            className="max-w-3xl text-center bg-[#050608]/92 border border-[#232A38] rounded-xl px-8 py-6 backdrop-blur-md space-y-2.5 shadow-2xl cutscene-enter"
+            className="relative max-w-3xl text-center chrono-glass border-white/[0.12] rounded-2xl px-8 py-6 space-y-2.5 overflow-hidden cutscene-enter"
           >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00F0FF]/70 to-transparent"
+            />
             <div className="font-mono text-xs font-bold tracking-[0.3em] text-[#00F0FF]">
               FACILITY TELEMETRY LOG
             </div>
@@ -773,22 +829,56 @@ export function CutscenePlayer({ cutsceneId }: Props) {
         )}
       </div>
 
-      {/* Bottom Cinema Letterbox Bar with Click-to-Continue Action */}
-      <div className="relative z-10 px-6 sm:px-8 py-4 bg-[#000000]/94 border-t border-[#1E2430] backdrop-blur-md">
-        <div className="max-w-5xl mx-auto space-y-2.5">
-          <div className="w-full h-1.5 bg-[#121620] rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-300 ${
-                beat.speaker === 'ECHO' ? 'bg-[#FF2A5F]' : 'bg-[#00F0FF]'
-              }`}
-              style={{ width: `${pct}%` }}
-            />
+      {/* Bottom Cinema Letterbox Bar with Segmented Beat Timeline & Click-to-Continue */}
+      <div className="relative z-10 px-6 sm:px-8 py-4 bg-[#020408]/92 border-t border-white/[0.08] backdrop-blur-xl">
+        <div className="max-w-5xl mx-auto space-y-3">
+          {/* Non-interactive segmented beat progress timeline */}
+          <div
+            className="flex items-center gap-1.5"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(pct)}
+            aria-label="Story sequence progress"
+          >
+            {Array.from({ length: totalBeats }).map((_, idx) => {
+              const isPast = idx < currentBeatIdx;
+              const isCurrent = idx === currentBeatIdx;
+              const activeFill = beat.speaker === 'ECHO' ? 'bg-[#FF2A5F]' : 'bg-[#00F0FF]';
+              const activeGlow =
+                beat.speaker === 'ECHO'
+                  ? 'shadow-[0_0_10px_rgba(255,42,95,0.75)]'
+                  : 'shadow-[0_0_10px_rgba(0,240,255,0.7)]';
+              return (
+                <div
+                  key={idx}
+                  className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                    isCurrent
+                      ? `${activeFill} ${activeGlow}`
+                      : isPast
+                        ? beat.speaker === 'ECHO'
+                          ? 'bg-[#FF2A5F]/55'
+                          : 'bg-[#00F0FF]/55'
+                        : 'bg-white/[0.12]'
+                  }`}
+                />
+              );
+            })}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#B8C4D4]">
-            <span>
-              {isTyping
-                ? 'Click anywhere to show full text · Stopwatch running'
-                : 'Click anywhere or press Space / Enter to continue · Stopwatch running'}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#9FB0C8]">
+            <span className="flex items-center flex-wrap gap-1.5">
+              {isTyping ? (
+                <span>Click anywhere to reveal full line · Stopwatch active</span>
+              ) : (
+                <>
+                  <span>Click anywhere or press</span>
+                  <kbd className="chrono-kbd text-[10px]">Space</kbd>
+                  <span>/</span>
+                  <kbd className="chrono-kbd text-[10px]">Enter</kbd>
+                  <span>to continue · Stopwatch active</span>
+                </>
+              )}
             </span>
             <button
               type="button"
@@ -797,10 +887,10 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                 e.stopPropagation();
                 handleAdvance();
               }}
-              className={`px-5 py-2 rounded-lg font-display font-bold text-xs sm:text-sm uppercase tracking-wider transition-all whitespace-nowrap shrink-0 disabled:opacity-50 ${
+              className={`px-5 py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm uppercase tracking-[0.14em] transition-all whitespace-nowrap shrink-0 disabled:opacity-50 ${
                 beat.speaker === 'ECHO'
-                  ? 'bg-[#FF2A5F] text-[#FFFFFF] hover:bg-[#FF4D79]'
-                  : 'bg-[#00F0FF] text-[#000000] hover:bg-[#5CF6FF]'
+                  ? 'bg-gradient-to-r from-[#FF2A5F] to-[#FF507A] text-[#FFFFFF] shadow-[0_0_24px_rgba(255,42,95,0.35)] hover:shadow-[0_0_30px_rgba(255,42,95,0.5)]'
+                  : 'chrono-btn-primary'
               }`}
             >
               {finalizing

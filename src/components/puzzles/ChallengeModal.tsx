@@ -105,68 +105,83 @@ export function ChallengeModal() {
 
   const borderGlowClass =
     feedback?.type === 'SUCCESS'
-      ? 'border-[#00FF9D] shadow-[0_0_52px_rgba(0,255,157,0.22)]'
+      ? 'border-[#00FF9D]/70 shadow-[0_0_56px_rgba(0,255,157,0.22),0_30px_90px_rgba(0,0,0,0.92)]'
       : feedback?.type === 'NEUTRAL_REJECT'
-        ? 'border-[#FF2A5F] shadow-[0_0_52px_rgba(255,42,95,0.28)]'
+        ? 'border-[#FF2A5F]/75 shadow-[0_0_56px_rgba(255,42,95,0.26),0_30px_90px_rgba(0,0,0,0.92)]'
         : feedback?.type === 'BYPASSED'
-          ? 'border-[#FFB800] shadow-[0_0_46px_rgba(255,184,0,0.24)]'
-          : 'border-[#252D3D] shadow-[0_30px_90px_rgba(0,0,0,0.95)]';
+          ? 'border-[#FFB800]/75 shadow-[0_0_48px_rgba(255,184,0,0.22),0_30px_90px_rgba(0,0,0,0.92)]'
+          : 'border-white/[0.12] shadow-[0_32px_96px_rgba(0,0,0,0.92)]';
+
+  const topHairlineGradient =
+    feedback?.type === 'SUCCESS'
+      ? 'from-transparent via-[#00FF9D]/80 to-transparent'
+      : feedback?.type === 'NEUTRAL_REJECT'
+        ? 'from-transparent via-[#FF2A5F]/85 to-transparent'
+        : feedback?.type === 'BYPASSED'
+          ? 'from-transparent via-[#FFB800]/80 to-transparent'
+          : 'from-transparent via-[#00F0FF]/55 to-transparent';
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#000000]/90 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-40 bg-[#020408]/86 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`${challenge.id} ${challenge.title}`}
     >
       <div
-        className={`w-full max-w-4xl max-h-[93vh] bg-[#06070A] border rounded-xl flex flex-col overflow-hidden transition-all duration-300 ${borderGlowClass}`}
+        className={`relative w-full max-w-4xl max-h-[93vh] chrono-glass rounded-2xl modal-pop-in flex flex-col overflow-hidden transition-all duration-300 ${borderGlowClass}`}
       >
-        {/* Top Real-Time 100-Question Progress Hairline */}
-        <div className="h-1 w-full bg-[#12161F]">
+        {/* Top Specular Hairline */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r z-20 ${topHairlineGradient}`}
+        />
+
+        {/* Top Real-Time 100-Question Progress Track */}
+        <div className="h-1 w-full bg-white/[0.06] shrink-0">
           <div
-            className="h-full bg-gradient-to-r from-[#00F0FF] to-[#00FF9D] transition-all duration-300"
+            className="h-full bg-gradient-to-r from-[#00F0FF] via-[#38F8D8] to-[#00FF9D] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        {/* Sleek Pitch-Black Header with Live Expressive TEMI */}
-        <div className="px-6 py-4 border-b border-[#1E2430] bg-[#000000] flex items-center justify-between gap-4">
+        {/* Frosted Obsidian Terminal Header with Live Expressive TEMI */}
+        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#03050A]/90 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
             <TemiLiveAvatar mood={modalTemiMood} size="sm" speaking={Boolean(feedback)} />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#A6B3C6]">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#9FB0C8]">
                 <span className="font-mono font-bold text-[#00F0FF]">{challenge.id}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-semibold">Chapter {challenge.chapterNumber}</span>
-                <span aria-hidden="true">·</span>
+                <span className="text-white/25" aria-hidden="true">·</span>
+                <span className="font-semibold text-[#D6E2F0]">Chapter {challenge.chapterNumber}</span>
+                <span className="text-white/25" aria-hidden="true">·</span>
                 <span className="font-mono text-xs text-[#00FF9D] tabular-nums">
                   {completedCount}/{TOTAL_CHALLENGES} Done
                 </span>
-                <span aria-hidden="true">·</span>
+                <span className="text-white/25" aria-hidden="true">·</span>
                 <span className="truncate">
                   Obstacle {challenge.obstacleNumber}: {challenge.obstacleTitle}
                 </span>
                 {challenge.category === 'PYTHON_DEBUG' && (
                   <>
-                    <span aria-hidden="true">·</span>
+                    <span className="text-white/25" aria-hidden="true">·</span>
                     <span className="font-mono font-bold text-[#C4B5FD] inline-flex items-center gap-1">
                       <Terminal className="w-3.5 h-3.5" /> PYTHON
                     </span>
                   </>
                 )}
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5 truncate">
+              <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5 truncate tracking-tight">
                 {challenge.title}
               </h2>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setJournalOpen(true)}
-              className="px-4 py-2 text-sm font-semibold text-[#FFFFFF] bg-[#0A0C10] border border-[#252D3D] hover:border-[#00F0FF] rounded-lg flex items-center gap-2 transition-colors whitespace-nowrap"
+              className="chrono-btn-ghost px-3.5 py-2 text-sm font-semibold rounded-xl flex items-center gap-2 whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-4 h-4 text-[#00F0FF]" />
               <span>Journal</span>
@@ -174,10 +189,10 @@ export function ChallengeModal() {
             <button
               type="button"
               onClick={closeChallenge}
-              className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#121620] transition-colors"
+              className="p-2 rounded-xl text-[#9FB0C8] hover:text-[#FFFFFF] hover:bg-white/[0.06] border border-transparent hover:border-white/[0.1] transition-colors shrink-0"
               aria-label="Close station interface"
             >
-              <X className="w-6 h-6" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
@@ -185,7 +200,7 @@ export function ChallengeModal() {
         {/* Body */}
         <div className="p-6 sm:p-7 overflow-y-auto space-y-5">
           {/* Instructions */}
-          <p className="text-base sm:text-lg leading-relaxed text-[#F5F8FC] font-medium">
+          <p className="text-base sm:text-[17px] leading-relaxed text-[#F2F7FD] font-medium">
             {challenge.instructions}
           </p>
 
@@ -195,13 +210,13 @@ export function ChallengeModal() {
               {challenge.evidenceAssets.map((asset) => (
                 <div
                   key={asset.id}
-                  className="bg-[#000000] border border-[#222936] rounded-xl p-4 sm:p-5 space-y-2"
+                  className="chrono-glass-well rounded-xl overflow-hidden"
                 >
-                  <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#00F0FF]">
-                    <FileText className="w-4 h-4" />
-                    <span>{asset.title}</span>
+                  <div className="px-4 sm:px-5 py-2.5 border-b border-white/[0.07] bg-white/[0.02] flex items-center gap-2 text-xs font-mono uppercase tracking-[0.14em] font-bold text-[#00F0FF]">
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{asset.title}</span>
                   </div>
-                  <pre className="text-sm sm:text-base text-[#E6EEF8] whitespace-pre-wrap font-mono leading-relaxed">
+                  <pre className="p-4 sm:p-5 text-sm sm:text-[15px] text-[#E6EEF8] whitespace-pre-wrap font-mono leading-relaxed">
                     {asset.content}
                   </pre>
                 </div>
@@ -212,21 +227,21 @@ export function ChallengeModal() {
           {/* Feedback Banner */}
           {feedback && (
             <div
-              className={`rounded-xl px-5 py-3.5 border-2 flex items-center gap-3 text-base font-semibold ${
+              className={`rounded-xl px-5 py-3.5 border flex items-center gap-3 text-sm sm:text-base font-semibold backdrop-blur-sm ${
                 feedback.type === 'SUCCESS'
-                  ? 'bg-[#3CE0FF]/16 border-[#3CE0FF] text-[#FFFFFF]'
+                  ? 'bg-[#00FF9D]/[0.1] border-[#00FF9D]/55 text-[#E8FFF6]'
                   : feedback.type === 'BYPASSED'
-                    ? 'bg-[#FBBF24]/16 border-[#FBBF24] text-[#FEF3C7]'
-                    : 'bg-[#FF4D73]/18 border-[#FF4D73] text-[#FFF0F4]'
+                    ? 'bg-[#FFB800]/[0.12] border-[#FFB800]/55 text-[#FEF3C7]'
+                    : 'bg-[#FF2A5F]/[0.12] border-[#FF2A5F]/60 text-[#FFE4EC]'
               }`}
               role="status"
             >
               {feedback.type === 'SUCCESS' ? (
-                <CheckCircle2 className="w-5 h-5 text-[#3CE0FF] shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-[#00FF9D] shrink-0" />
               ) : feedback.type === 'BYPASSED' ? (
-                <AlertTriangle className="w-5 h-5 text-[#FBBF24] shrink-0" />
+                <AlertTriangle className="w-5 h-5 text-[#FFB800] shrink-0" />
               ) : (
-                <AlertCircle className="w-5 h-5 text-[#FF6B8A] shrink-0" />
+                <AlertCircle className="w-5 h-5 text-[#FF5C85] shrink-0" />
               )}
               <span>{feedback.message}</span>
             </div>
@@ -235,20 +250,20 @@ export function ChallengeModal() {
           {/* Resolved Status Banner */}
           {alreadySolved && !feedback && (
             <div
-              className={`rounded-xl px-5 py-3.5 border-2 text-base font-semibold flex items-center gap-3 ${
+              className={`rounded-xl px-5 py-3.5 border text-sm sm:text-base font-semibold flex items-center gap-3 ${
                 outcome === 'INCORRECT'
-                  ? 'bg-[#FBBF24]/14 border-[#FBBF24]/70 text-[#FEF3C7]'
-                  : 'bg-[#3CE0FF]/14 border-[#3CE0FF]/70 text-[#FFFFFF]'
+                  ? 'bg-[#FFB800]/[0.1] border-[#FFB800]/45 text-[#FEF3C7]'
+                  : 'bg-[#00FF9D]/[0.09] border-[#00FF9D]/45 text-[#E8FFF6]'
               }`}
             >
               {outcome === 'INCORRECT' ? (
                 <>
-                  <XCircle className="w-5 h-5 text-[#FBBF24] shrink-0" />
+                  <XCircle className="w-5 h-5 text-[#FFB800] shrink-0" />
                   <span>This station was logged as Incorrect and bypassed so you can continue the mission.</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-5 h-5 text-[#3CE0FF] shrink-0" />
+                  <CheckCircle2 className="w-5 h-5 text-[#00FF9D] shrink-0" />
                   <span>This station was verified Correct and restored.</span>
                 </>
               )}
@@ -260,19 +275,19 @@ export function ChallengeModal() {
 
           {/* Allow finishing with some wrong answers: after >= 1 attempt, operator may log Incorrect & Continue */}
           {!alreadySolved && attempts > 0 && (
-            <div className="pt-5 border-t border-[#24395C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-sm text-[#D0DFF2] tabular-nums">
+            <div className="pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-sm text-[#B8C6D8] tabular-nums">
                 Wrong attempts on this station:{' '}
-                <span className="font-mono text-[#FF6B8A] font-bold">{attempts}</span>
-                <span className="mx-2 text-[#5B759C]">·</span>
-                <span>You can keep trying or log as Incorrect to unlock progression.</span>
+                <span className="font-mono text-[#FF5C85] font-bold">{attempts}</span>
+                <span className="mx-2 text-white/25">·</span>
+                <span>Keep trying or log as Incorrect to unlock progression.</span>
               </div>
 
               {!confirmBypass ? (
                 <button
                   type="button"
                   onClick={() => setConfirmBypass(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#060C1A] border-2 border-[#FBBF24]/75 text-[#FDE68A] hover:bg-[#FBBF24]/15 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                  className="px-4 py-2.5 rounded-xl bg-[#FFB800]/[0.08] border border-[#FFB800]/45 text-[#FDE68A] hover:bg-[#FFB800]/[0.16] hover:border-[#FFB800]/80 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-all"
                 >
                   <SkipForward className="w-4 h-4" />
                   <span>Mark Incorrect &amp; Continue</span>
@@ -283,7 +298,7 @@ export function ChallengeModal() {
                     type="button"
                     disabled={bypassing}
                     onClick={handleConfirmBypass}
-                    className="px-4 py-2.5 rounded-xl bg-[#FBBF24] text-[#050914] hover:bg-[#FCD34D] text-sm font-bold whitespace-nowrap disabled:opacity-50"
+                    className="px-4 py-2.5 rounded-xl bg-[#FFB800] text-[#05080F] hover:bg-[#FFC933] text-sm font-bold whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
                   >
                     {bypassing ? 'Logging...' : 'Confirm Incorrect & Unlock'}
                   </button>
@@ -291,7 +306,7 @@ export function ChallengeModal() {
                     type="button"
                     disabled={bypassing}
                     onClick={() => setConfirmBypass(false)}
-                    className="px-4 py-2.5 rounded-xl bg-[#060C1A] border-2 border-[#2C446B] text-[#F4F9FF] hover:border-[#FFFFFF] text-sm font-semibold whitespace-nowrap"
+                    className="chrono-btn-ghost px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0"
                   >
                     Cancel
                   </button>

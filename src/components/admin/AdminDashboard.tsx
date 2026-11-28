@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Crosshair,
   Download,
   Eye,
   EyeOff,
@@ -23,6 +24,7 @@ import {
   Search,
   Shield,
   Square,
+  Terminal,
   Trash2,
   Unlock,
   Upload,
@@ -33,8 +35,10 @@ import {
 import { auth, googleAuthProvider } from '../../lib/firebase.ts';
 import { formatDurationMs } from '../student/TitleAndAuthScreens.tsx';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
+import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx';
+import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 
-type AdminTab = 'OVERVIEW' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS';
+type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS';
 
 interface AdminProfile {
   id?: number;
@@ -254,6 +258,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [pwNewValue, setPwNewValue] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
 
+  // Operator X-Ray modal target
+  const [xrayStudentId, setXrayStudentId] = useState<number | null>(null);
+
   const notify = useCallback((kind: 'INFO' | 'SUCCESS' | 'ERROR', text: string) => {
     setToast({ kind, text });
   }, []);
@@ -281,12 +288,18 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const isAuthenticated = Boolean(localToken || user);
   const pollAbortRef = useRef<AbortController | null>(null);
 
+  const getBearerToken = useCallback(async (forceRefresh = false): Promise<string | null> => {
+    if (localToken && localToken.trim()) return localToken.trim();
+    if (user) {
+      const idTok = await user.getIdToken(forceRefresh);
+      return idTok.trim();
+    }
+    return null;
+  }, [localToken, user]);
+
   const adminFetch = useCallback(
     async (url: string, options?: RequestInit, forceRefreshToken = false): Promise<Response> => {
-      let bearer: string | null = localToken ? localToken.trim() : null;
-      if (!bearer && user) {
-        bearer = (await user.getIdToken(forceRefreshToken)).trim();
-      }
+      const bearer = await getBearerToken(forceRefreshToken);
       if (!bearer) throw new Error('Not signed in');
       const res = await fetch(url, {
         ...options,
@@ -311,7 +324,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       }
       return res;
     },
-    [localToken, user]
+    [getBearerToken, localToken, user]
   );
 
   const loadAll = useCallback(async () => {
@@ -930,6 +943,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             <div className="absolute inset-0 bg-gradient-to-b from-[#000000]/92 via-[#000000]/82 to-[#000000]/98" />
 
             <div className="relative z-10 space-y-4">
+              <ChronosphereLogo className="w-full max-w-[270px]" glowIntensity="standard" />
               <div className="font-mono text-xs font-bold tracking-[0.24em] text-[#00FF9D]">
                 MVA CHRONOSPHERE · CONTROL DESK
               </div>
@@ -1071,6 +1085,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
    * ========================================================================== */
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; count?: number }> = [
     { id: 'OVERVIEW', label: 'Overview', icon: Activity },
+    { id: 'ROOT_OPS', label: 'Root Command', icon: Terminal },
     { id: 'BATCHES', label: 'Batches', icon: Layers, count: batchesList.length },
     { id: 'STUDENTS', label: 'Students & Codes', icon: Users, count: studentsList.length },
     { id: 'MONITOR', label: 'Live Monitor', icon: Unlock, count: monitorList.filter((m) => m.connectionState === 'ONLINE').length },
@@ -1266,10 +1281,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       <aside className="w-60 shrink-0 bg-[#050608] border-r border-[#1A1F2A] flex flex-col justify-between">
         <div>
           <div className="px-5 py-5 border-b border-[#1A1F2A]">
-            <div className="font-display text-lg font-bold tracking-wider text-[#FFFFFF]">
-              CHRONOSPHERE
-            </div>
-            <div className="font-mono text-[11px] text-[#00F0FF] mt-0.5">MVA Control Console</div>
+            <ChronosphereLogo className="w-full max-w-[190px]" glowIntensity="compact" />
+            <div className="font-mono text-[11px] text-[#00F0FF] mt-2">MVA Control Console</div>
           </div>
 
           <nav className="p-3 space-y-1">
@@ -1326,7 +1339,19 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               {navItems.find((n) => n.id === tab)?.label}
             </span>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTab('ROOT_OPS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                tab === 'ROOT_OPS'
+                  ? 'bg-[#00F0FF] text-[#000000]'
+                  : 'bg-[#00F0FF]/10 border border-[#00F0FF]/40 text-[#00F0FF] hover:bg-[#00F0FF]/20'
+              }`}
+            >
+              <Terminal className="w-3.5 h-3.5" />
+              <span>Root CLI</span>
+            </button>
             <button
               type="button"
               onClick={() => onReturnHome && onReturnHome()}
@@ -1546,6 +1571,21 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               {/* Previous Batch Performance Table by Student Group */}
               {renderBatchPerformanceTable()}
             </div>
+          )}
+
+          {/* =================================================================
+           * ROOT COMMAND (HACKER GOD-LEVEL OPS DECK)
+           * ================================================================= */}
+          {tab === 'ROOT_OPS' && (
+            <GodModeCommandDeck
+              adminFetch={adminFetch}
+              getBearerToken={getBearerToken}
+              batches={batchesList}
+              students={studentsList}
+              onMutated={loadAll}
+              onInspectStudent={(id) => setXrayStudentId(id)}
+              notify={notify}
+            />
           )}
 
           {/* =================================================================
@@ -2122,6 +2162,14 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                             <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
                               <button
                                 type="button"
+                                onClick={() => setXrayStudentId(st.id)}
+                                className="px-2.5 py-1.5 text-xs rounded bg-[#C4B5FD]/14 border border-[#C4B5FD]/45 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 inline-flex items-center gap-1"
+                                title="Inspect 100-station matrix & root interventions"
+                              >
+                                <Crosshair className="w-3 h-3" /> X-Ray
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => openEditStudentModal(st)}
                                 className="px-2.5 py-1.5 text-xs rounded bg-[#000000] border border-[#232A38] hover:border-[#00F0FF] inline-flex items-center gap-1"
                               >
@@ -2295,7 +2343,16 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                                 {formatHeartbeatAge(m.lastHeartbeatAt, nowMs)}
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setXrayStudentId(m.studentId)}
+                                className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/14 border border-[#C4B5FD]/50 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                                title="Open Operator X-Ray & God Interventions"
+                              >
+                                <Crosshair className="w-3.5 h-3.5" />
+                                X-Ray
+                              </button>
                               <button
                                 type="button"
                                 disabled={recoveringId === m.studentId}
@@ -2818,6 +2875,18 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </div>
           </div>
         </div>
+      )}
+      {/* =====================================================================
+       * OPERATOR X-RAY & GOD INTERVENTION MODAL
+       * ===================================================================== */}
+      {xrayStudentId !== null && (
+        <OperatorXRayModal
+          studentId={xrayStudentId}
+          adminFetch={adminFetch}
+          onClose={() => setXrayStudentId(null)}
+          onMutated={loadAll}
+          notify={notify}
+        />
       )}
     </div>
   );

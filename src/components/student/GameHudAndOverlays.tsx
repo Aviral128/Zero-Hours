@@ -9,6 +9,7 @@ import {
   Maximize2,
   MonitorCheck,
   Radio,
+  Search,
   Settings,
   Timer,
   Volume2,
@@ -127,7 +128,7 @@ export function GameWorkspace() {
     prevRoomRef.current = livePos.roomId;
   }, [activeCutsceneId, livePos.roomId, triggerEchoMessage]);
 
-  // Keyboard shortcut: 'M' toggles Full Sector Blueprint Map
+  // Keyboard shortcuts: 'M' toggles Full Sector Map, 'J' toggles Evidence Journal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (activeChallenge || activeCutsceneId) return;
@@ -137,14 +138,19 @@ export function GameWorkspace() {
       }
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
+        soundEngine.playMapToggle();
         setFullMapOpen((v) => !v);
+      } else if (e.key === 'j' || e.key === 'J') {
+        e.preventDefault();
+        soundEngine.playUiClick();
+        setJournalOpen(!useGameStore.getState().journalOpen);
       } else if (e.key === 'Escape' && fullMapOpen) {
         setFullMapOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeChallenge, activeCutsceneId, fullMapOpen]);
+  }, [activeChallenge, activeCutsceneId, fullMapOpen, setJournalOpen]);
 
   // Trigger live TEMI expression reactions + ECHO active counter-reactions on solve / wrong attempt / door unlock
   useEffect(() => {
@@ -320,25 +326,28 @@ export function GameWorkspace() {
         }}
       />
 
-      {/* Top Pitch-Black Stealth Command Bar */}
-      <header className="absolute top-0 inset-x-0 z-20 px-3 xl:px-4 pt-2.5 pb-2 flex items-center justify-between gap-2 xl:gap-3 bg-gradient-to-b from-[#000000]/96 via-[#000000]/65 to-transparent pointer-events-none">
+      {/* Top Aerospace Obsidian Command Bar */}
+      <header className="absolute top-0 inset-x-0 z-20 px-3 xl:px-4 pt-2.5 pb-3 flex items-center justify-between gap-2 xl:gap-3 bg-gradient-to-b from-[#020408]/95 via-[#020408]/60 to-transparent pointer-events-none">
         {/* Sector & Operator Identity */}
-        <div className="pointer-events-auto min-w-0 max-w-[230px] xl:max-w-[340px] flex items-center gap-3 bg-[#050608]/95 border border-[#232A38] rounded-xl px-3.5 py-2 backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.85)]">
+        <div className="pointer-events-auto relative min-w-0 max-w-[235px] xl:max-w-[355px] flex items-center gap-3 chrono-glass rounded-xl px-3.5 py-2 overflow-hidden">
+          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-[#00F0FF]/80 via-[#00F0FF]/25 to-transparent" />
           <div className="min-w-0">
             <div className="font-mono text-xs font-bold text-[#00F0FF] tracking-wide flex items-center gap-1.5 truncate">
               <span className="shrink-0">CH 0{sectorMap.chapterNumber}</span>
-              <span className="text-[#4B5568] shrink-0">·</span>
-              <span className="truncate">{sectorMap.title.toUpperCase()}</span>
+              <span className="text-[#4B5B73] shrink-0">·</span>
+              <span className="truncate">{sectorMap.title}</span>
               {activeRoom && (
                 <>
-                  <span className="text-[#4B5568] hidden xl:inline shrink-0">·</span>
-                  <span className="text-[#C8D1DF] font-medium hidden xl:inline truncate">{activeRoom.name}</span>
+                  <span className="text-[#4B5B73] hidden xl:inline shrink-0">·</span>
+                  <span className="text-[#C8D4E6] font-medium hidden xl:inline truncate">{activeRoom.name}</span>
                 </>
               )}
             </div>
-            <div className="text-sm font-medium text-[#F5F8FC] mt-0.5 flex items-center gap-2 truncate">
-              <span className="truncate">
-                {bootstrap.student.fullName} · <span className="font-mono text-[#8A98AD]">{bootstrap.student.competitionId}</span>
+            <div className="text-sm font-semibold text-[#F5F8FC] mt-0.5 flex items-center gap-2 truncate">
+              <span className="truncate whitespace-nowrap">
+                {bootstrap.student.fullName}
+                <span className="text-[#4B5B73] mx-1.5">·</span>
+                <span className="font-mono text-xs text-[#94A5BD]">{bootstrap.student.competitionId}</span>
               </span>
               <span className="lg:hidden font-mono text-xs font-bold text-[#00F0FF] tabular-nums shrink-0">
                 · {completedCount}/{TOTAL_CHALLENGES}
@@ -347,7 +356,7 @@ export function GameWorkspace() {
           </div>
 
           {unlockedChapters.length > 1 && (
-            <div className="hidden 2xl:flex items-center gap-1.5 pl-3 border-l border-[#1E2430] shrink-0">
+            <div className="hidden 2xl:flex items-center gap-1.5 pl-3 border-l border-white/[0.09] shrink-0">
               {unlockedChapters.map((ch) => (
                 <button
                   key={ch}
@@ -355,8 +364,8 @@ export function GameWorkspace() {
                   onClick={() => advanceChapter(ch)}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all whitespace-nowrap shrink-0 ${
                     SECTOR_BY_CHAPTER[ch] === activeSectorId
-                      ? 'bg-[#00F0FF] text-[#000000] shadow-[0_0_16px_rgba(0,240,255,0.35)]'
-                      : 'bg-[#0A0C10] border border-[#232A38] text-[#B8C4D4] hover:text-[#FFFFFF] hover:border-[#00F0FF]'
+                      ? 'bg-[#00F0FF] text-[#02070C] shadow-[0_0_16px_rgba(0,240,255,0.38)]'
+                      : 'bg-white/[0.04] border border-white/[0.1] text-[#B8C4D4] hover:text-[#FFFFFF] hover:border-[#00F0FF]'
                   }`}
                 >
                   S0{ch}
@@ -368,18 +377,21 @@ export function GameWorkspace() {
 
         {/* Center Per-User STOPWATCH + Live Score + System Battery Telemetry */}
         <div
-          className={`relative pointer-events-auto shrink-0 px-3.5 xl:px-5 py-2 rounded-xl border bg-[#040508]/95 text-[#FFFFFF] backdrop-blur-2xl shadow-[0_16px_46px_rgba(0,0,0,0.92)] flex items-center gap-3 xl:gap-5 transition-colors ${
-            timerTelemetry.isLowWarning ? 'border-[#FF2A5F]/85' : 'border-[#263042]'
+          className={`relative pointer-events-auto shrink-0 px-4 xl:px-5 py-2 rounded-xl chrono-glass text-[#FFFFFF] flex items-center gap-3.5 xl:gap-5 transition-colors overflow-hidden ${
+            timerTelemetry.isLowWarning
+              ? '!border-[#FF2A5F]/80 shadow-[0_0_32px_rgba(255,42,95,0.22)]'
+              : timerTelemetry.level === 'CAUTION'
+                ? '!border-[#FFB800]/55'
+                : ''
           }`}
         >
-          <span
-            className={`pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t border-l rounded-tl-xl ${
-              timerTelemetry.isLowWarning ? 'border-[#FF2A5F]' : 'border-[#00F0FF]/80'
-            }`}
-          />
-          <span
-            className={`pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t border-r rounded-tr-xl ${
-              timerTelemetry.isLowWarning ? 'border-[#FF2A5F]' : 'border-[#00F0FF]/80'
+          <div
+            className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] ${
+              timerTelemetry.isLowWarning
+                ? 'bg-gradient-to-r from-transparent via-[#FF2A5F] to-transparent'
+                : timerTelemetry.level === 'CAUTION'
+                  ? 'bg-gradient-to-r from-transparent via-[#FFB800]/80 to-transparent'
+                  : 'bg-gradient-to-r from-transparent via-[#00F0FF]/85 to-transparent'
             }`}
           />
           <div className="text-center" title="Your personal mission stopwatch (tracked separately for each operator)">
@@ -391,9 +403,9 @@ export function GameWorkspace() {
             </div>
           </div>
 
-          <div className="h-8 w-px bg-[#1F2633]" />
+          <div className="h-8 w-px bg-white/[0.09]" />
 
-          <div className="flex items-center gap-3 xl:gap-4">
+          <div className="flex items-center gap-3.5 xl:gap-4">
             <div className="text-center">
               <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#00FF9D] flex items-center justify-center gap-1">
                 <CheckCircle2 className="w-3 h-3" /> CORRECT
@@ -413,7 +425,7 @@ export function GameWorkspace() {
             </div>
           </div>
 
-          <div className="h-8 w-px bg-[#1F2633]" />
+          <div className="h-8 w-px bg-white/[0.09]" />
 
           <SystemBatteryIndicator telemetry={timerTelemetry} />
         </div>
@@ -421,7 +433,7 @@ export function GameWorkspace() {
         {/* Right Command Actions */}
         <div className="pointer-events-auto flex items-center gap-2">
           {connectionState !== 'CONNECTED' && (
-            <div className="px-3 py-2.5 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#FFE8EE] flex items-center gap-1.5">
+            <div className="px-3 py-2.5 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#FFE8EE] flex items-center gap-1.5 backdrop-blur-xl">
               <WifiOff className="w-4 h-4" />
               <span>Syncing</span>
             </div>
@@ -432,10 +444,11 @@ export function GameWorkspace() {
               soundEngine.playMapToggle();
               setFullMapOpen(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl bg-[#050608]/95 border border-[#232A38] hover:border-[#00F0FF] hover:bg-[#0C0F14] text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 backdrop-blur-xl shadow-lg"
+            className="px-3.5 py-2.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <MapIcon className="w-4 h-4 text-[#00F0FF]" />
             <span className="hidden md:inline">Map</span>
+            <span className="hidden xl:inline font-mono text-[10px] text-[#7E92AE]">M</span>
           </button>
           <button
             type="button"
@@ -443,10 +456,11 @@ export function GameWorkspace() {
               soundEngine.playUiClick();
               setJournalOpen(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl bg-[#050608]/95 border border-[#232A38] hover:border-[#00F0FF] hover:bg-[#0C0F14] text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 backdrop-blur-xl shadow-lg"
+            className="px-3.5 py-2.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <BookOpen className="w-4 h-4 text-[#00F0FF]" />
             <span>Journal ({progress.evidenceInventory.length})</span>
+            <span className="hidden xl:inline font-mono text-[10px] text-[#7E92AE]">J</span>
           </button>
           <button
             type="button"
@@ -454,7 +468,7 @@ export function GameWorkspace() {
               soundEngine.playUiClick();
               setSettingsOpen(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl bg-[#050608]/95 border border-[#232A38] hover:border-[#00F0FF] hover:bg-[#0C0F14] text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 transition-all whitespace-nowrap shrink-0 backdrop-blur-xl shadow-lg"
+            className="px-3.5 py-2.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 whitespace-nowrap shrink-0"
             aria-label="Open Settings"
           >
             <Settings className="w-4 h-4 text-[#00F0FF]" />
@@ -467,10 +481,11 @@ export function GameWorkspace() {
       {echoIntercept && !activeCutsceneId && !fullMapOpen && (
         <div
           key={echoIntercept.id}
-          className="absolute top-[74px] right-4 z-30 w-80 sm:w-96 bg-[#070204]/96 border border-[#FF2A5F]/85 rounded-xl p-3.5 flex items-center gap-3.5 backdrop-blur-2xl shadow-[0_20px_54px_rgba(255,42,95,0.3)] hud-slide-in pointer-events-none"
+          className="absolute top-[74px] right-4 z-30 w-80 sm:w-96 chrono-glass !border-[#FF2A5F]/75 rounded-xl p-3.5 flex items-center gap-3.5 shadow-[0_20px_54px_rgba(255,42,95,0.28)] hud-slide-in pointer-events-none overflow-hidden"
           role="status"
           aria-live="polite"
         >
+          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-[#FF2A5F] via-[#FF7A9A]/60 to-transparent" />
           <EchoLiveAvatar size="md" speaking glitch />
           <div className="min-w-0 flex-1">
             <div className="font-mono text-[11px] font-bold tracking-[0.16em] text-[#FF4D79] flex items-center gap-1.5">
@@ -484,15 +499,16 @@ export function GameWorkspace() {
 
       {/* Environmental Toast Banner */}
       {toastBanner && (
-        <div className="absolute top-[76px] left-1/2 -translate-x-1/2 z-30 px-5 py-2 rounded-xl bg-[#040508]/96 border border-[#00F0FF]/85 text-sm font-semibold text-[#FFFFFF] shadow-[0_16px_46px_rgba(0,0,0,0.92)] backdrop-blur-2xl">
+        <div className="absolute top-[76px] left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-xl chrono-glass !border-[#00F0FF]/75 text-sm font-semibold text-[#FFFFFF] shadow-[0_16px_46px_rgba(0,0,0,0.92)] modal-pop-in">
           {toastBanner}
         </div>
       )}
 
       {/* Floating Proximity Interaction Prompt */}
       {nearbyPrompt && !activeChallenge && !activeCutsceneId && !fullMapOpen && (
-        <div className="absolute bottom-[92px] left-1/2 -translate-x-1/2 z-20 px-5 py-2.5 rounded-xl bg-[#040508]/96 border border-[#00F0FF] text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_34px_rgba(0,240,255,0.28)] backdrop-blur-2xl whitespace-nowrap">
-          {nearbyPrompt}
+        <div className="absolute bottom-[98px] left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl chrono-glass !border-[#00F0FF]/85 text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_32px_rgba(0,240,255,0.28)] whitespace-nowrap flex items-center gap-2.5 modal-pop-in">
+          <kbd className="chrono-kbd !text-[#00F0FF] !border-[#00F0FF]/50">E</kbd>
+          <span>{nearbyPrompt}</span>
         </div>
       )}
 
@@ -501,9 +517,8 @@ export function GameWorkspace() {
         aria-label="Mission Progress"
         className="hidden lg:block absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(36vw,480px)] pointer-events-auto"
       >
-        <div className="relative bg-[#040508]/95 border border-[#222936] rounded-xl px-3.5 py-2 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.88)] space-y-1.5">
-          <span className="pointer-events-none absolute top-0 left-0 w-2 h-2 border-t border-l border-[#00F0FF]/70 rounded-tl-xl" />
-          <span className="pointer-events-none absolute top-0 right-0 w-2 h-2 border-t border-r border-[#00F0FF]/70 rounded-tr-xl" />
+        <div className="relative chrono-glass rounded-xl px-3.5 py-2.5 space-y-1.5 overflow-hidden">
+          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#00F0FF]/65 to-transparent" />
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-2">
               <span className="font-display font-bold tracking-wide text-[#FFFFFF]">
@@ -539,7 +554,7 @@ export function GameWorkspace() {
               const isActiveSector = sectorMap.chapterNumber === sectorNum;
               return (
                 <div key={sectorNum} className="space-y-0.5">
-                  <div className="flex items-center gap-[1px] h-2 bg-[#000000] p-[1.5px] rounded-sm border border-[#1B212C]">
+                  <div className="flex items-center gap-[1px] h-2 bg-[#020408] p-[1.5px] rounded-sm border border-white/[0.08]">
                     {Array.from({ length: 20 }, (_, offset) => {
                       const qNum = startIdx + offset;
                       const qId = `Q${String(qNum).padStart(2, '0')}`;
@@ -547,7 +562,7 @@ export function GameWorkspace() {
                       const done = progress.completedChallenges.includes(qId);
                       const isNext = nextOpenStation?.challengeId === qId;
 
-                      let cellColor = 'bg-[#171C26]';
+                      let cellColor = 'bg-[#171E2B]';
                       let statusLabel = 'Pending';
                       if (outcome === 'CORRECT' || (done && outcome !== 'INCORRECT')) {
                         cellColor = 'bg-[#00FF9D] shadow-[0_0_6px_rgba(0,255,157,0.45)]';
@@ -570,10 +585,10 @@ export function GameWorkspace() {
                     })}
                   </div>
                   <div className="flex items-center justify-between font-mono text-[9px] tabular-nums px-0.5">
-                    <span className={isActiveSector ? 'text-[#00F0FF] font-bold' : 'text-[#667387]'}>
+                    <span className={isActiveSector ? 'text-[#00F0FF] font-bold' : 'text-[#6D7E96]'}>
                       S0{sectorNum}
                     </span>
-                    <span className="text-[#667387]">
+                    <span className="text-[#6D7E96]">
                       {startIdx}–{startIdx + 19}
                     </span>
                   </div>
@@ -586,8 +601,19 @@ export function GameWorkspace() {
 
       {/* Bottom-Left Expressive Realistic TEMI Companion Dock */}
       <div
-        className={`absolute bottom-4 left-4 z-20 max-w-sm bg-[#040508]/96 border ${temiVisual.borderClass} ${temiVisual.glowShadow} rounded-xl p-3 flex items-center gap-3.5 backdrop-blur-2xl transition-all duration-300`}
+        className={`absolute bottom-4 left-4 z-20 max-w-sm chrono-glass ${temiVisual.borderClass} ${temiVisual.glowShadow} rounded-xl p-3 flex items-center gap-3.5 transition-all duration-300 overflow-hidden`}
       >
+        <div
+          className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] ${
+            activeTemiMood === 'HAPPY'
+              ? 'bg-gradient-to-r from-[#00FF9D] via-[#00FF9D]/40 to-transparent'
+              : activeTemiMood === 'ALERT'
+                ? 'bg-gradient-to-r from-[#FF2A5F] via-[#FF2A5F]/40 to-transparent'
+                : activeTemiMood === 'THINKING'
+                  ? 'bg-gradient-to-r from-[#C4B5FD] via-[#C4B5FD]/40 to-transparent'
+                  : 'bg-gradient-to-r from-[#00F0FF] via-[#00F0FF]/40 to-transparent'
+          }`}
+        />
         <TemiLiveAvatar mood={activeTemiMood} size="md" speaking={Boolean(temiReaction)} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -600,16 +626,16 @@ export function GameWorkspace() {
           </div>
           <p className="text-sm text-[#F5F8FC] leading-snug mt-1">{activeTemiLine}</p>
           <div className="mt-2.5 flex items-center justify-between gap-3">
-            <div className="flex-1 h-1.5 bg-[#000000] rounded-full overflow-hidden border border-[#1E2532]">
+            <div className="flex-1 h-1.5 bg-[#020408] rounded-full overflow-hidden border border-white/[0.08]">
               <div
                 className={`h-full transition-all duration-300 ${
                   activeTemiMood === 'HAPPY'
-                    ? 'bg-[#00FF9D]'
+                    ? 'bg-[#00FF9D] shadow-[0_0_10px_rgba(0,255,157,0.65)]'
                     : activeTemiMood === 'ALERT'
                       ? 'bg-[#FF2A5F]'
                       : activeTemiMood === 'THINKING'
                         ? 'bg-[#C4B5FD]'
-                        : 'bg-[#00F0FF]'
+                        : 'bg-[#00F0FF] shadow-[0_0_10px_rgba(0,240,255,0.65)]'
                 }`}
                 style={{ width: `${sectorProgressPct}%` }}
               />
@@ -624,14 +650,18 @@ export function GameWorkspace() {
       </div>
 
       {/* Bottom-Right Architectural Chamfered Sector Radar */}
-      <div className="absolute bottom-4 right-4 z-20 w-64 bg-[#050608]/95 border border-[#232A38] rounded-xl p-3 hidden sm:block backdrop-blur-xl shadow-[0_18px_48px_rgba(0,0,0,0.9)]">
+      <div className="absolute bottom-4 right-4 z-20 w-64 chrono-glass rounded-xl p-3 hidden sm:block overflow-hidden">
+        <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-l from-[#00F0FF]/80 via-[#00F0FF]/25 to-transparent" />
         <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#B8C4D4] mb-1.5">
           <span className="flex items-center gap-1.5 text-[#00F0FF]">
             <Compass className="w-3.5 h-3.5" /> SECTOR RADAR
           </span>
           <button
             type="button"
-            onClick={() => setFullMapOpen(true)}
+            onClick={() => {
+              soundEngine.playMapToggle();
+              setFullMapOpen(true);
+            }}
             className="inline-flex items-center gap-1 text-[11px] text-[#F5F8FC] hover:text-[#00F0FF] transition-colors"
             title="Expand full sector map (M)"
           >
@@ -642,8 +672,11 @@ export function GameWorkspace() {
 
         <button
           type="button"
-          onClick={() => setFullMapOpen(true)}
-          className="block w-full text-left rounded-lg overflow-hidden border border-[#1E2532] hover:border-[#00F0FF] transition-colors"
+          onClick={() => {
+            soundEngine.playMapToggle();
+            setFullMapOpen(true);
+          }}
+          className="relative block w-full text-left rounded-lg overflow-hidden border border-white/[0.1] hover:border-[#00F0FF] transition-colors"
           aria-label="Open Full Sector Map"
         >
           <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-32 bg-[#000000]">
@@ -733,6 +766,15 @@ export function GameWorkspace() {
             {/* Operator Live Position */}
             <circle cx={livePos.x} cy={livePos.y} r="40" fill="#FFFFFF" stroke="#3CE0FF" strokeWidth="16" />
           </svg>
+          {/* Subtle live rotating radar sweep overlay */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-22 radar-sweep-cone"
+            style={{
+              background:
+                'conic-gradient(from 0deg at 50% 50%, rgba(0,240,255,0.42) 0deg, rgba(0,240,255,0) 58deg, transparent 360deg)',
+            }}
+            aria-hidden="true"
+          />
         </button>
 
         <div className="flex items-center justify-between text-[11px] font-mono font-semibold mt-2">
@@ -746,13 +788,14 @@ export function GameWorkspace() {
       {/* Interactive Full Sector Blueprint Map Overlay */}
       {fullMapOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 bg-[#020408]/88 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Full Sector Blueprint Map"
         >
-          <div className="w-full max-w-5xl max-h-[92vh] bg-[#06070A] border border-[#242C3B] rounded-xl overflow-hidden flex flex-col shadow-[0_30px_90px_rgba(0,0,0,0.95)]">
-            <div className="px-6 py-4 bg-[#000000] border-b border-[#1E2430] flex items-center justify-between gap-4">
+          <div className="w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl overflow-hidden flex flex-col modal-pop-in">
+            <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent" />
+            <div className="px-6 py-4 bg-[#03050A]/90 border-b border-white/[0.08] flex items-center justify-between gap-4">
               <div>
                 <div className="font-mono text-xs font-bold tracking-[0.22em] text-[#00F0FF]">
                   CHAPTER 0{sectorMap.chapterNumber} · FACILITY BLUEPRINT MAP · {completedCount}/{TOTAL_CHALLENGES} TOTAL
@@ -973,51 +1016,123 @@ export function GameWorkspace() {
 }
 
 /* ============================================================================
- * EVIDENCE JOURNAL DRAWER
+ * EVIDENCE JOURNAL DRAWER (Chapter Filter + Instant Clue Search)
  * ========================================================================== */
 export function EvidenceJournalDrawer() {
   const open = useGameStore((s) => s.journalOpen);
   const setOpen = useGameStore((s) => s.setJournalOpen);
   const evidenceInventory = useGameStore((s) => s.bootstrap?.progress.evidenceInventory);
   const items = evidenceInventory ?? [];
+  const [chapterFilter, setChapterFilter] = useState<number | 'ALL'>('ALL');
+  const [query, setQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (chapterFilter !== 'ALL' && item.chapterNumber !== chapterFilter) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.content.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q)
+      );
+    });
+  }, [chapterFilter, items, query]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000]/85 backdrop-blur-sm flex justify-end"
+      className="fixed inset-0 z-50 bg-[#020408]/82 backdrop-blur-sm flex justify-end"
       role="dialog"
       aria-modal="true"
+      aria-label="Evidence Journal"
+      onClick={() => setOpen(false)}
     >
-      <div className="w-full max-w-lg bg-[#06070A] border-l border-[#242C3B] h-full flex flex-col shadow-2xl">
-        <div className="px-6 py-5 border-b border-[#1E2430] flex items-center justify-between bg-[#000000]">
+      <div
+        className="w-full max-w-lg chrono-glass !rounded-none !border-y-0 !border-r-0 h-full flex flex-col drawer-slide-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent" />
+        <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between bg-[#03050A]/90">
           <div>
-            <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#00F0FF]">OPERATOR ARCHIVE</div>
+            <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#00F0FF]">
+              Operator Archive · {items.length} Recorded
+            </div>
             <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">Evidence Journal</h2>
           </div>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#11151E] transition-colors"
+            className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
             aria-label="Close journal"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
+        {/* Search & Chapter Segmented Filter */}
+        {items.length > 0 && (
+          <div className="px-6 py-3.5 border-b border-white/[0.08] bg-[#04070E]/80 space-y-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#7E92AE] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search clues, fragments, codes..."
+                className="w-full pl-10 pr-8 py-2 rounded-lg chrono-glass-well text-sm text-[#FFFFFF] placeholder:text-[#63748C] focus:outline-none focus:border-[#00F0FF]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7E92AE] hover:text-[#FFFFFF]"
+                  aria-label="Clear search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#020408] border border-white/[0.08]">
+              {(['ALL', 1, 2, 3, 4, 5] as const).map((ch) => {
+                const active = chapterFilter === ch;
+                return (
+                  <button
+                    key={String(ch)}
+                    type="button"
+                    onClick={() => setChapterFilter(ch)}
+                    className={`flex-1 py-1.5 rounded-md font-mono text-xs font-bold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[#00F0FF] text-[#02070C]'
+                        : 'text-[#93A5BE] hover:text-[#FFFFFF]'
+                    }`}
+                  >
+                    {ch === 'ALL' ? 'All' : `Ch ${ch}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {items.length === 0 ? (
             <div className="text-center py-14 text-base text-[#9BA8BC] leading-relaxed">
               No evidence records recovered yet. Resolve stations across the five sectors to log protocol fragments and forensic notes here.
             </div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-12 text-sm text-[#9BA8BC]">
+              No matching evidence records found for this filter.
+            </div>
           ) : (
-            items.map((item) => (
-              <div key={item.itemKey} className="bg-[#000000] border border-[#222936] rounded-xl p-5 space-y-2">
+            filtered.map((item) => (
+              <div key={item.itemKey} className="chrono-glass-well rounded-xl p-5 space-y-2">
                 <div className="font-mono text-xs font-bold text-[#00F0FF]">
-                  CHAPTER {item.chapterNumber} · {item.category}
+                  Chapter {item.chapterNumber} · {item.category}
                 </div>
                 <div className="text-base font-bold text-[#FFFFFF]">{item.title}</div>
-                <p className="text-sm text-[#D2DCEB] leading-relaxed">{item.content}</p>
+                <p className="text-sm text-[#D2DCEB] leading-relaxed whitespace-pre-wrap">{item.content}</p>
               </div>
             ))
           )}
@@ -1028,7 +1143,7 @@ export function EvidenceJournalDrawer() {
 }
 
 /* ============================================================================
- * CONTROLS & SETTINGS MODALS (Auto HIGH Graphics + Full Contrast · Optional Large Text)
+ * CONTROLS & SETTINGS MODALS (Physical Keycaps + Precision Audio Sliders)
  * ========================================================================== */
 export function UtilityModals() {
   const controlsOpen = useGameStore((s) => s.controlsOpen);
@@ -1062,43 +1177,57 @@ export function UtilityModals() {
     <>
       {controlsOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/88 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#020408]/86 backdrop-blur-md flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
+          onClick={() => setControlsOpen(false)}
         >
-          <div className="w-full max-w-lg bg-[#06070A] border border-[#262F3F] rounded-xl p-7 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Keyboard className="w-6 h-6 text-[#00F0FF]" />
-                <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Game Controls</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setControlsOpen(false)}
-                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#121620]"
-                aria-label="Close controls"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="divide-y divide-[#1C222E] text-sm sm:text-base">
-              {[
-                ['W / Up Arrow', 'Move North'],
-                ['S / Down Arrow', 'Move South'],
-                ['A / Left Arrow', 'Move West'],
-                ['D / Right Arrow', 'Move East'],
-                ['Left Click / Hold', 'Walk to Point or Steer with Mouse'],
-                ['Click Station / E / Space', 'Open Station or Use Elevator'],
-                ['M', 'Open / Close Full Sector Map'],
-                ['Shift', 'Walk Faster (Sprint)'],
-                ['D / F / J / K', 'Rhythm Synchronization Keys'],
-                ['Escape', 'Open Settings'],
-              ].map(([k, desc]) => (
-                <div key={k} className="py-2.5 flex items-center justify-between gap-4">
-                  <span className="font-mono text-xs sm:text-sm font-bold text-[#00F0FF]">{k}</span>
-                  <span className="text-[#E6EEF8] text-right">{desc}</span>
+          <div
+            className="w-full max-w-lg chrono-glass rounded-2xl overflow-hidden modal-pop-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent" />
+            <div className="p-7 space-y-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <Keyboard className="w-6 h-6 text-[#00F0FF]" />
+                  <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Game Controls</h2>
                 </div>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setControlsOpen(false)}
+                  className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+                  aria-label="Close controls"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="divide-y divide-white/[0.07] text-sm sm:text-base">
+                {(
+                  [
+                    [['W', 'A', 'S', 'D'], 'Move Across Facility'],
+                    [['↑', '↓', '←', '→'], 'Alternative Directional Movement'],
+                    [['Click / Hold'], 'Walk to Point or Steer with Mouse'],
+                    [['E', 'Space'], 'Inspect Station or Use Elevator'],
+                    [['Shift'], 'Walk Faster (Sprint)'],
+                    [['M'], 'Open / Close Full Sector Map'],
+                    [['J'], 'Open / Close Evidence Journal'],
+                    [['D', 'F', 'J', 'K'], 'Rhythm Synchronization Keys'],
+                    [['Esc'], 'Open Settings'],
+                  ] as const
+                ).map(([keys, desc]) => (
+                  <div key={desc} className="py-2.5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {keys.map((k) => (
+                        <kbd key={k} className="chrono-kbd">
+                          {k}
+                        </kbd>
+                      ))}
+                    </div>
+                    <span className="text-[#E6EEF8] text-right text-sm">{desc}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -1106,205 +1235,254 @@ export function UtilityModals() {
 
       {(settingsOpen || accessibilityOpen) && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/88 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#020408]/86 backdrop-blur-md flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            setSettingsOpen(false);
+            setAccessibilityOpen(false);
+          }}
         >
-          <div className="w-full max-w-xl bg-[#06070A] border border-[#262F3F] rounded-xl p-7 space-y-6 shadow-2xl max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Volume2 className="w-6 h-6 text-[#00F0FF]" />
-                <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Audio &amp; Session Settings</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSettingsOpen(false);
-                  setAccessibilityOpen(false);
-                }}
-                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#121620]"
-                aria-label="Close settings"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Locked High-Quality Display Status */}
-            <div className="rounded-xl bg-[#000000] border border-[#222936] px-4 py-3.5 flex items-center gap-3 text-sm text-[#D6E0EE]">
-              <MonitorCheck className="w-5 h-5 text-[#00F0FF] shrink-0" />
-              <span>
-                Display automatically locked to <strong className="text-white">High Visual Detail</strong> and{' '}
-                <strong className="text-white">Full Contrast</strong>.
-              </span>
-            </div>
-
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <label className="block text-sm font-semibold text-[#F4F9FF]">
-                  Master ({Math.round(settings.masterVolume * 100)}%)
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={settings.masterVolume}
-                    onChange={(e) => updateSettings({ masterVolume: Number(e.target.value) })}
-                    className="w-full mt-2 accent-[#3CE0FF]"
-                  />
-                </label>
-                <label className="block text-sm font-semibold text-[#F4F9FF]">
-                  Music / BGM ({Math.round(settings.musicVolume * 100)}%)
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={settings.musicVolume}
-                    onChange={(e) => updateSettings({ musicVolume: Number(e.target.value) })}
-                    className="w-full mt-2 accent-[#3CE0FF]"
-                  />
-                </label>
-                <label className="block text-sm font-semibold text-[#F4F9FF]">
-                  SFX ({Math.round(settings.sfxVolume * 100)}%)
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={settings.sfxVolume}
-                    onChange={(e) => updateSettings({ sfxVolume: Number(e.target.value) })}
-                    className="w-full mt-2 accent-[#3CE0FF]"
-                  />
-                </label>
+          <div
+            className="w-full max-w-xl chrono-glass rounded-2xl overflow-hidden max-h-[92vh] flex flex-col modal-pop-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent shrink-0" />
+            <div className="p-7 space-y-6 overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <Volume2 className="w-6 h-6 text-[#00F0FF]" />
+                  <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Audio &amp; Session Settings</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setAccessibilityOpen(false);
+                  }}
+                  className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+                  aria-label="Close settings"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              <div className="space-y-2">
-                <div className="text-sm font-semibold text-[#F4F9FF]">Dialogue Voice Effects</div>
-                <div className="grid grid-cols-3 gap-2">
+              {/* Locked High-Quality Display Status */}
+              <div className="rounded-xl chrono-glass-well px-4 py-3.5 flex items-center gap-3 text-sm text-[#D6E0EE]">
+                <MonitorCheck className="w-5 h-5 text-[#00F0FF] shrink-0" />
+                <span>
+                  Display automatically locked to <strong className="text-white">High Visual Detail</strong> and{' '}
+                  <strong className="text-white">Full Contrast</strong>.
+                </span>
+              </div>
+
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span>Master</span>
+                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                        {Math.round(settings.masterVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={settings.masterVolume}
+                      onChange={(e) => updateSettings({ masterVolume: Number(e.target.value) })}
+                      className="w-full chrono-slider"
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span>Music / BGM</span>
+                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                        {Math.round(settings.musicVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={settings.musicVolume}
+                      onChange={(e) => updateSettings({ musicVolume: Number(e.target.value) })}
+                      className="w-full chrono-slider"
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span>SFX</span>
+                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                        {Math.round(settings.sfxVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={settings.sfxVolume}
+                      onChange={(e) => updateSettings({ sfxVolume: Number(e.target.value) })}
+                      className="w-full chrono-slider"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-sm font-semibold text-[#F4F9FF]">Dialogue Voice Effects</div>
+                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#020408] border border-white/[0.08]">
+                    {(
+                      [
+                        ['NATURAL', 'Natural Voice'],
+                        ['COMMS', 'Sci-Fi Comms'],
+                        ['OFF', 'Off'],
+                      ] as const
+                    ).map(([mode, label]) => {
+                      const active = settings.voiceMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playUiClick();
+                            updateSettings({ voiceMode: mode });
+                          }}
+                          className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                            active
+                              ? 'bg-[#00F0FF] text-[#02070C] shadow-[0_0_16px_rgba(0,240,255,0.3)]'
+                              : 'text-[#A8B8CE] hover:text-[#FFFFFF]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span>Rhythm Audio Latency Offset</span>
+                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                        {settings.audioLatencyOffsetMs > 0 ? `+${settings.audioLatencyOffsetMs}` : settings.audioLatencyOffsetMs} ms
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-150}
+                      max={150}
+                      step={10}
+                      value={settings.audioLatencyOffsetMs}
+                      onChange={(e) => updateSettings({ audioLatencyOffsetMs: Number(e.target.value) })}
+                      className="w-full chrono-slider"
+                    />
+                  </label>
+                </div>
+
+                {/* Custom Tactile Toggle Switches */}
+                <div className="space-y-2 pt-4 border-t border-white/[0.08]">
                   {(
                     [
-                      ['NATURAL', 'Natural Voice'],
-                      ['COMMS', 'Sci-Fi Comms'],
-                      ['OFF', 'Off'],
+                      ['largeText', 'Large Readable Text'],
+                      ['reducedMotion', 'Reduced Motion Animations'],
+                      ['captionsEnabled', 'Subtitles & Narrative Captions'],
                     ] as const
-                  ).map(([mode, label]) => {
-                    const active = settings.voiceMode === mode;
+                  ).map(([key, label]) => {
+                    const active = Boolean(settings[key]);
                     return (
                       <button
-                        key={mode}
+                        key={key}
                         type="button"
+                        role="switch"
+                        aria-checked={active}
                         onClick={() => {
                           soundEngine.playUiClick();
-                          updateSettings({ voiceMode: mode });
+                          updateSettings({ [key]: !active });
                         }}
-                        className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
-                          active
-                            ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#FFFFFF]'
-                            : 'bg-[#000000] border-[#222936] text-[#B8C4D4] hover:border-[#3CE0FF]/50 hover:text-[#FFFFFF]'
-                        }`}
+                        className="w-full flex items-center justify-between text-base font-medium text-[#F4F9FF] py-2 px-1 rounded-lg hover:bg-white/[0.03] transition-colors text-left"
                       >
-                        {label}
+                        <span>{label}</span>
+                        <span
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
+                            active
+                              ? 'bg-[#00F0FF]/25 border-[#00F0FF]'
+                              : 'bg-[#0C121E] border-white/[0.15]'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                              active
+                                ? 'translate-x-5.5 bg-[#00F0FF] shadow-[0_0_10px_rgba(0,240,255,0.8)]'
+                                : 'translate-x-1 bg-[#7C8FA8]'
+                            }`}
+                          />
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-[#F4F9FF]">
-                  Rhythm Audio Latency Offset ({settings.audioLatencyOffsetMs} ms)
-                  <input
-                    type="range"
-                    min={-150}
-                    max={150}
-                    step={10}
-                    value={settings.audioLatencyOffsetMs}
-                    onChange={(e) => updateSettings({ audioLatencyOffsetMs: Number(e.target.value) })}
-                    className="w-full mt-2 accent-[#3CE0FF]"
-                  />
-                </label>
+              <div className="text-xs sm:text-sm text-[#95A8C2]">
+                Note: Opening Settings does not pause the official server stopwatch.
               </div>
 
-              <div className="space-y-3 pt-4 border-t border-[#223557]">
-                {[
-                  ['largeText', 'Large Readable Text'],
-                  ['reducedMotion', 'Reduced Motion Animations'],
-                  ['captionsEnabled', 'Subtitles & Narrative Captions'],
-                ].map(([key, label]) => {
-                  const active = Boolean(settings[key as keyof typeof settings]);
-                  return (
-                    <label
-                      key={key}
-                      className="flex items-center justify-between text-base font-medium text-[#F4F9FF] cursor-pointer py-1"
-                    >
-                      <span>{label}</span>
-                      <input
-                        type="checkbox"
-                        checked={active}
-                        onChange={(e) => updateSettings({ [key]: e.target.checked })}
-                        className="w-5 h-5 accent-[#3CE0FF]"
-                      />
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="text-xs sm:text-sm text-[#B4C8E4]">
-              Note: Opening Settings does not pause the official server stopwatch.
-            </div>
-
-            {bootstrap && (
-              <div className="pt-5 border-t border-[#223557] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-bold text-[#FFFFFF]">Session Account</div>
-                    <div className="text-xs sm:text-sm text-[#CBD9EC]">
-                      Signed in as{' '}
-                      <span className="font-mono font-bold text-[#3CE0FF]">{bootstrap.student.competitionId}</span> ·
-                      Progress is saved on the server.
+              {bootstrap && (
+                <div className="pt-5 border-t border-white/[0.08] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-[#FFFFFF]">Session Account</div>
+                      <div className="text-xs sm:text-sm text-[#CBD9EC]">
+                        Signed in as{' '}
+                        <span className="font-mono font-bold text-[#00F0FF]">{bootstrap.student.competitionId}</span> ·
+                        Progress is saved on the server.
+                      </div>
                     </div>
-                  </div>
-                  {!confirmSignOut && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmSignOut(true)}
-                      className="px-4 py-2.5 rounded-xl bg-[#FF4D73]/16 border-2 border-[#FF4D73]/75 hover:bg-[#FF4D73]/28 text-[#FFD6DF] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      <span>Quit / Sign Out</span>
-                    </button>
-                  )}
-                </div>
-
-                {confirmSignOut && (
-                  <div className="rounded-xl bg-[#FF4D73]/15 border-2 border-[#FF4D73] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-sm text-[#FFF0F4]">
-                      Sign out and return to the Title Screen? Your progress remains saved, and your personal stopwatch keeps running.
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    {!confirmSignOut && (
                       <button
                         type="button"
-                        onClick={() => setConfirmSignOut(false)}
-                        disabled={signingOut}
-                        className="px-4 py-2 rounded-lg bg-[#060C1A] border border-[#304A74] hover:border-[#FFFFFF] text-[#F4F9FF] text-sm font-semibold transition-colors"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSignOut}
-                        disabled={signingOut}
-                        className="px-4 py-2 rounded-lg bg-[#FF4D73] hover:bg-[#ff6686] text-[#FFFFFF] text-sm font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                        onClick={() => setConfirmSignOut(true)}
+                        className="px-4 py-2.5 rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/75 hover:bg-[#FF2A5F]/24 text-[#FFD6DF] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
                       >
                         <LogOut className="w-4 h-4" />
-                        <span>{signingOut ? 'Signing Out…' : 'Confirm Sign Out'}</span>
+                        <span>Sign Out</span>
                       </button>
-                    </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )}
+
+                  {confirmSignOut && (
+                    <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/85 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-sm text-[#FFF0F4]">
+                        Sign out and return to the Title Screen? Your progress remains saved, and your personal stopwatch keeps running.
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmSignOut(false)}
+                          disabled={signingOut}
+                          className="px-4 py-2 rounded-lg chrono-btn-ghost text-[#F4F9FF] text-sm font-semibold"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSignOut}
+                          disabled={signingOut}
+                          className="px-4 py-2 rounded-lg bg-[#FF2A5F] hover:bg-[#ff4d79] text-[#FFFFFF] text-sm font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>{signingOut ? 'Signing Out…' : 'Confirm Sign Out'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

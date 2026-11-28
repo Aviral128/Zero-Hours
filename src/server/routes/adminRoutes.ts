@@ -35,6 +35,7 @@ import {
   serializeBatch,
 } from '../competition.ts';
 import { realtimeHub } from '../realtime.ts';
+import { adminGodRouter } from './adminGodRoutes.ts';
 
 export const adminRouter = Router();
 
@@ -123,6 +124,7 @@ adminRouter.post('/logout', async (req, res) => {
 });
 
 adminRouter.use(requireAdmin);
+adminRouter.use(adminGodRouter);
 
 adminRouter.get('/me', (req: AdminAuthRequest, res) => {
   return res.json({ admin: req.adminUser });
@@ -982,21 +984,27 @@ adminRouter.get('/monitor', async (req: AdminAuthRequest, res) => {
         const endRef = prog?.completedGameAt?.getTime() || now;
         const elapsedMs = startRef ? Math.max(0, endRef - startRef) : 0;
 
+        const connState = online ? 'ONLINE' : sess ? 'OFFLINE' : 'NOT_LOGGED_IN';
         return {
           studentId: st.id,
           competitionId: st.competitionId,
           fullName: st.fullName,
           className: st.className,
           section: st.section,
+          batchId: st.batchId,
           batchCode: batch?.batchCode || 'UNASSIGNED',
           accessCode: decryptAccessCode(st.accessCodeEnc),
           currentChapter: prog?.currentChapter ?? 1,
+          currentSector: prog?.currentSector ?? 'SECTOR_1_ENGINEERING',
           completedChallenges: prog?.completedChallengesCount ?? 0,
           correctChallenges: prog?.correctChallengesCount ?? 0,
           incorrectChallenges: prog?.incorrectChallengesCount ?? 0,
           incorrectSubmissions: prog?.incorrectSubmissionsCount ?? 0,
-          connectionStatus: online ? 'ONLINE' : sess ? 'OFFLINE' : 'NOT_LOGGED_IN',
+          totalChallenges: 100,
+          connectionState: connState,
+          connectionStatus: connState,
           sessionStatus: sess?.status || 'NOT_STARTED',
+          lastHeartbeatAt: sess?.lastHeartbeatAt ? sess.lastHeartbeatAt.toISOString() : null,
           heartbeatAgeSec,
           elapsedMs,
         };

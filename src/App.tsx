@@ -43,6 +43,10 @@ export default function App() {
   const refreshSession = useGameStore((s) => s.refreshSession);
   const updateBatch = useGameStore((s) => s.updateBatch);
   const setConnectionState = useGameStore((s) => s.setConnectionState);
+  const adminBroadcast = useGameStore((s) => s.adminBroadcast);
+  const setAdminBroadcast = useGameStore((s) => s.setAdminBroadcast);
+  const showToast = useGameStore((s) => s.showToast);
+  const setScreen = useGameStore((s) => s.setScreen);
 
   // Block right-click context menu, Inspect/DevTools, View Source, and browser shortcuts
   useEffect(() => {
@@ -218,6 +222,28 @@ export default function App() {
               } catch {
                 // ignore malformed event
               }
+            } else if (eventName === 'admin:broadcast' && dataLines.length > 0) {
+              try {
+                const payload = JSON.parse(dataLines.join('\n'));
+                if (payload && typeof payload.message === 'string') {
+                  setAdminBroadcast(payload);
+                }
+              } catch {
+                // ignore malformed event
+              }
+            } else if (eventName === 'session:command' && dataLines.length > 0) {
+              try {
+                const payload = JSON.parse(dataLines.join('\n'));
+                if (payload?.action === 'KICK') {
+                  showToast(payload.reason || 'Session disconnected by Competition Command.');
+                  setScreen('LOGIN');
+                } else if (payload?.action === 'SYNC') {
+                  if (payload.reason) showToast(String(payload.reason));
+                  void refreshSession();
+                }
+              } catch {
+                // ignore malformed event
+              }
             }
           }
         }
@@ -248,7 +274,7 @@ export default function App() {
       if (activeController) activeController.abort();
       clearInterval(poll);
     };
-  }, [authToken, bootstrap?.student.id, isAdminRoute, refreshSession, screen, setConnectionState, updateBatch]);
+  }, [authToken, bootstrap?.student.id, isAdminRoute, refreshSession, screen, setAdminBroadcast, setConnectionState, setScreen, showToast, updateBatch]);
 
   if (isAdminRoute) {
     return (
@@ -272,6 +298,59 @@ export default function App() {
 
       <EvidenceJournalDrawer />
       <UtilityModals />
+
+      {adminBroadcast && (
+        <div
+          role="alert"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,38rem)] modal-pop-in"
+        >
+          <div
+            className={`chrono-glass rounded-2xl px-5 py-4 border backdrop-blur-xl shadow-2xl flex items-start justify-between gap-4 ${
+              adminBroadcast.severity === 'ECHO_GLITCH'
+                ? 'border-[#FF2A5F]/75 shadow-[0_0_44px_rgba(255,42,95,0.35)]'
+                : adminBroadcast.severity === 'ALERT'
+                  ? 'border-[#FFB800]/75 shadow-[0_0_38px_rgba(255,184,0,0.28)]'
+                  : adminBroadcast.severity === 'OVERRIDE'
+                    ? 'border-[#00FF9D]/70 shadow-[0_0_38px_rgba(0,255,157,0.25)]'
+                    : 'border-[#00F0FF]/70 shadow-[0_0_38px_rgba(0,240,255,0.28)]'
+            }`}
+          >
+            <div className="space-y-1 min-w-0">
+              <div
+                className={`font-mono text-[11px] font-bold uppercase tracking-[0.22em] ${
+                  adminBroadcast.severity === 'ECHO_GLITCH'
+                    ? 'text-[#FF5C85]'
+                    : adminBroadcast.severity === 'ALERT'
+                      ? 'text-[#FFD166]'
+                      : adminBroadcast.severity === 'OVERRIDE'
+                        ? 'text-[#00FF9D]'
+                        : 'text-[#00F0FF]'
+                }`}
+              >
+                {adminBroadcast.severity === 'ECHO_GLITCH'
+                  ? 'ECHO SIGNAL INTRUSION'
+                  : adminBroadcast.severity === 'ALERT'
+                    ? 'PRIORITY FACILITY ALERT'
+                    : adminBroadcast.severity === 'OVERRIDE'
+                      ? 'COMMAND SYSTEM OVERRIDE'
+                      : 'COMMAND TRANSMISSION'}{' '}
+                · {adminBroadcast.scopeLabel}
+              </div>
+              <p className="text-sm sm:text-base font-medium text-[#FFFFFF] leading-snug break-words">
+                {adminBroadcast.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdminBroadcast(null)}
+              className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-xs font-mono text-[#D0DCEB] shrink-0 transition-colors"
+            >
+              ACK
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="crt-scanline-overlay" aria-hidden="true" />
     </div>
   );

@@ -17,6 +17,15 @@ export interface VfxEvent {
   ts: number;
 }
 
+export interface AdminBroadcastNotice {
+  id: string;
+  message: string;
+  severity: 'INFO' | 'ALERT' | 'OVERRIDE' | 'ECHO_GLITCH';
+  sender: string;
+  scopeLabel: string;
+  ts: string;
+}
+
 interface GameStoreState {
   screen: AppScreen;
   authToken: string | null;
@@ -35,6 +44,7 @@ interface GameStoreState {
   controlsOpen: boolean;
   accessibilityOpen: boolean;
   toastBanner: string | null;
+  adminBroadcast: AdminBroadcastNotice | null;
   settings: AccessibilitySettings;
 
   setScreen: (screen: AppScreen) => void;
@@ -57,6 +67,7 @@ interface GameStoreState {
   setControlsOpen: (open: boolean) => void;
   setAccessibilityOpen: (open: boolean) => void;
   showToast: (msg: string) => void;
+  setAdminBroadcast: (notice: AdminBroadcastNotice | null) => void;
   updateSettings: (partial: Partial<AccessibilitySettings>) => void;
 }
 
@@ -99,6 +110,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   controlsOpen: false,
   accessibilityOpen: false,
   toastBanner: null,
+  adminBroadcast: null,
   settings: DEFAULT_SETTINGS,
 
   setScreen: (screen) => set({ screen }),
@@ -535,6 +547,25 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({ toastBanner: null });
       }
     }, 3600);
+  },
+
+  setAdminBroadcast: (adminBroadcast) => {
+    if (adminBroadcast) {
+      if (adminBroadcast.severity === 'ECHO_GLITCH' || adminBroadcast.severity === 'ALERT') {
+        soundEngine.playReject();
+      } else {
+        soundEngine.playInteract();
+      }
+      set({ adminBroadcast });
+      const id = adminBroadcast.id;
+      setTimeout(() => {
+        if (get().adminBroadcast?.id === id) {
+          set({ adminBroadcast: null });
+        }
+      }, 14_000);
+    } else {
+      set({ adminBroadcast: null });
+    }
   },
 
   updateSettings: (partial) => {
