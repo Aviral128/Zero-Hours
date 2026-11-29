@@ -13,14 +13,14 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'EASY',
     estimatedSeconds: 25,
     instructions:
-      'You and TEMI just woke up in the locked Engineering Wing after the 02:14 alarm. Read the desk list below, check the drawers, and pick up the active card so TEMI can power on the main console.',
+      'You and TEMI just woke up in the locked Engineering Wing after the 02:14 alarm. Read the card verification policy below, inspect the three workstations, and collect the ONLY valid Shift-Zero access card.',
     evidenceAssets: [
       {
         id: 'ev-q01-dir',
-        title: 'Desk List — Engineering Wing',
+        title: 'Shift-Zero Card Verification Policy',
         type: 'DIRECTORY',
         content:
-          'Desk A — Old Testing Desk (Turned off at 01:00)\nDesk B — Shift-Zero Operator Desk (Holds active card #E-09)\nDesk C — Storage Desk (Blank spare cards only)',
+          'To be valid for the main console, an operator card must satisfy ALL THREE checks:\n1. Its serial number must be an ODD number.\n2. It must have been issued AFTER 01:30.\n3. It must be stored at a desk holding an optical tool on its surface.',
       },
     ],
     interactiveConfig: {
@@ -29,28 +29,28 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'desk_a',
           label: 'Desk A',
-          subtitle: 'Auxiliary Diagnostics',
+          subtitle: 'Bay North',
           compartments: [
-            { id: 'desk_a_top', label: 'Surface Logbook', item: 'Decommissioned shift log' },
-            { id: 'desk_a_tray', label: 'Under-Desk Tray', item: 'Deactivated Guest Card', collectId: 'CARD_DESK_A' },
+            { id: 'desk_a_top', label: 'Surface Tray', item: 'Thermal grease syringe' },
+            { id: 'desk_a_tray', label: 'Under-Desk Drawer', item: 'Operator Card #E-14 (Issued 00:40)', collectId: 'CARD_DESK_A' },
           ],
         },
         {
           id: 'desk_b',
           label: 'Desk B',
-          subtitle: 'Shift-Zero Operator Station',
+          subtitle: 'Bay Center',
           compartments: [
             { id: 'desk_b_top', label: 'Monitor Dock', item: 'Damaged optical stylus' },
-            { id: 'desk_b_tray', label: 'Locked Side Tray', item: 'Active Operator Card (#E-09)', collectId: 'CARD_DESK_B' },
+            { id: 'desk_b_tray', label: 'Side Tray', item: 'Operator Card #E-09 (Issued 01:55)', collectId: 'CARD_DESK_B' },
           ],
         },
         {
           id: 'desk_c',
           label: 'Desk C',
-          subtitle: 'Calibration Storage',
+          subtitle: 'Bay South',
           compartments: [
             { id: 'desk_c_top', label: 'Tool Rack', item: 'Torque calibration wrench' },
-            { id: 'desk_c_tray', label: 'Spare Drawer', item: 'Blank Unprogrammed Card', collectId: 'CARD_DESK_C' },
+            { id: 'desk_c_tray', label: 'Spare Drawer', item: 'Operator Card #E-08 (Issued 02:05)', collectId: 'CARD_DESK_C' },
           ],
         },
       ],
@@ -83,10 +83,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q02-spec',
-        title: 'Door 01 Shape Rules',
+        title: 'Door 01 Geometric Lock Rules',
         type: 'MANUAL',
         content:
-          'Rule 1: Shapes with 3 or 4 straight sides keep the door locked.\nRule 2: Star shapes only work in Sector 05.\nRule 3: Door 01 only accepts a smooth round shape with no straight sides.',
+          'Rule 1: Any token containing a 90° right angle keeps the door sealed.\nRule 2: Any polygon whose interior angles sum to 180° triggers an alarm.\nRule 3: Tokens with sharp pointed vertices are reserved exclusively for Sector 05.',
       },
     ],
     interactiveConfig: {
@@ -121,10 +121,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q03-wire',
-        title: 'Wire Connection Guide',
+        title: 'Conduit Deduction Notes',
         type: 'DIAGRAM',
         content:
-          '• Wire A (Primary) connects to Socket 3.\n• Wire B (Sensor) does NOT go to Socket 1 or 3; it goes to Socket 4.\n• Wire C (Logic) powers Socket 1 (TEMI Cradle).\n• Wire D (Ground) connects to the last remaining socket.',
+          '• Feeder A connects to Socket 3.\n• Feeder C connects to an odd-numbered socket lower than Feeder A’s socket.\n• Feeder B connects to a socket whose number is exactly DOUBLE Feeder D’s socket number.\n• Every feeder connects to a different socket.',
       },
     ],
     interactiveConfig: {
@@ -135,10 +135,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         { id: 'D', label: 'Feeder D (Ground)', symbol: 'star' },
       ],
       targets: [
-        { id: 'S1', label: 'Socket 1 — TEMI Cradle' },
-        { id: 'S2', label: 'Socket 2 — Ground Sink' },
-        { id: 'S3', label: 'Socket 3 — Auxiliary Bus' },
-        { id: 'S4', label: 'Socket 4 — Optical Array' },
+        { id: 'S1', label: 'Socket 1 — Bus α' },
+        { id: 'S2', label: 'Socket 2 — Bus β' },
+        { id: 'S3', label: 'Socket 3 — Bus γ' },
+        { id: 'S4', label: 'Socket 4 — Bus δ' },
       ],
     },
     accessibilityConfig: {
@@ -228,10 +228,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q06-bus',
-        title: 'Power Voltage Chart',
+        title: 'Power Load Ratios',
         type: 'MANUAL',
         content:
-          '• Rail 1 (240V) powers Turbine Core.\n• Rail 2 (120V) powers Cooling Pumps.\n• Rail 3 (48V) powers Telemetry Rack.\n• Rail 4 (12V) powers Security Relays.',
+          '• Turbine Core requires MORE than 200 V.\n• Cooling Pumps draw exactly HALF the voltage of the Turbine Core.\n• Telemetry Rack requires 4× the voltage of the Security Relays.\n• Each rail powers exactly one subsystem.',
       },
     ],
     interactiveConfig: {
@@ -242,10 +242,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         { id: 'R4', label: 'Rail 4 · 12V' },
       ],
       targets: [
-        { id: 'SEC', label: 'Security Relays (12V)' },
-        { id: 'TURB', label: 'Turbine Core (240V)' },
-        { id: 'TEL', label: 'Telemetry Rack (48V)' },
-        { id: 'COOL', label: 'Cooling Pumps (120V)' },
+        { id: 'SEC', label: 'Security Relays' },
+        { id: 'TURB', label: 'Turbine Core' },
+        { id: 'TEL', label: 'Telemetry Rack' },
+        { id: 'COOL', label: 'Cooling Pumps' },
       ],
     },
     accessibilityConfig: {
@@ -302,22 +302,22 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Alarms are blaring in the Power Station near Door 02 because the room is overheating. Compare the live readings with the safe limits below and pick the root broken part so TEMI can isolate it.',
+      'Alarms are blaring in the Power Station near Door 02 because temperatures are climbing. Carefully check units, compare every live sensor against the safe limits and cooling loop architecture below, and isolate the ROOT failing component.',
     evidenceAssets: [
       {
         id: 'ev-q08-limits',
-        title: 'Safe Limits Table',
+        title: 'Safe Limits & Thermal Loop Spec',
         type: 'MANUAL',
         content:
-          '• Primary Inverter: 35°C – 65°C\n• Coolant Circulation Pump: 120 – 160 L/min (if flow drops below 80 L/min, the Core Chamber overheats as a side effect)\n• Bus Capacitor: 46 – 50 Hz\n• Core Chamber Temp: Max 72°C (heats up when the pump fails)',
+          '• Primary Inverter: 35°C – 65°C\n• Coolant Circulation Pump: 2.0 – 2.7 L/s (feeds chilled fluid directly into the Core Chamber)\n• Bus Capacitor Bank: 49.0 – 51.0 Hz\n• Core Chamber Temp: ≤ 72°C (cooled exclusively by the Circulation Pump loop)',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Primary Inverter Temp', value: '58 °C', status: 'NOMINAL' },
-        { label: 'Coolant Circulation Pump', value: '38 L/min', status: 'CRITICAL' },
-        { label: 'Bus Capacitor Frequency', value: '49.8 Hz', status: 'NOMINAL' },
-        { label: 'Core Chamber Temp (Downstream)', value: '79 °C', status: 'WARNING' },
+        { label: 'Primary Inverter Temp', value: '63.5 °C' },
+        { label: 'Coolant Circulation Pump', value: '72 L/min' },
+        { label: 'Bus Capacitor Frequency', value: '50.4 Hz' },
+        { label: 'Core Chamber Temp', value: '79.0 °C' },
       ],
       modules: [
         { id: 'INVERTER', label: 'Primary Inverter' },
@@ -351,7 +351,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         title: 'Generator Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly TWO switches must be ON.\n2. Switch A must be ON.\n3. If Switch A is ON, Switch B must be OFF.\n4. Switch D can only be ON if Switch C is also ON.',
+          '1. Exactly TWO switches must be ON.\n2. Exactly ONE of Breaker A or Breaker B must be ON (never both).\n3. If Breaker B is ON, then Breaker C and Breaker D must BOTH be OFF.\n4. Breaker D can only be ON if Breaker B is ON.',
       },
     ],
     interactiveConfig: {
@@ -426,7 +426,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         title: 'Relay Order Rules',
         type: 'MANUAL',
         content:
-          '• Relay BETA must come right before Relay DELTA.\n• Relay ALPHA must be Step 1.\n• Relay EPSILON comes after Relay DELTA.\n• Relay GAMMA comes after ALPHA, and before BETA.',
+          '• Relay BETA comes immediately before Relay DELTA.\n• Relay GAMMA is positioned immediately between Relay ALPHA and Relay BETA.\n• Relay ALPHA runs before Relay GAMMA.\n• Relay EPSILON runs after Relay DELTA.',
       },
     ],
     interactiveConfig: {
@@ -465,7 +465,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         title: 'Door PIN Rule Card',
         type: 'RECORD',
         content:
-          'Starting Code: 3517\nRule: Add +1 to the 1st digit, +2 to the 2nd digit, +1 to the 3rd digit, and +2 to the 4th digit.',
+          'Intercepted Raw Code: 7153\nStep 1: Reverse the 4 digits.\nStep 2: Add +1 to the 1st and 3rd digits, and add +2 to the 2nd and 4th digits.',
       },
     ],
     interactiveConfig: {
@@ -552,24 +552,24 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'TEMI thinks someone snuck into the Engineering Wing right before the 02:14 lockdown. Check the door log and pick the badge that entered the Elevator Bay without ever passing through the Corridor.',
+      'The only physical route to reach the Elevator Bay is: Entrance → Power Station → Corridor → Elevator Bay. Trace every badge through the chronological swipe log below and identify which badge entered the Elevator Bay without completing that route.',
     evidenceAssets: [
       {
         id: 'ev-q15-log',
-        title: 'Sector 01 Door Swipe Log (02:00 – 02:14)',
+        title: 'Sector 01 Door Swipe Log (02:01 – 02:13)',
         type: 'LOG',
         content:
-          '02:02 · Badge #104 (R. Nair) — Entrance IN → Corridor IN → Corridor OUT\n02:05 · Badge #219 (Dr. M. Sen) — Entrance IN → Power Station IN → Corridor IN → Elevator Bay IN\n02:09 · Badge #307 (K. Rao) — Entrance IN → Power Station IN → Entrance OUT\n02:13 · Badge #000 (UNREGISTERED) — Elevator Bay IN (No prior Entrance or Corridor swipe!)',
+          '02:01 · #104 (R. Nair) — Entrance IN\n02:02 · #219 (Dr. M. Sen) — Entrance IN\n02:03 · #104 (R. Nair) — Power Station IN\n02:04 · #219 (Dr. M. Sen) — Power Station IN\n02:05 · #307 (K. Rao) — Entrance IN\n02:06 · #104 (R. Nair) — Corridor IN\n02:07 · #307 (K. Rao) — Power Station IN\n02:08 · #219 (Dr. M. Sen) — Corridor IN\n02:09 · #307 (K. Rao) — Corridor IN\n02:10 · #104 (R. Nair) — Elevator Bay IN\n02:11 · #219 (Dr. M. Sen) — Elevator Bay IN\n02:12 · #307 (K. Rao) — Corridor OUT\n02:13 · #000 (System Relay Tag) — Elevator Bay IN',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which badge ID triggered an impossible direct entry into the Elevator Bay at 02:13?',
+      question: 'Which badge entered the Elevator Bay without passing through the mandatory prior rooms?',
       options: [
         { id: 'B104', label: 'Badge #104 — R. Nair' },
         { id: 'B219', label: 'Badge #219 — Dr. M. Sen' },
         { id: 'B307', label: 'Badge #307 — K. Rao' },
-        { id: 'B000', label: 'Badge #000 — Unregistered Ghost Signal' },
+        { id: 'B000', label: 'Badge #000 — System Relay Tag' },
       ],
     },
     accessibilityConfig: {
@@ -629,10 +629,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q17-spec',
-        title: 'Hoist Motor Coupling Spec',
+        title: 'Hoist Motor Coupling Rules',
         type: 'MANUAL',
         content:
-          '• Phase U → Terminal 4\n• Phase V → Terminal 2\n• Phase W → Terminal 1\n• Brake Sense → Terminal 3',
+          '• Phase W connects to the lowest-numbered terminal.\n• Phase V connects to an even-numbered terminal, but NOT Terminal 4.\n• Brake Sense connects to an odd-numbered terminal.\n• Phase U connects to a terminal higher than Brake Sense.',
       },
     ],
     interactiveConfig: {
@@ -680,7 +680,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       formulaDisplay: 'a = (F_applied − F_friction) / m',
       readings: [
         { label: 'Applied / Friction Force', value: '140 N / 40 N' },
-        { label: 'Counterweight Mass (m)', value: '25 kg' },
+        { label: 'Counterweight Mass (m)', value: '25,000 g' },
       ],
       unit: 'm/s²',
       inputLabel: 'Net Acceleration (a)',
@@ -740,7 +740,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         title: 'Elevator Code Clues',
         type: 'RECORD',
         content:
-          '• Digit 1: Total number of power rails inside the Power Station (Rail 1 to Rail 4).\n• Digit 2: Protocol Fragment I number carved inside the lift shaft: 2.\n• Digit 3: Net acceleration (in m/s²) when 100 N net force pushes a 25 kg counterweight.\n• Digit 4: Sum of Digit 1 + Digit 3.',
+          '• Digit 1: Count of even integers strictly between 1 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: 2.\n• Digit 3: Net acceleration (m/s²) of a 25 kg counterweight under 140 N lift and 40 N friction.\n• Digit 4: Product of Digit 1 and Digit 2.',
       },
     ],
     interactiveConfig: {

@@ -1,4 +1,4 @@
-import { eq, asc, desc } from 'drizzle-orm';
+import { eq, asc, desc, and, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   auditLogs,
@@ -13,6 +13,7 @@ import {
   obstacleCompletions,
   playerProgress,
   qualificationRecords,
+  sessions,
   students,
 } from '../db/schema.ts';
 import { SERVER_CHALLENGES, toPublicChallenge } from './puzzles/catalog.ts';
@@ -33,10 +34,6 @@ export async function ensureChallengesSeeded(): Promise<void> {
   if (!challengesSeededPromise) {
     challengesSeededPromise = (async () => {
       try {
-        const existing = await db.select({ id: challenges.id }).from(challenges);
-        const hasQ100 = existing.some((row) => row.id === 'Q100');
-        if (existing.length >= TOTAL_CHALLENGES && hasQ100) return;
-
         for (const c of SERVER_CHALLENGES) {
           const pub = toPublicChallenge(c);
           await db
@@ -213,10 +210,155 @@ export async function buildProgressSnapshot(studentId: number, batchId: number):
     })),
     incorrectSubmissionsCount: prog.incorrectSubmissionsCount,
     startedPlayingAt: prog.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
+    accumulatedElapsedMs: prog.accumulatedElapsedMs ?? 0,
+    activeTimerStartedAt: prog.activeTimerStartedAt ? prog.activeTimerStartedAt.toISOString() : null,
     completedGameAt: prog.completedGameAt ? prog.completedGameAt.toISOString() : null,
     activeCutsceneId,
     activeCutsceneStartedAt,
   };
+}
+
+/**
+ * Computes an operator's exact accumulated active mission time (only time while logged in & batch RUNNING).
+ */
+export function computeStudentLiveElapsedMs(
+  prog: {
+    accumulatedElapsedMs?: number | null;
+    activeTimerStartedAt?: Date | null;
+    startedPlayingAt?: Date | null;
+    completedGameAt?: Date | null;
+  } | null | undefined,
+  nowMs: number = Date.now()
+): number {
+  if (!prog) return 0;
+  const base = Math.max(0, prog.accumulatedElapsedMs ?? 0);
+  if (prog.completedGameAt) {
+    if (base > 0) return base;
+    if (prog.startedPlayingAt) {
+      return Math.max(0, prog.completedGameAt.getTime() - prog.startedPlayingAt.getTime());
+    }
+    return 0;
+  }
+  if (prog.activeTimerStartedAt) {
+    return base + Math.max(0, nowMs - prog.activeTimerStartedAt.getTime());
+  }
+  return base;
+}
+
+/**
+ * Starts or resumes a student's personal stopwatch when they are actively logged in to a RUNNING batch.
+ */
+export async function startStudentStopwatch(
+  studentId: number,
+  batchId: number,
+  now: Date = new Date()
+): Promise<void> {
+  const prog = await getOrCreateProgress(studentId, batchId);
+  if (prog.completedGameAt || prog.activeTimerStartedAt) return;
+  await db
+    .update(playerProgress)
+    .set({
+      startedPlayingAt: prog.startedPlayingAt || now,
+      activeTimerStartedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(playerProgress.studentId, studentId));
+}
+
+/**
+ * Pauses a student's personal stopwatch (on logout, disconnect/kick, or batch close)
+ * and banks their active session duration into accumulatedElapsedMs.
+ */
+export async function pauseStudentStopwatch(
+  studentId: number,
+  now: Date = new Date()
+): Promise<number> {
+  const rows = await db
+    .select()
+    .from(playerProgress)
+    .where(eq(playerProgress.studentId, studentId))
+    .limit(1);
+  if (!rows.length) return 0;
+  const prog = rows[0];
+  const base = Math.max(0, prog.accumulatedElapsedMs ?? 0);
+  if (!prog.activeTimerStartedAt) return base;
+
+  const delta = prog.completedGameAt
+    ? 0
+    : Math.max(0, now.getTime() - prog.activeTimerStartedAt.getTime());
+  const nextAccumulated = base + delta;
+
+  await db
+    .update(playerProgress)
+    .set({
+      accumulatedElapsedMs: nextAccumulated,
+      activeTimerStartedAt: null,
+      updatedAt: now,
+    })
+    .where(eq(playerProgress.studentId, studentId));
+
+  return nextAccumulated;
+}
+
+/**
+ * Starts the personal stopwatch ONLY for students currently logged in to the batch.
+ * Students who haven't signed in yet remain paused until they log in.
+ */
+export async function startConnectedBatchStopwatches(
+  batchId: number,
+  now: Date = new Date()
+): Promise<void> {
+  const activeSessions = await db
+    .select({ studentId: sessions.studentId, expiresAt: sessions.expiresAt })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.batchId, batchId),
+        eq(sessions.connected, true),
+        inArray(sessions.status, ['ACTIVE', 'WAITING'])
+      )
+    );
+
+  const uniqueStudentIds = Array.from(
+    new Set(activeSessions.filter((s) => s.expiresAt > now).map((s) => s.studentId))
+  );
+  for (const studentId of uniqueStudentIds) {
+    await startStudentStopwatch(studentId, batchId, now);
+  }
+}
+
+/**
+ * Pauses and banks active stopwatch segments for all currently running students in a batch.
+ */
+export async function pauseBatchStopwatches(
+  batchId: number,
+  now: Date = new Date()
+): Promise<void> {
+  const runningRows = await db
+    .select({
+      studentId: playerProgress.studentId,
+      accumulatedElapsedMs: playerProgress.accumulatedElapsedMs,
+      activeTimerStartedAt: playerProgress.activeTimerStartedAt,
+      completedGameAt: playerProgress.completedGameAt,
+    })
+    .from(playerProgress)
+    .where(and(eq(playerProgress.batchId, batchId), isNotNull(playerProgress.activeTimerStartedAt)));
+
+  for (const row of runningRows) {
+    if (!row.activeTimerStartedAt) continue;
+    const base = Math.max(0, row.accumulatedElapsedMs ?? 0);
+    const delta = row.completedGameAt
+      ? 0
+      : Math.max(0, now.getTime() - row.activeTimerStartedAt.getTime());
+    await db
+      .update(playerProgress)
+      .set({
+        accumulatedElapsedMs: base + delta,
+        activeTimerStartedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, row.studentId));
+  }
 }
 
 export interface RankableCompletion {
@@ -286,15 +428,28 @@ export async function recordOfficialCompletion(studentId: number, batchId: numbe
   const isValidCompletion =
     cRows.length === TOTAL_CHALLENGES && oRows.length === 20 && chRows.length === 5 && allCutscenesDone;
 
-  const startRef = prog.startedPlayingAt || batch.startedAt || now;
   const completedAt = prog.completedGameAt || now;
-  const officialElapsedMs = Math.max(0, completedAt.getTime() - startRef.getTime());
+  const activeDelta = prog.activeTimerStartedAt
+    ? Math.max(0, completedAt.getTime() - prog.activeTimerStartedAt.getTime())
+    : 0;
+  const baseAccumulated = Math.max(0, prog.accumulatedElapsedMs ?? 0);
+  const bankedTotal = baseAccumulated + activeDelta;
+  const fallbackLegacyMs =
+    bankedTotal === 0 && prog.startedPlayingAt
+      ? Math.max(0, completedAt.getTime() - prog.startedPlayingAt.getTime())
+      : 0;
+  const officialElapsedMs = bankedTotal > 0 ? bankedTotal : fallbackLegacyMs;
   const completedBeforeDeadline = true;
 
-  if (!prog.completedGameAt) {
+  if (!prog.completedGameAt || prog.activeTimerStartedAt) {
     await db
       .update(playerProgress)
-      .set({ completedGameAt: completedAt, updatedAt: now })
+      .set({
+        accumulatedElapsedMs: officialElapsedMs,
+        activeTimerStartedAt: null,
+        completedGameAt: completedAt,
+        updatedAt: now,
+      })
       .where(eq(playerProgress.studentId, studentId));
   }
 

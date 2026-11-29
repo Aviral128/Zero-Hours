@@ -38,6 +38,18 @@ function sanitizePdfText(input: unknown): string {
     .replace(/\u2212/g, '-')
     .replace(/\u00B7/g, ' | ')
     .replace(/\u221E/g, 'INF')
+    .replace(/\u221A/g, 'sqrt')
+    .replace(/\u03BB/g, 'lambda')
+    .replace(/\u03A9/g, 'Ohm')
+    .replace(/\u03B1/g, 'Alpha')
+    .replace(/\u03B2/g, 'Beta')
+    .replace(/\u03B3/g, 'Gamma')
+    .replace(/\u03B4/g, 'Delta')
+    .replace(/\u00B5|\u03BC/g, 'u')
+    .replace(/\u00BD/g, '0.5')
+    .replace(/\u00B2/g, '^2')
+    .replace(/\u00B1/g, '+/-')
+    .replace(/\u00B0/g, ' deg')
     .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '');
 }
 
@@ -48,8 +60,41 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
   if (typeof cfg.prompt === 'string' && cfg.prompt.trim()) {
     lines.push(`Prompt: ${cfg.prompt.trim()}`);
   }
+  if (typeof cfg.objective === 'string' && cfg.objective.trim()) {
+    lines.push(`Objective: ${cfg.objective.trim()}`);
+  }
   if (typeof cfg.question === 'string' && cfg.question.trim()) {
     lines.push(`Question: ${cfg.question.trim()}`);
+  }
+  if (typeof cfg.ruleDescription === 'string' && cfg.ruleDescription.trim()) {
+    lines.push(`Rule: ${cfg.ruleDescription.trim()}`);
+  }
+  if (typeof cfg.formulaDisplay === 'string' && cfg.formulaDisplay.trim()) {
+    lines.push(`Formula: ${cfg.formulaDisplay.trim()}`);
+  }
+  if (Array.isArray(cfg.readings) && cfg.readings.length > 0) {
+    const rds = cfg.readings.map((r) => {
+      const rec = r as Record<string, unknown>;
+      return `  - ${rec.label ?? ''}: ${rec.value ?? ''}`;
+    });
+    lines.push(`Sensor Readings:\n${rds.join('\n')}`);
+  }
+  if (Array.isArray(cfg.telemetry) && cfg.telemetry.length > 0) {
+    const tels = cfg.telemetry.map((t) => {
+      const rec = t as Record<string, unknown>;
+      return `  - ${rec.label ?? ''}: ${rec.value ?? ''}`;
+    });
+    lines.push(`Live Telemetry:\n${tels.join('\n')}`);
+  }
+  if (Array.isArray(cfg.modules) && cfg.modules.length > 0) {
+    const mods = cfg.modules.map((m) => {
+      const rec = m as Record<string, unknown>;
+      return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
+    });
+    lines.push(`Selectable Modules: ${mods.join(' | ')}`);
+  }
+  if (typeof cfg.initialCode === 'string' && cfg.initialCode.trim()) {
+    lines.push(`Python Code:\n${cfg.initialCode.trim()}`);
   }
   if (typeof cfg.starterCode === 'string' && cfg.starterCode.trim()) {
     lines.push(`Starter Code:\n${cfg.starterCode.trim()}`);
@@ -59,6 +104,9 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
   }
   if (typeof cfg.snippet === 'string' && cfg.snippet.trim()) {
     lines.push(`Code Snippet:\n${cfg.snippet.trim()}`);
+  }
+  if (Array.isArray(cfg.sequence) && cfg.sequence.length > 0) {
+    lines.push(`Sequence: ${cfg.sequence.join(' -> ')}${cfg.unit ? ` (${String(cfg.unit)})` : ''}`);
   }
   if (Array.isArray(cfg.options) && cfg.options.length > 0) {
     const opts = cfg.options.map((o, i) => {
@@ -76,7 +124,7 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
   if (Array.isArray(cfg.tokens) && cfg.tokens.length > 0) {
     const toks = cfg.tokens.map((t) => {
       const rec = t as Record<string, unknown>;
-      return `  [${rec.id ?? ''}] ${rec.label ?? ''} (${rec.shape ?? ''})`;
+      return `  [${rec.id ?? ''}] ${rec.label ?? ''}${rec.shape ? ` (${rec.shape})` : ''}`;
     });
     lines.push(`Tokens:\n${toks.join('\n')}`);
   }
@@ -103,19 +151,26 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
     });
     lines.push(`Items:\n${items.join('\n')}`);
   }
-  if (Array.isArray(cfg.wires) && cfg.wires.length > 0) {
-    const wires = cfg.wires.map((w) => {
+  if (Array.isArray(cfg.sources) && cfg.sources.length > 0) {
+    const srcs = cfg.sources.map((w) => {
       const rec = w as Record<string, unknown>;
-      return `${rec.id}: ${rec.label ?? ''}`;
+      return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
     });
-    lines.push(`Wires: ${wires.join(' | ')}`);
+    lines.push(`Left Cables / Sources: ${srcs.join(' | ')}`);
   }
-  if (Array.isArray(cfg.sockets) && cfg.sockets.length > 0) {
-    const sockets = cfg.sockets.map((s) => {
+  if (Array.isArray(cfg.targets) && cfg.targets.length > 0) {
+    const tgts = cfg.targets.map((s) => {
       const rec = s as Record<string, unknown>;
-      return `${rec.id}: ${rec.label ?? ''}`;
+      return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
     });
-    lines.push(`Sockets: ${sockets.join(' | ')}`);
+    lines.push(`Right Sockets / Targets: ${tgts.join(' | ')}`);
+  }
+  if (Array.isArray(cfg.keys) && cfg.keys.length > 0 && Array.isArray(cfg.chambers)) {
+    const chs = cfg.chambers.map((c) => {
+      const rec = c as Record<string, unknown>;
+      return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
+    });
+    lines.push(`Keys: ${(cfg.keys as string[]).join(', ')}  |  Chambers: ${chs.join(' | ')}`);
   }
   if (Array.isArray(cfg.switches) && cfg.switches.length > 0) {
     const sws = cfg.switches.map((s) => {
@@ -124,15 +179,18 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
     });
     lines.push(`Switches: ${sws.join(' | ')}`);
   }
+  if (Array.isArray(cfg.weights) && cfg.weights.length > 0) {
+    lines.push(`Weights to Balance: [${(cfg.weights as number[]).join(', ')}]`);
+  }
   if (Array.isArray(cfg.grid) && cfg.grid.length > 0 && typeof cfg.grid[0] === 'string') {
     lines.push(`Maze Grid:\n${(cfg.grid as string[]).map((r) => `  ${r}`).join('\n')}`);
   }
-  if (Array.isArray(cfg.parts) && cfg.parts.length > 0) {
-    const parts = cfg.parts.map((p, idx) => {
-      const rec = p as Record<string, unknown>;
-      return `  Part ${idx + 1}: ${rec.label ?? rec.title ?? ''} - ${rec.prompt ?? rec.hint ?? ''}`;
+  if (Array.isArray(cfg.sections) && cfg.sections.length > 0) {
+    const secs = cfg.sections.map((s, idx) => {
+      const rec = s as Record<string, unknown>;
+      return `  Part ${idx + 1}: ${rec.label ?? ''} - ${rec.description ?? ''}`;
     });
-    lines.push(`Multi-Part Protocol:\n${parts.join('\n')}`);
+    lines.push(`Multi-Part Protocol:\n${secs.join('\n')}`);
   }
 
   return lines;

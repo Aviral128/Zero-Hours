@@ -192,4 +192,34 @@ describe('System Battery & Per-User Personal Stopwatch', () => {
     expect(t.level).toBe('NOMINAL');
     expect(t.isLowWarning).toBe(false);
   });
+
+  it('pauses stopwatch while logged out (activeTimerStartedAt null) and resumes without counting offline gap', () => {
+    const firstLogin = Date.parse('2026-11-28T10:00:00.000Z');
+    // User played 10 minutes, then logged out -> server banked 10 min and cleared activeTimerStartedAt
+    const loggedOutBoot = makeBootstrap({
+      startedPlayingAt: new Date(firstLogin).toISOString(),
+      durationMinutes: 60,
+    });
+    loggedOutBoot.progress.accumulatedElapsedMs = 10 * 60_000;
+    loggedOutBoot.progress.activeTimerStartedAt = null;
+
+    // 45 minutes pass while logged out -> stopwatch MUST remain frozen at 10:00
+    const whileLoggedOut = computePersonalTimerTelemetry(loggedOutBoot, 0, firstLogin + 55 * 60_000);
+    expect(whileLoggedOut.elapsedMs).toBe(10 * 60_000);
+    expect(whileLoggedOut.remainingMs).toBe(50 * 60_000);
+    expect(whileLoggedOut.batteryPct).toBe(83);
+
+    // User logs back in at 10:55 and plays for 5 more minutes (until 11:00) -> total must be 15:00, not 60:00!
+    const resumedBoot = makeBootstrap({
+      startedPlayingAt: new Date(firstLogin).toISOString(),
+      durationMinutes: 60,
+    });
+    resumedBoot.progress.accumulatedElapsedMs = 10 * 60_000;
+    resumedBoot.progress.activeTimerStartedAt = new Date(firstLogin + 55 * 60_000).toISOString();
+
+    const afterResume = computePersonalTimerTelemetry(resumedBoot, 0, firstLogin + 60 * 60_000);
+    expect(afterResume.elapsedMs).toBe(15 * 60_000);
+    expect(afterResume.remainingMs).toBe(45 * 60_000);
+    expect(afterResume.batteryPct).toBe(75);
+  });
 });

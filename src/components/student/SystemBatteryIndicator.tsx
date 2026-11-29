@@ -14,8 +14,8 @@ export interface PersonalTimerTelemetry {
 
 /**
  * Computes an operator's individual stopwatch and System Battery charge.
- * Every user tracks their own personal start time (`progress.startedPlayingAt`),
- * while System Battery reflects remaining reserve against the session window / expiry.
+ * The stopwatch only accumulates time while the operator is actively logged in
+ * to a RUNNING batch (`accumulatedElapsedMs` + live segment from `activeTimerStartedAt`).
  */
 export function computePersonalTimerTelemetry(
   bootstrap: StudentSessionBootstrap | null,
@@ -34,38 +34,81 @@ export function computePersonalTimerTelemetry(
   }
 
   const approxServerNow = clientNowMs + serverTimeOffsetMs;
-  const personalStartIso = bootstrap.progress.startedPlayingAt || bootstrap.batch.startedAt;
-  const parsedStart = personalStartIso ? Date.parse(personalStartIso) : NaN;
-  const startMs = Number.isFinite(parsedStart) ? parsedStart : approxServerNow;
-
-  const parsedCompleted = bootstrap.progress.completedGameAt
-    ? Date.parse(bootstrap.progress.completedGameAt)
-    : NaN;
-  const currentEndMs = Number.isFinite(parsedCompleted) ? parsedCompleted : approxServerNow;
-
-  const elapsedMs = Math.max(0, currentEndMs - startMs);
-
   const durationMinutes =
     bootstrap.batch.durationMinutes && bootstrap.batch.durationMinutes > 0
       ? bootstrap.batch.durationMinutes
       : 55;
-  const personalDurationEndMs = startMs + durationMinutes * 60_000;
 
-  let effectiveExpiryMs = personalDurationEndMs;
-  if (bootstrap.batch.deadlineAt) {
-    const deadlineMs = Date.parse(bootstrap.batch.deadlineAt);
-    if (Number.isFinite(deadlineMs) && deadlineMs > startMs) {
-      effectiveExpiryMs = Math.min(effectiveExpiryMs, deadlineMs);
-    }
-  }
-  if (bootstrap.sessionExpiresAt) {
-    const sessExpMs = Date.parse(bootstrap.sessionExpiresAt);
-    if (Number.isFinite(sessExpMs) && sessExpMs > startMs) {
-      effectiveExpiryMs = Math.min(effectiveExpiryMs, sessExpMs);
-    }
-  }
+  const hasSegmentedTimer =
+    bootstrap.progress.accumulatedElapsedMs !== undefined ||
+    bootstrap.progress.activeTimerStartedAt !== undefined;
 
-  const windowMs = Math.max(60_000, effectiveExpiryMs - startMs);
+  let elapsedMs = 0;
+  let windowMs = Math.max(60_000, durationMinutes * 60_000);
+  let remainingMs = windowMs;
+
+  if (hasSegmentedTimer) {
+    const baseMs = Math.max(0, bootstrap.progress.accumulatedElapsedMs ?? 0);
+    const isCompleted = Boolean(bootstrap.progress.completedGameAt);
+    const isRunningSession =
+      !isCompleted &&
+      bootstrap.batch.status === 'RUNNING' &&
+      bootstrap.sessionStatus !== 'EXPIRED' &&
+      bootstrap.sessionStatus !== 'REVOKED' &&
+      Boolean(bootstrap.progress.activeTimerStartedAt);
+
+    if (isRunningSession && bootstrap.progress.activeTimerStartedAt) {
+      const activeStartMs = Date.parse(bootstrap.progress.activeTimerStartedAt);
+      const liveDelta = Number.isFinite(activeStartMs) ? Math.max(0, approxServerNow - activeStartMs) : 0;
+      elapsedMs = baseMs + liveDelta;
+    } else {
+      elapsedMs = baseMs;
+    }
+
+    remainingMs = Math.max(0, windowMs - elapsedMs);
+
+    if (!isCompleted && bootstrap.batch.deadlineAt) {
+      const deadlineMs = Date.parse(bootstrap.batch.deadlineAt);
+      if (Number.isFinite(deadlineMs)) {
+        remainingMs = Math.min(remainingMs, Math.max(0, deadlineMs - approxServerNow));
+      }
+    }
+    if (!isCompleted && bootstrap.sessionExpiresAt) {
+      const sessExpMs = Date.parse(bootstrap.sessionExpiresAt);
+      if (Number.isFinite(sessExpMs)) {
+        remainingMs = Math.min(remainingMs, Math.max(0, sessExpMs - approxServerNow));
+      }
+    }
+  } else {
+    const personalStartIso = bootstrap.progress.startedPlayingAt || bootstrap.batch.startedAt;
+    const parsedStart = personalStartIso ? Date.parse(personalStartIso) : NaN;
+    const startMs = Number.isFinite(parsedStart) ? parsedStart : approxServerNow;
+
+    const parsedCompleted = bootstrap.progress.completedGameAt
+      ? Date.parse(bootstrap.progress.completedGameAt)
+      : NaN;
+    const currentEndMs = Number.isFinite(parsedCompleted) ? parsedCompleted : approxServerNow;
+
+    elapsedMs = Math.max(0, currentEndMs - startMs);
+    const personalDurationEndMs = startMs + durationMinutes * 60_000;
+
+    let effectiveExpiryMs = personalDurationEndMs;
+    if (bootstrap.batch.deadlineAt) {
+      const deadlineMs = Date.parse(bootstrap.batch.deadlineAt);
+      if (Number.isFinite(deadlineMs) && deadlineMs > startMs) {
+        effectiveExpiryMs = Math.min(effectiveExpiryMs, deadlineMs);
+      }
+    }
+    if (bootstrap.sessionExpiresAt) {
+      const sessExpMs = Date.parse(bootstrap.sessionExpiresAt);
+      if (Number.isFinite(sessExpMs) && sessExpMs > startMs) {
+        effectiveExpiryMs = Math.min(effectiveExpiryMs, sessExpMs);
+      }
+    }
+
+    windowMs = Math.max(60_000, effectiveExpiryMs - startMs);
+    remainingMs = Math.max(0, effectiveExpiryMs - currentEndMs);
+  }
 
   if (bootstrap.sessionStatus === 'EXPIRED' || bootstrap.batch.status === 'CLOSED') {
     return {
@@ -78,7 +121,6 @@ export function computePersonalTimerTelemetry(
     };
   }
 
-  const remainingMs = Math.max(0, effectiveExpiryMs - currentEndMs);
   const rawPct = Math.round((remainingMs / windowMs) * 100);
   const batteryPct =
     remainingMs <= 0 ? 0 : Math.max(1, Math.min(100, rawPct));

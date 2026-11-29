@@ -1,9 +1,32 @@
 import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, lte, or } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { administrators, adminSessions, sessions, students, batches } from '../db/schema.ts';
 import { adminAuth } from '../lib/firebase-admin.ts';
+
+// Admins & Super Admins are automatically logged out after 5 minutes of inactivity
+export const ADMIN_INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
+
+export function isAdminSessionInactive(
+  lastSeenAt: Date | string | null | undefined,
+  now: Date = new Date(),
+  timeoutMs: number = ADMIN_INACTIVITY_TIMEOUT_MS
+): boolean {
+  if (!lastSeenAt) return true;
+  const lastMs = lastSeenAt instanceof Date ? lastSeenAt.getTime() : Date.parse(lastSeenAt);
+  if (!Number.isFinite(lastMs)) return true;
+  return now.getTime() - lastMs >= timeoutMs;
+}
+
+export async function purgeInactiveAdminSessions(now: Date = new Date()): Promise<number> {
+  const inactiveCutoff = new Date(now.getTime() - ADMIN_INACTIVITY_TIMEOUT_MS);
+  const deleted = await db
+    .delete(adminSessions)
+    .where(or(lte(adminSessions.expiresAt, now), lte(adminSessions.lastSeenAt, inactiveCutoff)))
+    .returning({ id: adminSessions.id });
+  return deleted.length;
+}
 
 export function hashAccessCode(code: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -121,6 +144,82 @@ export interface StudentAuthRequest extends Request {
   };
 }
 
+export interface AdminDeviceInfo {
+  deviceType: 'Desktop' | 'Mobile' | 'Tablet';
+  browser: string;
+  os: string;
+  platform?: string | null;
+  screen?: string | null;
+  viewport?: string | null;
+  timezone?: string | null;
+  language?: string | null;
+  cores?: number | null;
+  memoryGb?: number | null;
+  touchSupport?: boolean | null;
+}
+
+export function extractClientIp(req: Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  const raw =
+    (typeof xff === 'string' ? xff.split(',')[0] : Array.isArray(xff) ? xff[0] : '') ||
+    (typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : '') ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    'unknown';
+  return raw.trim().replace(/^::ffff:/, '').slice(0, 96) || 'unknown';
+}
+
+export function parseUserAgentInfo(uaRaw: string): Pick<AdminDeviceInfo, 'deviceType' | 'browser' | 'os'> {
+  const ua = uaRaw || '';
+
+  let deviceType: 'Desktop' | 'Mobile' | 'Tablet' = 'Desktop';
+  if (/iPad|Tablet|PlayBook|Silk|Kindle/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) {
+    deviceType = 'Tablet';
+  } else if (/Mobile|iPhone|iPod|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(ua)) {
+    deviceType = 'Mobile';
+  }
+
+  let browser = 'Unknown Browser';
+  const edg = ua.match(/Edg(?:A|iOS)?\/(\d+)/);
+  const opr = ua.match(/(?:OPR|Opera)\/(\d+)/);
+  const samsung = ua.match(/SamsungBrowser\/(\d+)/);
+  const firefox = ua.match(/(?:Firefox|FxiOS)\/(\d+)/);
+  const chrome = ua.match(/(?:Chrome|CriOS)\/(\d+)/);
+  const safari = ua.match(/Version\/(\d+(?:\.\d+)?).*Safari/);
+  if (edg) browser = `Microsoft Edge ${edg[1]}`;
+  else if (opr) browser = `Opera ${opr[1]}`;
+  else if (samsung) browser = `Samsung Internet ${samsung[1]}`;
+  else if (firefox) browser = `Firefox ${firefox[1]}`;
+  else if (chrome) browser = `Chrome ${chrome[1]}`;
+  else if (safari) browser = `Safari ${safari[1]}`;
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+  else if (/curl\//i.test(ua)) browser = 'cURL Client';
+
+  let os = 'Unknown OS';
+  const ios = ua.match(/(?:iPhone OS|CPU OS)\s(\d+[_\d]*)/);
+  const android = ua.match(/Android\s(\d+(?:\.\d+)?)/);
+  const mac = ua.match(/Mac OS X\s(\d+[_\d]*)/);
+  const win = ua.match(/Windows NT\s(\d+\.\d+)/);
+  if (ios) os = `iOS ${ios[1].replace(/_/g, '.')}`;
+  else if (android) os = `Android ${android[1]}`;
+  else if (/CrOS/i.test(ua)) os = 'ChromeOS';
+  else if (win) {
+    const map: Record<string, string> = {
+      '10.0': 'Windows 10/11',
+      '6.3': 'Windows 8.1',
+      '6.2': 'Windows 8',
+      '6.1': 'Windows 7',
+    };
+    os = map[win[1]] || `Windows NT ${win[1]}`;
+  } else if (mac) {
+    os = `macOS ${mac[1].replace(/_/g, '.')}`;
+  } else if (/Linux/i.test(ua)) {
+    os = 'Linux';
+  }
+
+  return { deviceType, browser, os };
+}
+
 export interface AdminAuthRequest extends Request {
   adminUser?: {
     id: number;
@@ -129,6 +228,7 @@ export interface AdminAuthRequest extends Request {
     email: string;
     displayName: string;
     role: string;
+    sessionId?: number;
   };
 }
 
@@ -308,6 +408,11 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
           email: administrators.email,
           displayName: administrators.displayName,
           role: administrators.role,
+          sessionId: adminSessions.id,
+          lastSeenAt: adminSessions.lastSeenAt,
+          ipAddress: adminSessions.ipAddress,
+          userAgent: adminSessions.userAgent,
+          deviceInfo: adminSessions.deviceInfo,
         })
         .from(adminSessions)
         .innerJoin(administrators, eq(adminSessions.adminId, administrators.id))
@@ -315,7 +420,46 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
         .limit(1);
 
       if (localSessionRows.length > 0) {
-        req.adminUser = localSessionRows[0];
+        const row = localSessionRows[0];
+
+        // Auto-logout admin / super admin if session has been inactive beyond timeout
+        if (isAdminSessionInactive(row.lastSeenAt, now)) {
+          await db.delete(adminSessions).where(eq(adminSessions.id, row.sessionId)).catch(() => {});
+          return res.status(401).json({
+            error: 'Session automatically logged out due to inactivity. Please sign in again.',
+            code: 'ADMIN_INACTIVE',
+          });
+        }
+
+        req.adminUser = {
+          id: row.id,
+          uid: row.uid,
+          username: row.username,
+          email: row.email,
+          displayName: row.displayName,
+          role: row.role,
+          sessionId: row.sessionId,
+        };
+
+        const isBackgroundPoll = req.headers['x-admin-background-poll'] === '1';
+        const needsHeartbeat =
+          !isBackgroundPoll && (!row.lastSeenAt || now.getTime() - row.lastSeenAt.getTime() > 15_000);
+        const needsBackfill = !row.ipAddress || !row.userAgent || !row.deviceInfo;
+        if (needsHeartbeat || needsBackfill) {
+          const ua = String(req.headers['user-agent'] || '').slice(0, 500);
+          const ip = extractClientIp(req);
+          const updateFields: Partial<typeof adminSessions.$inferInsert> = {};
+          if (needsHeartbeat) updateFields.lastSeenAt = now;
+          if (!row.ipAddress) updateFields.ipAddress = ip;
+          if (!row.userAgent && ua) updateFields.userAgent = ua;
+          if (!row.deviceInfo) updateFields.deviceInfo = parseUserAgentInfo(ua);
+          if (Object.keys(updateFields).length > 0) {
+            db.update(adminSessions)
+              .set(updateFields)
+              .where(eq(adminSessions.id, row.sessionId))
+              .catch(() => {});
+          }
+        }
         return next();
       }
 
@@ -379,4 +523,13 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
     console.error('Admin auth middleware error:', err);
     return res.status(500).json({ error: 'Administrator authentication check failed.' });
   }
+}
+
+export function requireSuperAdmin(req: AdminAuthRequest, res: Response, next: NextFunction) {
+  if (!req.adminUser || req.adminUser.role !== 'SUPER_ADMIN') {
+    return res.status(403).json({
+      error: 'Super Admin clearance required for this operation.',
+    });
+  }
+  return next();
 }

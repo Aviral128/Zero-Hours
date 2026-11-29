@@ -152,7 +152,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       serverTimeOffsetMs: offset,
       screen: deriveScreen(nextBoot),
     });
-    if (batch.status === 'RUNNING' && !current.progress.startedPlayingAt) {
+    if (batch.status === 'RUNNING' && (!current.progress.startedPlayingAt || !current.progress.activeTimerStartedAt)) {
       void get().refreshSession();
     }
   },

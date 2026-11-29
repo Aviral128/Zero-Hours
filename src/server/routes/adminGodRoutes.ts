@@ -15,15 +15,39 @@ import {
   sessions,
   students,
 } from '../../db/schema.ts';
-import { decryptAccessCode, type AdminAuthRequest } from '../auth.ts';
-import { getOrCreateProgress, logAudit, serializeBatch } from '../competition.ts';
+import { decryptAccessCode, requireSuperAdmin, type AdminAuthRequest } from '../auth.ts';
+import {
+  computeStudentLiveElapsedMs,
+  getOrCreateProgress,
+  logAudit,
+  pauseBatchStopwatches,
+  pauseStudentStopwatch,
+  serializeBatch,
+  startConnectedBatchStopwatches,
+} from '../competition.ts';
 import { CHALLENGE_BY_ID, SERVER_CHALLENGES } from '../puzzles/catalog.ts';
+import { getStudentSlotMapping } from '../puzzles/shuffle.ts';
 import { generateAllQuestionsPdfBuffer } from '../puzzles/questionsPdf.ts';
 import { realtimeHub, type AdminBroadcastPayload } from '../realtime.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
 
 export const adminGodRouter = Router();
+
+const SUPER_ADMIN_ONLY_CLI_COMMANDS = new Set([
+  'whois',
+  'solve',
+  'incorrect',
+  'pending',
+  'clear-fails',
+  'cutscenes',
+  'finish',
+  'freeze',
+  'unfreeze',
+  'kick',
+  'teleport',
+  'reset-progress',
+]);
 
 /* ============================================================================
  * 0. OFFICIAL 100-QUESTION BANK PDF EXPORT (ADMIN-AUTHENTICATED ONLY)
@@ -289,7 +313,7 @@ async function applyInstantFinish(studentId: number, batchId: number) {
   const counts = await recomputeStudentProgressCounts(studentId);
 
   const startedAt = prog.startedPlayingAt || now;
-  const elapsedMs = Math.max(1000, now.getTime() - startedAt.getTime());
+  const elapsedMs = Math.max(1000, computeStudentLiveElapsedMs(prog, now.getTime()));
 
   await db
     .update(playerProgress)
@@ -298,6 +322,8 @@ async function applyInstantFinish(studentId: number, batchId: number) {
       currentObstacle: 20,
       currentSector: 'SECTOR_5_CHRONOSPHERE_CORE',
       startedPlayingAt: startedAt,
+      accumulatedElapsedMs: elapsedMs,
+      activeTimerStartedAt: null,
       completedGameAt: now,
       updatedAt: now,
     })
@@ -400,6 +426,8 @@ async function applyResetProgress(studentId: number, batchId: number) {
       incorrectChallengesCount: 0,
       incorrectSubmissionsCount: 0,
       startedPlayingAt: null,
+      accumulatedElapsedMs: 0,
+      activeTimerStartedAt: null,
       completedGameAt: null,
       updatedAt: new Date(),
     })
@@ -602,7 +630,7 @@ adminGodRouter.post('/broadcast', async (req: AdminAuthRequest, res) => {
 /* ============================================================================
  * 3. DEEP OPERATOR X-RAY DOSSIER (100-STATION MATRIX + RAW ATTEMPT STREAM)
  * ========================================================================== */
-adminGodRouter.get('/students/:id/dossier', async (req: AdminAuthRequest, res) => {
+adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -659,14 +687,18 @@ adminGodRouter.get('/students/:id/dossier', async (req: AdminAuthRequest, res) =
       });
     }
 
+    const slotMap = getStudentSlotMapping(id);
     const stationMatrix = SERVER_CHALLENGES.map((def) => {
       const rec = outcomeMap.get(def.id);
+      const sourceId = slotMap.get(def.id) || def.id;
+      const contentDef = CHALLENGE_BY_ID[sourceId] || def;
       return {
         id: def.id,
+        sourceId,
         chapter: def.chapterNumber,
         obstacle: def.obstacleNumber,
-        title: def.title,
-        category: def.category,
+        title: contentDef.title,
+        category: contentDef.category,
         status: rec ? (rec.outcome as 'CORRECT' | 'INCORRECT') : 'PENDING',
         attemptsCount: rec?.attemptsCount ?? 0,
       };
@@ -726,7 +758,7 @@ adminGodRouter.get('/students/:id/dossier', async (req: AdminAuthRequest, res) =
 /* ============================================================================
  * 4. LIVE OPERATOR GOD-INTERVENTIONS (TELEPORT / FORCE-SOLVE / KICK / RESET)
  * ========================================================================== */
-adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, res) => {
+adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -741,6 +773,7 @@ adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, re
     const st = found[0];
 
     if (action === 'FORCE_KICK') {
+      await pauseStudentStopwatch(id, new Date());
       await db
         .update(sessions)
         .set({ status: 'REVOKED', connected: false })
@@ -776,6 +809,7 @@ adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, re
       await db.update(students).set({ isActive: nextActive }).where(eq(students.id, id));
 
       if (!nextActive) {
+        await pauseStudentStopwatch(id, new Date());
         await db
           .update(sessions)
           .set({ status: 'REVOKED', connected: false })
@@ -1043,7 +1077,7 @@ adminGodRouter.post('/students/:id/god-action', async (req: AdminAuthRequest, re
 /* ============================================================================
  * 4B. BATCH-WIDE MASS-OPS TACTICAL OVERRIDE
  * ========================================================================== */
-adminGodRouter.post('/batches/:batchId/god-bulk', async (req: AdminAuthRequest, res) => {
+adminGodRouter.post('/batches/:batchId/god-bulk', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
   try {
     const batchId = Number(req.params.batchId);
     if (!Number.isInteger(batchId) || batchId <= 0) {
@@ -1058,6 +1092,7 @@ adminGodRouter.post('/batches/:batchId/god-bulk', async (req: AdminAuthRequest, 
     const batchStudents = await db.select().from(students).where(eq(students.batchId, batchId));
 
     if (action === 'RECOVER_ALL') {
+      await pauseBatchStopwatches(batchId, new Date());
       await db
         .update(sessions)
         .set({ status: 'REVOKED', connected: false })
@@ -1084,6 +1119,7 @@ adminGodRouter.post('/batches/:batchId/god-bulk', async (req: AdminAuthRequest, 
     }
 
     if (action === 'KICK_ALL') {
+      await pauseBatchStopwatches(batchId, new Date());
       await db
         .update(sessions)
         .set({ status: 'REVOKED', connected: false })
@@ -1186,6 +1222,20 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
     const cmd = tokens[0].toLowerCase();
     const args = tokens.slice(1);
     const lines: Array<{ tone: 'info' | 'ok' | 'warn' | 'err' | 'accent'; text: string }> = [];
+    const isSuperAdmin = req.adminUser?.role === 'SUPER_ADMIN';
+
+    if (!isSuperAdmin && SUPER_ADMIN_ONLY_CLI_COMMANDS.has(cmd)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Super Admin clearance required.',
+        lines: [
+          {
+            tone: 'err',
+            text: `ACCESS DENIED: "${cmd}" requires SUPER_ADMIN clearance. Operator X-Ray & direct overrides are restricted to Super Admins.`,
+          },
+        ],
+      });
+    }
 
     const findStudentByCompId = async (compIdRaw: string) => {
       const compId = compIdRaw.trim().toUpperCase();
@@ -1195,24 +1245,34 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
 
     if (cmd === 'help' || cmd === '?') {
       lines.push(
-        { tone: 'accent', text: 'CHRONOSPHERE ROOT://CLI — AVAILABLE COMMANDS' },
+        {
+          tone: 'accent',
+          text: isSuperAdmin
+            ? 'CHRONOSPHERE ROOT://CLI — SUPER ADMIN CLEARANCE (UNRESTRICTED)'
+            : 'CHRONOSPHERE CLI — ADMIN CLEARANCE (X-RAY & OVERRIDES RESTRICTED)',
+        },
         { tone: 'info', text: '  status                               Live node heap, DB ping, SSE sockets, active batches' },
         { tone: 'info', text: '  scan online | scan stuck             List live operators or flag high-friction accounts' },
-        { tone: 'info', text: '  whois <COMP_ID>                      Deep dossier, access code & last 5 attempts' },
         { tone: 'info', text: '  hardest                              Top 8 stations by real failure rate across facility' },
         { tone: 'info', text: '  broadcast <msg> | alert <msg>        Push live COMMAND or ECHO_GLITCH banner to all students' },
-        { tone: 'info', text: '  solve <ID> <Q01|Q01-Q20|CH1|ALL>     Mark single, range, chapter, or all stations CORRECT' },
-        { tone: 'info', text: '  incorrect <ID> <Q01|Q01-Q20|CH1>     Mark single, range, or chapter stations INCORRECT (0 pts)' },
-        { tone: 'info', text: '  pending <ID> <Q01|Q01-Q20|CH1>       Revert station(s) back to PENDING (unsolved)' },
-        { tone: 'info', text: '  clear-fails <ID>                     Forgive wrong-attempt penalty counter (reset to 0)' },
-        { tone: 'info', text: '  cutscenes <ID>                       Unlock mandatory cutscenes CS01–CS05' },
-        { tone: 'info', text: '  finish <ID>                          Instant valid completion (100/100 + CS06)' },
-        { tone: 'info', text: '  freeze <ID> | unfreeze <ID>          Block or re-enable student login immediately' },
-        { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp operator live to Chapter 1–5' },
-        { tone: 'info', text: '  reset-progress <ID>                  Wipe student run back to clean Chapter 01 start' },
         { tone: 'info', text: '  start-batch <CODE> | close-batch <C> Start or close batch stopwatch immediately' },
         { tone: 'info', text: '  audit | clear                        View last 10 audit logs or clear CLI buffer' }
       );
+      if (isSuperAdmin) {
+        lines.push(
+          { tone: 'accent', text: '  [SUPER_ADMIN GOD COMMANDS]' },
+          { tone: 'info', text: '  whois <COMP_ID>                      Deep X-Ray dossier, access code & last 5 attempts' },
+          { tone: 'info', text: '  solve <ID> <Q01|Q01-Q20|CH1|ALL>     Mark single, range, chapter, or all stations CORRECT' },
+          { tone: 'info', text: '  incorrect <ID> <Q01|Q01-Q20|CH1>     Mark single, range, or chapter stations INCORRECT (0 pts)' },
+          { tone: 'info', text: '  pending <ID> <Q01|Q01-Q20|CH1>       Revert station(s) back to PENDING (unsolved)' },
+          { tone: 'info', text: '  clear-fails <ID>                     Forgive wrong-attempt penalty counter (reset to 0)' },
+          { tone: 'info', text: '  cutscenes <ID>                       Unlock mandatory cutscenes CS01–CS05' },
+          { tone: 'info', text: '  finish <ID>                          Instant valid completion (100/100 + CS06)' },
+          { tone: 'info', text: '  freeze <ID> | unfreeze <ID>          Block or re-enable student login immediately' },
+          { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp operator live to Chapter 1–5' },
+          { tone: 'info', text: '  reset-progress <ID>                  Wipe student run back to clean Chapter 01 start' }
+        );
+      }
       return res.json({ ok: true, lines });
     }
 
@@ -1415,6 +1475,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       if (!st) {
         return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
       }
+      await pauseStudentStopwatch(st.id, new Date());
       await db
         .update(sessions)
         .set({ status: 'REVOKED', connected: false })
@@ -1578,6 +1639,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       const nextActive = cmd === 'unfreeze';
       await db.update(students).set({ isActive: nextActive }).where(eq(students.id, st.id));
       if (!nextActive) {
+        await pauseStudentStopwatch(st.id, new Date());
         await db
           .update(sessions)
           .set({ status: 'REVOKED', connected: false })
@@ -1643,6 +1705,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           .update(sessions)
           .set({ status: 'ACTIVE', expiresAt: exp })
           .where(and(eq(sessions.batchId, batch.id), eq(sessions.status, 'WAITING')));
+        await startConnectedBatchStopwatches(batch.id, now);
       } else {
         const rows = await db
           .update(batches)
@@ -1650,6 +1713,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           .where(eq(batches.id, batch.id))
           .returning();
         updated = rows[0];
+        await pauseBatchStopwatches(batch.id, now);
         await db
           .update(sessions)
           .set({ status: 'EXPIRED', connected: false })

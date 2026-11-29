@@ -580,11 +580,11 @@ class SoundEngine {
   /**
    * Sci-fi non-TTS character vocal cadence blips (used in COMMS mode or when browser has no voices).
    */
-  private playSciFiCommsCadence(text: string, speaker: SpeechSpeaker, gen: number) {
+  private playSciFiCommsCadence(text: string, speaker: SpeechSpeaker, gen: number, onDone?: () => void) {
     const basePitch =
       speaker === 'ECHO' ? 210 : speaker === 'TEMI' ? 520 : speaker === 'MIRA' ? 390 : 310;
     const wave: OscillatorType = speaker === 'ECHO' ? 'sine' : speaker === 'TEMI' ? 'sine' : 'triangle';
-    const wordCount = Math.min(18, Math.max(4, text.split(/\s+/).length));
+    const wordCount = Math.min(22, Math.max(5, text.split(/\s+/).length));
 
     this.duckMusic(true);
     this.playCommsFrame(speaker, 'OPEN');
@@ -601,28 +601,39 @@ class SoundEngine {
       if (this.speechGen !== gen) return;
       this.playCommsFrame(speaker, 'CLOSE');
       this.duckMusic(false);
-    }, 160 + wordCount * 95);
+      onDone?.();
+    }, 180 + wordCount * 95);
   }
+
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
 
   /**
    * Dictate story & character dialogues (TEMI, ECHO, MIRA, SYSTEM) with natural voice ranking,
    * sentence-cadence phrasing, subtle comms framing, and automatic BGM ducking.
+   * Returns true if voice/comms playback was started (and will invoke onDone upon completion).
    * Strictly used for story dialogues — never called for puzzle questions.
    */
-  speakDialogue(text: string, speaker: SpeechSpeaker = 'SYSTEM') {
-    if (typeof window === 'undefined') return;
-    if (this.voiceMode === 'OFF') return;
+  speakDialogue(text: string, speaker: SpeechSpeaker = 'SYSTEM', onDone?: () => void): boolean {
+    if (typeof window === 'undefined') return false;
+    if (this.voiceMode === 'OFF') return false;
     const clean = text.replace(/\s+/g, ' ').trim();
-    if (!clean) return;
+    if (!clean) return false;
     const effectiveVol = Math.min(1, this.masterVol * Math.max(0.7, this.sfxVol));
-    if (effectiveVol <= 0.02) return;
+    if (effectiveVol <= 0.02) return false;
 
     this.stopSpeech();
     const gen = ++this.speechGen;
+    let doneFired = false;
+    const finishOnce = () => {
+      if (doneFired || this.speechGen !== gen) return;
+      doneFired = true;
+      this.activeUtterance = null;
+      onDone?.();
+    };
 
     if (this.voiceMode === 'COMMS' || !('speechSynthesis' in window)) {
-      this.playSciFiCommsCadence(clean, speaker, gen);
-      return;
+      this.playSciFiCommsCadence(clean, speaker, gen, finishOnce);
+      return true;
     }
 
     // Split into natural spoken sentences so browser TTS breathes instead of monotone dumping
@@ -630,7 +641,7 @@ class SoundEngine {
       .split(/(?<=[.!?—])\s+/)
       .map((s) => s.trim())
       .filter(Boolean);
-    if (chunks.length === 0) return;
+    if (chunks.length === 0) return false;
 
     const voice = this.pickNaturalVoice(speaker);
 
@@ -654,11 +665,13 @@ class SoundEngine {
         this.stopVoiceBed();
         this.playCommsFrame(speaker, 'CLOSE');
         this.duckMusic(false);
+        finishOnce();
         return;
       }
 
       try {
         const utter = new SpeechSynthesisUtterance(chunks[idx]);
+        this.activeUtterance = utter;
         utter.lang = voice?.lang || 'en-US';
         utter.volume = effectiveVol;
         // Subtle natural variation across sentences so delivery feels alive
@@ -674,21 +687,25 @@ class SoundEngine {
           if (this.speechGen !== gen) return;
           this.stopVoiceBed();
           this.duckMusic(false);
+          finishOnce();
         };
 
         window.speechSynthesis.speak(utter);
       } catch {
         this.stopVoiceBed();
         this.duckMusic(false);
+        finishOnce();
       }
     };
 
     // Tiny delay so the comms-open chime breathes cleanly before the first word
     this.speechChunkTimer = window.setTimeout(() => speakChunk(0), 90);
+    return true;
   }
 
   stopSpeech() {
     this.speechGen++;
+    this.activeUtterance = null;
     if (this.speechChunkTimer !== null) {
       clearTimeout(this.speechChunkTimer);
       this.speechChunkTimer = null;
@@ -1112,9 +1129,9 @@ class SoundEngine {
     this.lastFootstepMs = nowMs;
 
     const jitter = 0.92 + Math.random() * 0.16;
-    this.playTone(108 * jitter, 0.075, 'triangle', sprint ? 0.13 : 0.095);
-    this.playTone(230 * jitter, 0.04, 'sine', sprint ? 0.06 : 0.042);
-    this.playFilteredNoise(0.06, 920 * jitter, 2.0, sprint ? 0.115 : 0.08, 'bandpass');
+    this.playTone(108 * jitter, 0.075, 'triangle', sprint ? 0.19 : 0.14);
+    this.playTone(230 * jitter, 0.04, 'sine', sprint ? 0.09 : 0.065);
+    this.playFilteredNoise(0.06, 920 * jitter, 2.0, sprint ? 0.165 : 0.12, 'bandpass');
   }
 
   playUiClick() {

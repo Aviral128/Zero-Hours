@@ -5,11 +5,20 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { studentRouter } from './src/server/routes/studentRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
+import { ensureAdminRosterSeeded } from './src/server/adminRoster.ts';
+import { purgeInactiveAdminSessions } from './src/server/auth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
+  ensureAdminRosterSeeded().catch((err) => {
+    console.error('Admin roster bootstrap warning:', err);
+  });
+  const idleSweeper = setInterval(() => {
+    purgeInactiveAdminSessions().catch(() => {});
+  }, 60_000);
+  idleSweeper.unref?.();
   const app = express();
   const PORT = Number(process.env.PORT || 3000);
 

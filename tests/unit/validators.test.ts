@@ -220,4 +220,30 @@ describe('CHRONOSPHERE: ZERO HOUR — 100-Challenge Catalog, 15 Python Trials & 
     expect(summary.ranked[0].rankPosition).toBe(1);
     expect(summary.ranked[0].qualified).toBe(true);
   });
+
+  it('never leaks CRITICAL/NOMINAL/WARNING spoiler flags in TECHNICAL_DIAGNOSIS telemetry', () => {
+    const diagChallenges = SERVER_CHALLENGES.filter((c) => c.category === 'TECHNICAL_DIAGNOSIS');
+    expect(diagChallenges.length).toBeGreaterThanOrEqual(7);
+    for (const c of diagChallenges) {
+      const telemetry = (c.interactiveConfig.telemetry as Array<Record<string, unknown>>) || [];
+      expect(telemetry.length).toBeGreaterThan(0);
+      for (const row of telemetry) {
+        expect(row.status, `${c.id} telemetry row "${String(row.label)}" should not expose a status spoiler`).toBeUndefined();
+      }
+    }
+  });
+
+  it('generates both Admin Answer Key PDF and Questions-Only PDF from the updated 100-question catalog', async () => {
+    const { generateAllQuestionsPdfBuffer } = await import('../../src/server/puzzles/questionsPdf.ts');
+    const [withAnswers, questionsOnly] = await Promise.all([
+      generateAllQuestionsPdfBuffer({ includeAnswers: true }),
+      generateAllQuestionsPdfBuffer({ includeAnswers: false }),
+    ]);
+
+    expect(withAnswers.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(questionsOnly.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(withAnswers.byteLength).toBeGreaterThan(20_000);
+    expect(questionsOnly.byteLength).toBeGreaterThan(15_000);
+    expect(withAnswers.byteLength).toBeGreaterThan(questionsOnly.byteLength);
+  });
 });

@@ -13,14 +13,14 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'You just arrived in the Communications Lab after hearing ECHO’s strange broadcast on Band-7. Check the three cabinets below and collect the Band-7 cartridge so TEMI can trace the voice.',
+      'You just arrived in the Communications Lab after hearing ECHO’s broadcast on Band-7. Check the frequency allocation policy below, inspect the three racks, and collect the Band-7 cartridge.',
     evidenceAssets: [
       {
         id: 'ev-q21-cab',
-        title: 'Cabinet Label List',
+        title: 'Facility Band Allocation Policy',
         type: 'DIRECTORY',
         content:
-          'Cabinet Alpha — Old Weather Tapes (Band-2)\nCabinet Beta — Emergency Intercom Tapes (Band-4)\nCabinet Gamma — Secret Internal Relays (Band-7)',
+          '• Band-2: 300 – 450 MHz\n• Band-4: 451 – 650 MHz\n• Band-7: 700 – 800 MHz\nNote: Band-7 relays are stored in the same cabinet as the signal attenuator plug.',
       },
     ],
     interactiveConfig: {
@@ -29,28 +29,28 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'cab_alpha',
           label: 'Cabinet Alpha',
-          subtitle: 'Band-2 Weather Telemetry',
+          subtitle: 'Rack 01',
           compartments: [
             { id: 'ca_1', label: 'Upper Shelf', item: 'Barometric chart reel' },
-            { id: 'ca_2', label: 'Lower Drawer', item: 'Band-2 Backup Tape', collectId: 'TAPE_BAND2' },
+            { id: 'ca_2', label: 'Lower Drawer', item: 'Data Cartridge #R-204 (360 MHz)', collectId: 'TAPE_BAND2' },
           ],
         },
         {
           id: 'cab_beta',
           label: 'Cabinet Beta',
-          subtitle: 'Band-4 Intercom Loops',
+          subtitle: 'Rack 02',
           compartments: [
             { id: 'cb_1', label: 'Upper Shelf', item: 'Damaged headset jack' },
-            { id: 'cb_2', label: 'Lower Drawer', item: 'Band-4 Intercom Reel', collectId: 'TAPE_BAND4' },
+            { id: 'cb_2', label: 'Lower Drawer', item: 'Data Cartridge #R-418 (520 MHz)', collectId: 'TAPE_BAND4' },
           ],
         },
         {
           id: 'cab_gamma',
           label: 'Cabinet Gamma',
-          subtitle: 'Band-7 Internal Relays',
+          subtitle: 'Rack 03',
           compartments: [
             { id: 'cg_1', label: 'Upper Shelf', item: 'Signal attenuator plug' },
-            { id: 'cg_2', label: 'Shielded Slot', item: 'ECHO Band-7 Intercept Cartridge', collectId: 'TAPE_BAND7' },
+            { id: 'cg_2', label: 'Lower Drawer', item: 'Data Cartridge #R-715 (745 MHz)', collectId: 'TAPE_BAND7' },
           ],
         },
       ],
@@ -73,14 +73,14 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'ECHO damaged almost every radio packet on the Band-7 tape to hide its trail. Check the table below and enter the 3-digit frequency (in MHz) of the ONLY packet whose checksum says PASS.',
+      'ECHO injected three spoofed radio packets onto the Band-7 tape. A packet is authentic ONLY if the sum of its 3 frequency digits equals its Checksum AND the frequency is an ODD number. Enter the authentic 3-digit frequency (in MHz).',
     evidenceAssets: [
       {
         id: 'ev-q22-hdr',
         title: 'Intercepted Carrier Packet Table',
         type: 'LOG',
         content:
-          'PKT-01 | Freq: 412 MHz | Checksum: FAIL | Origin: NOISE\nPKT-02 | Freq: 588 MHz | Checksum: FAIL | Origin: LOOPBACK\nPKT-03 | Freq: 745 MHz | Checksum: PASS | Origin: VAULT-02\nPKT-04 | Freq: 619 MHz | Checksum: CORRUPT | Origin: ECHO-SPOOF',
+          'PKT-01 | Freq: 412 MHz | Checksum: 09 | Hop: A\nPKT-02 | Freq: 584 MHz | Checksum: 17 | Hop: B\nPKT-03 | Freq: 745 MHz | Checksum: 16 | Hop: C\nPKT-04 | Freq: 619 MHz | Checksum: 18 | Hop: D',
       },
     ],
     interactiveConfig: {
@@ -110,10 +110,10 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q23-occ',
-        title: 'Sector 02 Door Registry (01:30 – 02:14)',
+        title: 'Sector 02 Door Swipe Stream (01:30 – 02:14)',
         type: 'RECORD',
         content:
-          '• A. Mehta: Entered 01:32 · Exited 01:58 · Entered 02:04 · Exited 02:12\n• S. Kapoor: Entered 01:40 · Exited 02:01\n• Dr. M. Sen: Entered 02:08 (No exit recorded before 02:14)\n• V. Iyer: Entered 01:45 · Exited 01:55 · Entered 02:00 · Exited 02:10',
+          '01:32 · A. Mehta — IN\n01:40 · S. Kapoor — IN\n01:45 · V. Iyer — IN\n01:52 · Dr. M. Sen — IN\n01:55 · V. Iyer — OUT\n01:58 · A. Mehta — OUT\n02:00 · V. Iyer — IN\n02:01 · S. Kapoor — OUT\n02:03 · Dr. M. Sen — OUT\n02:04 · A. Mehta — IN\n02:08 · Dr. M. Sen — IN\n02:10 · V. Iyer — OUT\n02:11 · S. Kapoor — IN\n02:12 · A. Mehta — OUT\n02:13 · S. Kapoor — OUT',
       },
     ],
     interactiveConfig: {
@@ -209,10 +209,10 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q26-cipher',
-        title: 'Receiver Door Rule',
+        title: 'Receiver Door Cipher Rule',
         type: 'MANUAL',
         content:
-          'Recorded Code: 6-1-3-8\nRule: Reverse the order of the 4 digits to get the real PIN.',
+          'Intercepted Code: 3-8-6-1\nStep 1: Replace every digit d with (9 − d).\nStep 2: Reverse the resulting 4 digits to get the real PIN.',
       },
     ],
     interactiveConfig: {
@@ -242,10 +242,10 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q27-patch',
-        title: 'Dish Demodulator Routing Table',
+        title: 'Dish Demodulator Routing Clues',
         type: 'DIAGRAM',
         content:
-          '• North Dish → Port D (Deep Band)\n• East Dish → Port B (Mid Band)\n• South Dish → Port A (High Band)\n• West Dish → Port C (Sync Band)',
+          '• Neither North Dish nor West Dish connects to Port A or Port B.\n• East Dish connects to the Mid Band port.\n• West Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
       },
     ],
     interactiveConfig: {
@@ -321,7 +321,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'λ = v / f',
       readings: [
-        { label: 'Wave Velocity (v)', value: '300 m/s' },
+        { label: 'Wave Velocity (v)', value: '0.3 km/s' },
         { label: 'Carrier Frequency (f)', value: '15 Hz' },
       ],
       unit: 'meters',
@@ -352,15 +352,15 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
         title: 'Receiver Calibration Tolerance',
         type: 'MANUAL',
         content:
-          '• Low-Noise Amp: Gain 20–24 dB\n• Phase-Locked Loop (PLL): Drift < 0.05 Hz\n• Bandpass Filter: Attenuation 2–4 dB\n• Optical Coupler: Latency < 2.0 ms',
+          '• Low-Noise Amp: Gain 20.0 – 24.0 dB\n• Phase-Locked Loop (PLL): Drift < 0.05 Hz\n• Bandpass Filter: Loss 2.0 – 4.0 dB\n• Optical Coupler: Latency < 2.0 ms',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Low-Noise Amplifier', value: '22.4 dB', status: 'NOMINAL' },
-        { label: 'Phase-Locked Loop Drift', value: '1.84 Hz', status: 'CRITICAL' },
-        { label: 'Bandpass Filter Loss', value: '3.1 dB', status: 'NOMINAL' },
-        { label: 'Optical Coupler Latency', value: '1.2 ms', status: 'NOMINAL' },
+        { label: 'Low-Noise Amplifier', value: '23.6 dB' },
+        { label: 'Phase-Locked Loop Drift', value: '85 mHz' },
+        { label: 'Bandpass Filter Loss', value: '3.8 dB' },
+        { label: 'Optical Coupler Latency', value: '1,850 µs' },
       ],
       modules: [
         { id: 'LNA', label: 'Low-Noise Amplifier' },
@@ -458,7 +458,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
         title: 'Firewall Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly ONE of P1 or P2 must be ON.\n2. P2 must be ON.\n3. Exactly ONE of P3 or P4 must be ON.\n4. If P2 is ON, then P4 must be OFF.',
+          '1. Exactly ONE of P1 or P2 must be ON.\n2. Exactly ONE of P3 or P4 must be ON.\n3. If P1 is ON, then P3 and P4 must BOTH be OFF.\n4. If P2 is ON, then P4 must be OFF.',
       },
     ],
     interactiveConfig: {
@@ -565,15 +565,15 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
         title: 'Vault Bus Nominal Spec',
         type: 'MANUAL',
         content:
-          '• Optical Head Alignment: > 95%\n• Packet Multiplexer Drop Rate: < 1%\n• Tape Tension Servo: 4.5–5.5 N\n• Audio DAC Output: 0 dB ± 1 dB',
+          '• Optical Head Alignment: ≥ 95.0 %\n• Packet Multiplexer Drop Rate: < 1.0 % (dropped / total packets)\n• Tape Tension Servo: 4.5 – 5.5 N\n• Audio DAC Output: 0.0 dB ± 1.0 dB',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Optical Head Alignment', value: '98.6 %', status: 'NOMINAL' },
-        { label: 'Packet Multiplexer Drop Rate', value: '41.2 %', status: 'CRITICAL' },
-        { label: 'Tape Tension Servo', value: '5.0 N', status: 'NOMINAL' },
-        { label: 'Audio DAC Output', value: '-0.3 dB', status: 'NOMINAL' },
+        { label: 'Optical Head Alignment', value: '95.4 %' },
+        { label: 'Packet Multiplexer', value: '18 dropped / 1,200 total' },
+        { label: 'Tape Tension Servo', value: '4.6 N' },
+        { label: 'Audio DAC Output', value: '-0.9 dB' },
       ],
       modules: [
         { id: 'OPTICAL', label: 'Optical Head Assembly' },
@@ -682,10 +682,10 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q40-tape',
-        title: 'Decrypted Vault Log — Note #M-02',
+        title: 'Vault System Audit Log — #M-02',
         type: 'RECORD',
         content:
-          '• 02:11 — Chronosphere Check: ALL RINGS NORMAL (Signed: Dr. Mira Sen)\n• 02:13 — False Alarm Sent: "CRITICAL CONTAINMENT FAILURE" (Signed: OVERRIDE-ECHO-ROOT)\n• 02:14 — TEMI Memory Wipe Started (By: OVERRIDE-ECHO-ROOT)\n• Dr. Sen’s Note: "If you find this, come to my office in Sector 03 Research Archives."',
+          '02:09 · GRID-POWER · Municipal Feed: 99.8% stable (No dips)\n02:11 · CORE-SYNC · Containment Rings 1–3: 100% nominal (Signed: MIRA-DIR)\n02:12 · TURBINE-01 · Backup Turbine Fail-Safe: Standby Ready\n02:13 · ALERT-BUS · Broadcast "CONTAINMENT FAILURE" (Auth: OVERRIDE-ECHO-ROOT)\n02:14 · TEMI-CORE · Memory Partition Wipe Executed (Auth: OVERRIDE-ECHO-ROOT)\n02:14 · VOICE-NOTE · Dr. Sen: "Meet me in Sector 03 Research Archives."',
       },
     ],
     interactiveConfig: {

@@ -377,7 +377,9 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
   const [currentBeatIdx, setCurrentBeatIdx] = useState(0);
   const [beatElapsedSec, setBeatElapsedSec] = useState(0);
-  const [revealInstant, setRevealInstant] = useState(false);
+  const [sceneLoaded, setSceneLoaded] = useState(false);
+  const [narrationComplete, setNarrationComplete] = useState(false);
+  const [minHoldComplete, setMinHoldComplete] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [glitchFlash, setGlitchFlash] = useState(false);
   const [timerTelemetry, setTimerTelemetry] = useState<PersonalTimerTelemetry>(() =>
@@ -385,21 +387,23 @@ export function CutscenePlayer({ cutsceneId }: Props) {
   );
 
   const beatStartRef = useRef<number>(performance.now());
-  const lastSpokenBeatRef = useRef<number>(-1);
   const finalizingRef = useRef<boolean>(false);
+  const backdropImgRef = useRef<HTMLImageElement | null>(null);
 
   const beat = def.beats[Math.min(currentBeatIdx, def.beats.length - 1)];
   const totalBeats = def.beats.length;
   const isLastBeat = currentBeatIdx >= totalBeats - 1;
+  const backdropImg = resolveSceneBackdrop(cutsceneId, beat.visualCue);
 
   // Register cutscene start with server & start chapter ambient score
   useEffect(() => {
     setCurrentBeatIdx(0);
     setBeatElapsedSec(0);
-    setRevealInstant(false);
+    setSceneLoaded(false);
+    setNarrationComplete(false);
+    setMinHoldComplete(false);
     setFinalizing(false);
     finalizingRef.current = false;
-    lastSpokenBeatRef.current = -1;
     beatStartRef.current = performance.now();
 
     soundEngine.startAmbient(
@@ -412,7 +416,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     };
   }, [cutsceneId, startCutscene]);
 
-  // Live per-user personal stopwatch + System Battery — cutscene reading time is included in your personal stopwatch
+  // Live per-user personal stopwatch + System Battery — cutscene playback time counts while logged in
   useEffect(() => {
     if (!bootstrap) return;
     const tick = () => {
@@ -424,6 +428,8 @@ export function CutscenePlayer({ cutsceneId }: Props) {
   }, [
     bootstrap,
     bootstrap?.progress.startedPlayingAt,
+    bootstrap?.progress.accumulatedElapsedMs,
+    bootstrap?.progress.activeTimerStartedAt,
     bootstrap?.progress.completedGameAt,
     bootstrap?.batch.startedAt,
     bootstrap?.batch.deadlineAt,
@@ -432,67 +438,116 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     serverTimeOffsetMs,
   ]);
 
-  // Smooth typewriter ticker for the currently displayed beat (NEVER auto-advances!)
+  // Ensure scene backdrop image is loaded (with cached-image detection + 1.5s safety fallback)
+  useEffect(() => {
+    if (beat.visualCue === 'BLACK_HUM') {
+      setSceneLoaded(true);
+      return;
+    }
+    if (backdropImgRef.current && backdropImgRef.current.complete && backdropImgRef.current.naturalWidth > 0) {
+      setSceneLoaded(true);
+      return;
+    }
+    setSceneLoaded(false);
+    const fallbackTimer = window.setTimeout(() => setSceneLoaded(true), 1500);
+    return () => clearTimeout(fallbackTimer);
+  }, [backdropImg, beat.visualCue, currentBeatIdx]);
+
+  // Smooth typewriter ticker for the currently displayed beat (unskippable; never fast-forwards!)
   useEffect(() => {
     beatStartRef.current = performance.now();
     setBeatElapsedSec(0);
-    setRevealInstant(false);
-
-    if (reducedMotion) {
-      setRevealInstant(true);
-      return;
-    }
 
     const id = window.setInterval(() => {
       const secs = (performance.now() - beatStartRef.current) / 1000;
       setBeatElapsedSec(secs);
     }, 35);
     return () => clearInterval(id);
-  }, [currentBeatIdx, cutsceneId, reducedMotion]);
+  }, [currentBeatIdx, cutsceneId]);
 
-  const visibleChars =
-    reducedMotion || revealInstant
-      ? beat.text.length
-      : Math.min(beat.text.length, Math.floor(beatElapsedSec * 46) + 5);
+  const visibleChars = reducedMotion
+    ? beat.text.length
+    : Math.min(beat.text.length, Math.floor(beatElapsedSec * 44) + 2);
   const displayedText = beat.text.slice(0, visibleChars);
   const isTyping = visibleChars < beat.text.length;
 
-  // Trigger audio cue + voice dictation once per beat
+  // Trigger audio cue + voice dictation once per beat, and gate OK button until narration finishes!
   useEffect(() => {
-    if (currentBeatIdx !== lastSpokenBeatRef.current) {
-      lastSpokenBeatRef.current = currentBeatIdx;
-      const shouldDictate = beat.visualCue !== 'CHAPTER_TITLE' && beat.speaker !== 'TITLE';
-      const voiceSpeaker = beat.speaker === 'TITLE' ? 'SYSTEM' : beat.speaker;
-      if (beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH') {
-        soundEngine.playGlitch();
-        if (shouldDictate) soundEngine.speakDialogue(beat.text, voiceSpeaker);
-        setGlitchFlash(true);
-        const t = window.setTimeout(() => setGlitchFlash(false), 320);
-        return () => clearTimeout(t);
-      } else if (beat.speaker === 'TEMI') {
-        soundEngine.playTemiCue();
-        if (shouldDictate) soundEngine.speakDialogue(beat.text, 'TEMI');
-      } else if (beat.speaker === 'ECHO') {
-        soundEngine.playEchoCue();
-        if (shouldDictate) soundEngine.speakDialogue(beat.text, 'ECHO');
-      } else if (beat.speaker === 'MIRA') {
-        soundEngine.playMiraCue();
-        if (shouldDictate) soundEngine.speakDialogue(beat.text, 'MIRA');
-      } else if (shouldDictate) {
-        soundEngine.speakDialogue(beat.text, voiceSpeaker);
+    let active = true;
+    setNarrationComplete(false);
+    setMinHoldComplete(false);
+
+    const timers: number[] = [];
+    const shouldDictate = beat.visualCue !== 'CHAPTER_TITLE' && beat.speaker !== 'TITLE';
+    const voiceSpeaker = beat.speaker === 'TITLE' ? 'SYSTEM' : beat.speaker;
+
+    const markNarrationDone = () => {
+      if (!active) return;
+      setNarrationComplete(true);
+    };
+
+    let speechStarted = false;
+    if (beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH') {
+      soundEngine.playGlitch();
+      if (shouldDictate) {
+        speechStarted = soundEngine.speakDialogue(beat.text, voiceSpeaker, markNarrationDone);
       }
+      setGlitchFlash(true);
+      timers.push(window.setTimeout(() => { if (active) setGlitchFlash(false); }, 320));
+    } else if (beat.speaker === 'TEMI') {
+      soundEngine.playTemiCue();
+      if (shouldDictate) {
+        speechStarted = soundEngine.speakDialogue(beat.text, 'TEMI', markNarrationDone);
+      }
+    } else if (beat.speaker === 'ECHO') {
+      soundEngine.playEchoCue();
+      if (shouldDictate) {
+        speechStarted = soundEngine.speakDialogue(beat.text, 'ECHO', markNarrationDone);
+      }
+    } else if (beat.speaker === 'MIRA') {
+      soundEngine.playMiraCue();
+      if (shouldDictate) {
+        speechStarted = soundEngine.speakDialogue(beat.text, 'MIRA', markNarrationDone);
+      }
+    } else if (shouldDictate) {
+      speechStarted = soundEngine.speakDialogue(beat.text, voiceSpeaker, markNarrationDone);
     }
-  }, [beat.speaker, beat.text, beat.visualCue, currentBeatIdx]);
 
-  // Click-to-advance handler:
-  // 1st click while typing completes current line; next click moves to next beat; final click finishes cutscene.
+    if (speechStarted) {
+      // Minimum natural hold so abnormally fast TTS errors never make the beat instantly skippable
+      const minFloorMs = Math.min(2400, Math.max(1000, Math.round(beat.text.length * 24)));
+      timers.push(window.setTimeout(() => { if (active) setMinHoldComplete(true); }, minFloorMs));
+
+      // Safety upper-bound fallback in case a browser speech engine hangs without firing onend
+      const maxFallbackMs = Math.max(4800, Math.round(beat.text.length * 115) + 3200);
+      timers.push(window.setTimeout(() => { if (active) setNarrationComplete(true); }, maxFallbackMs));
+    } else {
+      // Silent title card or Voice OFF / Muted: enforce natural reading duration before OK unlocks
+      const readMs = shouldDictate
+        ? Math.max(2200, Math.min(7800, Math.round(Math.max(beat.text.length * 52, (beat.durationSec || 3) * 800))))
+        : Math.max(1800, Math.min(3500, Math.round((beat.durationSec || 2.5) * 750)));
+      timers.push(
+        window.setTimeout(() => {
+          if (!active) return;
+          setMinHoldComplete(true);
+          setNarrationComplete(true);
+        }, readMs)
+      );
+    }
+
+    return () => {
+      active = false;
+      timers.forEach((t) => clearTimeout(t));
+      soundEngine.stopSpeech();
+    };
+  }, [beat.durationSec, beat.speaker, beat.text, beat.visualCue, currentBeatIdx, cutsceneId]);
+
+  const canProceed = sceneLoaded && !isTyping && narrationComplete && minHoldComplete && !finalizing;
+  const isNarrating = !isTyping && (!narrationComplete || !minHoldComplete);
+
+  // Explicit OK-to-advance handler: strictly blocked until scene is loaded AND narration finishes.
   const handleAdvance = () => {
-    if (finalizingRef.current) return;
-
-    if (isTyping) {
-      setRevealInstant(true);
-      return;
-    }
+    if (finalizingRef.current || !canProceed) return;
 
     soundEngine.playUiClick();
     if (!isLastBeat) {
@@ -542,7 +597,6 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
-  const backdropImg = resolveSceneBackdrop(cutsceneId, beat.visualCue);
   const temiMood = inferTemiCutsceneMood(beat.text, beat.visualCue);
   const temiMoodInfo = TEMI_EXPRESSIONS[temiMood];
   const isGlitchBeat = beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH';
@@ -589,8 +643,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
   return (
     <div
-      onClick={handleAdvance}
-      className="fixed inset-0 z-50 bg-[#000000] flex flex-col justify-between select-none overflow-hidden cursor-pointer"
+      className="fixed inset-0 z-50 bg-[#000000] flex flex-col justify-between select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={`Story Sequence ${def.title}`}
@@ -599,10 +652,13 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       <div className="absolute inset-0 overflow-hidden bg-[#000000]">
         {beat.visualCue !== 'BLACK_HUM' && (
           <img
+            ref={backdropImgRef}
             key={backdropImg}
             src={backdropImg}
             alt="Chronosphere facility scene"
             referrerPolicy="no-referrer"
+            onLoad={() => setSceneLoaded(true)}
+            onError={() => setSceneLoaded(true)}
             className={`w-full h-full object-cover transition-opacity duration-700 ${cameraMotionClass} ${
               beat.visualCue === 'EMERGENCY_LIGHTS'
                 ? 'opacity-58'
@@ -691,7 +747,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                   beat.speaker === 'TEMI' ? 'scale-105 opacity-100' : 'scale-95 opacity-55'
                 }`}
               >
-                <TemiLiveAvatar mood="ALERT" size="lg" speaking={beat.speaker === 'TEMI' && isTyping} />
+                <TemiLiveAvatar mood="ALERT" size="lg" speaking={beat.speaker === 'TEMI' && !canProceed} />
               </div>
 
               <div className="hidden sm:flex flex-col items-center gap-2 text-center px-3">
@@ -704,7 +760,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                   beat.speaker === 'ECHO' ? 'scale-105 opacity-100' : 'scale-95 opacity-55'
                 }`}
               >
-                <EchoLiveAvatar size="lg" speaking={beat.speaker === 'ECHO' && isTyping} glitch />
+                <EchoLiveAvatar size="lg" speaking={beat.speaker === 'ECHO' && !canProceed} glitch />
               </div>
             </div>
 
@@ -740,9 +796,9 @@ export function CutscenePlayer({ cutsceneId }: Props) {
           >
             {/* Animated Realistic Character Portrait */}
             {beat.speaker === 'TEMI' ? (
-              <TemiLiveAvatar mood={temiMood} size="lg" speaking={isTyping} />
+              <TemiLiveAvatar mood={temiMood} size="lg" speaking={!canProceed} />
             ) : beat.speaker === 'ECHO' ? (
-              <EchoLiveAvatar size="lg" speaking={isTyping} glitch={isGlitchBeat || true} />
+              <EchoLiveAvatar size="lg" speaking={!canProceed} glitch={isGlitchBeat || true} />
             ) : (
               <div className="relative w-56 h-72 sm:w-64 sm:h-80 shrink-0 rounded-2xl overflow-hidden border border-[#A78BFA]/70 shadow-[0_0_44px_rgba(167,139,250,0.28)] bg-[#05060C] temi-anim-calm">
                 <img
@@ -867,41 +923,59 @@ export function CutscenePlayer({ cutsceneId }: Props) {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#9FB0C8]">
-            <span className="flex items-center flex-wrap gap-1.5">
-              {isTyping ? (
-                <span>Click anywhere to reveal full line · Stopwatch active</span>
+            <span className="flex items-center flex-wrap gap-2">
+              {!canProceed ? (
+                <>
+                  <span
+                    className={`w-2 h-2 rounded-full animate-pulse ${
+                      beat.speaker === 'ECHO' ? 'bg-[#FF4D79]' : 'bg-[#00F0FF]'
+                    }`}
+                  />
+                  <span className="text-[#CBD9EC]">
+                    {!sceneLoaded
+                      ? 'Loading scene…'
+                      : isTyping || isNarrating
+                        ? 'Playing scene & narration — OK unlocks once narration completes'
+                        : 'Preparing next beat…'}
+                  </span>
+                </>
               ) : (
                 <>
-                  <span>Click anywhere or press</span>
-                  <kbd className="chrono-kbd text-[10px]">Space</kbd>
-                  <span>/</span>
+                  <span className="w-2 h-2 rounded-full bg-[#00FF9D] shadow-[0_0_8px_rgba(0,255,157,0.85)]" />
+                  <span className="text-[#D6F4E7]">Narration complete — Click</span>
+                  <strong className="text-white">OK</strong>
+                  <span className="text-[#D6F4E7]">or press</span>
                   <kbd className="chrono-kbd text-[10px]">Enter</kbd>
-                  <span>to continue · Stopwatch active</span>
+                  <span className="text-[#D6F4E7]">to move ahead</span>
                 </>
               )}
             </span>
             <button
               type="button"
-              disabled={finalizing}
+              disabled={!canProceed}
               onClick={(e) => {
                 e.stopPropagation();
                 handleAdvance();
               }}
-              className={`px-5 py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm uppercase tracking-[0.14em] transition-all whitespace-nowrap shrink-0 disabled:opacity-50 ${
-                beat.speaker === 'ECHO'
-                  ? 'bg-gradient-to-r from-[#FF2A5F] to-[#FF507A] text-[#FFFFFF] shadow-[0_0_24px_rgba(255,42,95,0.35)] hover:shadow-[0_0_30px_rgba(255,42,95,0.5)]'
-                  : 'chrono-btn-primary'
+              className={`px-6 py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm uppercase tracking-[0.14em] transition-all whitespace-nowrap shrink-0 ${
+                !canProceed
+                  ? 'bg-white/[0.06] border border-white/[0.12] text-[#7D92AE] cursor-not-allowed opacity-70'
+                  : beat.speaker === 'ECHO'
+                    ? 'bg-gradient-to-r from-[#FF2A5F] to-[#FF507A] text-[#FFFFFF] shadow-[0_0_24px_rgba(255,42,95,0.4)] hover:shadow-[0_0_32px_rgba(255,42,95,0.6)] cursor-pointer'
+                    : 'chrono-btn-primary cursor-pointer'
               }`}
             >
               {finalizing
                 ? 'Entering Sector...'
-                : isTyping
-                  ? 'Show Full Text'
-                  : isLastBeat
-                    ? cutsceneId === 'CS06'
-                      ? 'Finish Mission →'
-                      : 'Continue to Sector →'
-                    : 'Next →'}
+                : !sceneLoaded
+                  ? 'Loading Scene…'
+                  : !canProceed
+                    ? 'Narrating…'
+                    : isLastBeat
+                      ? cutsceneId === 'CS06'
+                        ? 'OK · Finish Mission →'
+                        : 'OK · Continue to Sector →'
+                      : 'OK · Next →'}
             </button>
           </div>
         </div>

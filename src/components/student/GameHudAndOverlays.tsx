@@ -5,11 +5,12 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Film,
   KeyRound,
   Keyboard,
-  Layers,
   LogOut,
   Map as MapIcon,
   Maximize2,
@@ -233,6 +234,8 @@ export function GameWorkspace() {
   }, [
     bootstrap,
     bootstrap?.progress.startedPlayingAt,
+    bootstrap?.progress.accumulatedElapsedMs,
+    bootstrap?.progress.activeTimerStartedAt,
     bootstrap?.progress.completedGameAt,
     bootstrap?.batch.startedAt,
     bootstrap?.batch.deadlineAt,
@@ -1150,477 +1153,464 @@ export function EvidenceJournalDrawer() {
   );
 }
 
-type RulesTabId = 'ALL' | 'STRUCTURE' | 'SCORING' | 'RANKING' | 'INTEGRITY' | 'CONTROLS';
-
-const RULES_SECTORS = [
-  { code: 'SECTOR 01', name: 'Engineering Wing', range: 'Q01 – Q20', obstacles: 'Obstacles 1 – 4', focus: 'Entrance access, power distribution, security corridor, and sector elevator.' },
-  { code: 'SECTOR 02', name: 'Communications Laboratory', range: 'Q21 – Q40', obstacles: 'Obstacles 5 – 8', focus: 'Signal arrays, transmission logs, cipher relays, and tracing ECHO.' },
-  { code: 'SECTOR 03', name: 'Research Archives', range: 'Q41 – Q60', obstacles: 'Obstacles 9 – 12', focus: 'Dr. Mira Sen’s records, forensic data recovery, and TEMI’s memory core.' },
-  { code: 'SECTOR 04', name: 'Temporal Sector', range: 'Q61 – Q80', obstacles: 'Obstacles 13 – 16', focus: 'Chrono-chamber physics, paradox reconciliation, and timing anomalies.' },
-  { code: 'SECTOR 05', name: 'Central Chronosphere Chamber', range: 'Q81 – Q100', obstacles: 'Obstacles 17 – 20', focus: 'Core stabilization, final override sequence, and Final Protocol (Q100).' },
+const RULE_BOOK_SPREADS = [
+  {
+    id: 0,
+    tab: '1. Mission',
+    leftPageNum: '01',
+    rightPageNum: '02',
+  },
+  {
+    id: 1,
+    tab: '2. Scoring',
+    leftPageNum: '03',
+    rightPageNum: '04',
+  },
+  {
+    id: 2,
+    tab: '3. Rules & Keys',
+    leftPageNum: '05',
+    rightPageNum: '06',
+  },
 ] as const;
 
 function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
   const screen = useGameStore((s) => s.screen);
   const setScreen = useGameStore((s) => s.setScreen);
   const bootstrap = useGameStore((s) => s.bootstrap);
-  const [activeTab, setActiveTab] = useState<RulesTabId>('ALL');
+  const [spreadIdx, setSpreadIdx] = useState(0);
+
+  const totalSpreads = RULE_BOOK_SPREADS.length;
+  const current = RULE_BOOK_SPREADS[spreadIdx];
+
+  const goPrev = useCallback(() => {
+    setSpreadIdx((i) => {
+      if (i > 0) {
+        soundEngine.playUiClick();
+        return i - 1;
+      }
+      return i;
+    });
+  }, []);
+
+  const goNext = useCallback(() => {
+    setSpreadIdx((i) => {
+      if (i < totalSpreads - 1) {
+        soundEngine.playUiClick();
+        return i + 1;
+      }
+      return i;
+    });
+  }, [totalSpreads]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
-  const showSection = (tab: Exclude<RulesTabId, 'ALL'>) => activeTab === 'ALL' || activeTab === tab;
-
-  const tabs: Array<{ id: RulesTabId; label: string }> = [
-    { id: 'ALL', label: 'All Rules' },
-    { id: 'STRUCTURE', label: 'Mission & Sectors' },
-    { id: 'SCORING', label: 'Timing & Scoring' },
-    { id: 'RANKING', label: 'Ranking & Top 72' },
-    { id: 'INTEGRITY', label: 'Fair Play & Recovery' },
-    { id: 'CONTROLS', label: 'Controls' },
-  ];
+  }, [onClose, goNext, goPrev]);
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#020408]/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-[#010308]/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="rules-modal-title"
+      aria-labelledby="rules-book-title"
       onClick={onClose}
     >
+      {/* Hardcover Book Shell */}
       <div
-        className="w-full max-w-4xl max-h-[92vh] chrono-glass rounded-2xl overflow-hidden flex flex-col modal-pop-in border border-[#00F0FF]/35 shadow-[0_32px_90px_rgba(0,0,0,0.92)]"
+        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col modal-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Accent Bar */}
-        <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/80 to-transparent shrink-0" />
-
-        {/* Sticky Modal Header */}
-        <div className="px-6 sm:px-8 pt-6 pb-4 border-b border-white/[0.08] bg-[#04070E]/90 shrink-0 space-y-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="font-mono text-[11px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
-                MVA Chronosphere · Zero Hour · Official Protocol
-              </div>
-              <div className="flex items-center gap-2.5">
-                <BookOpen className="w-6 h-6 text-[#00F0FF] shrink-0" />
-                <h2 id="rules-modal-title" className="font-display text-2xl sm:text-3xl font-bold text-[#FFFFFF]">
-                  Competition Rules &amp; Mission Briefing
-                </h2>
-              </div>
-              <p className="text-sm text-[#B8C7DC]">
-                Read every section carefully before entering the facility. All scoring, timing, and progress are strictly enforced on the official competition server.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.08] transition-colors shrink-0"
-              aria-label="Close competition rules"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* At-a-Glance Official Parameters Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {(
-              [
-                ['5 SECTORS', '20 Rooms / Obstacles', '#00F0FF'],
-                [`${TOTAL_CHALLENGES} STATIONS`, 'Python, Logic, Physics & More', '#00FF9D'],
-                ['6 CUTSCENES', 'Mandatory · Unskippable', '#F59E0B'],
-                ['TOP 72', 'Phase Two Qualification', '#00F0FF'],
-              ] as const
-            ).map(([metric, sub, color]) => (
-              <div key={metric} className="chrono-glass-well rounded-xl px-3.5 py-2.5 border border-white/[0.07]">
-                <div className="font-mono text-sm sm:text-base font-bold tabular-nums" style={{ color }}>
-                  {metric}
-                </div>
-                <div className="text-[11px] sm:text-xs text-[#C6D5E8] mt-0.5 leading-snug">{sub}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* Section Filter Bar */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Rule sections">
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
+        {/* Top Bookmark Tabs sticking out of book pages */}
+        <div className="flex items-end justify-between gap-2 px-4 sm:px-7">
+          <div className="flex items-end gap-1.5">
+            {RULE_BOOK_SPREADS.map((sp, idx) => {
+              const active = idx === spreadIdx;
               return (
                 <button
-                  key={tab.id}
+                  key={sp.tab}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
                   onClick={() => {
                     soundEngine.playUiClick();
-                    setActiveTab(tab.id);
+                    setSpreadIdx(idx);
                   }}
-                  className={`px-3.5 py-2 rounded-lg font-mono text-xs font-bold tracking-wide transition-all whitespace-nowrap shrink-0 border ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-t-xl font-mono text-[11px] sm:text-xs font-bold tracking-wide transition-all border-t border-x ${
                     active
-                      ? 'bg-[#00F0FF] text-[#02070C] border-[#00F0FF] shadow-[0_0_16px_rgba(0,240,255,0.28)]'
-                      : 'bg-[#080E1A] text-[#A9BCD4] border-white/[0.08] hover:text-[#FFFFFF] hover:border-[#00F0FF]/45'
+                      ? 'bg-[#0C1424] text-[#00F0FF] border-[#00F0FF]/55 -mb-[1px] z-10 shadow-[0_-6px_18px_rgba(0,240,255,0.16)]'
+                      : 'bg-[#060A13]/90 text-[#8FA4BE] border-white/[0.1] hover:text-white hover:bg-[#0A111F]'
                   }`}
                 >
-                  {tab.label}
+                  {sp.tab}
                 </button>
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="mb-1.5 p-2 rounded-lg bg-[#080E1A]/90 border border-white/[0.12] text-[#B8C4D4] hover:text-white hover:border-[#00F0FF]/60 transition-colors"
+            aria-label="Close rule book"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Scrollable Detailed Rules Content */}
-        <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-6 space-y-6 text-sm sm:text-[15px] text-[#DCE6F4] leading-relaxed">
-          {/* SECTION 01: MISSION STRUCTURE & 5 SECTORS */}
-          {showSection('STRUCTURE') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-white/[0.08]">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <Layers className="w-5 h-5 text-[#00F0FF] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#00F0FF]">SECTION 01</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Mission Structure &amp; Five-Sector Facility
-                  </h3>
-                </div>
-              </div>
+        {/* Outer Leather-Obsidian Book Binding */}
+        <div className="relative rounded-2xl p-2 sm:p-2.5 bg-gradient-to-b from-[#172338] via-[#0B1220] to-[#080D18] border border-[#00F0FF]/35 shadow-[0_30px_90px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden">
+          {/* Gilded Top Bookmark Ribbon */}
+          <div
+            className="pointer-events-none hidden sm:block absolute top-0 right-12 w-5 h-11 bg-gradient-to-b from-[#00F0FF] to-[#0099B8] opacity-85 z-20"
+            style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%)' }}
+            aria-hidden="true"
+          />
 
-              <p className="text-[#D4E0EE]">
-                You are an operator investigating the subterranean Chronosphere research facility alongside <strong className="text-white">TEMI</strong> while countering the rogue intelligence <strong className="text-[#FF6B8E]">ECHO</strong>. The competition spans <strong className="text-white">5 sequential sectors</strong> containing <strong className="text-white">20 sealed rooms (obstacles)</strong> and <strong className="text-white">{TOTAL_CHALLENGES} interactive challenge stations</strong>.
-              </p>
+          {/* Open Book Inner Pages Container (with stacked page edges) */}
+          <div className="relative rounded-xl bg-[#0A111F] border border-white/[0.12] shadow-[inset_8px_0_16px_rgba(0,0,0,0.55),inset_-8px_0_16px_rgba(0,0,0,0.55)] overflow-y-auto max-h-[70vh]">
+            {/* Central Book Spine Seam (visible on md+ facing pages) */}
+            <div
+              className="pointer-events-none hidden md:block absolute inset-y-0 left-1/2 -translate-x-1/2 w-10 bg-gradient-to-r from-transparent via-[#02050B]/95 to-transparent z-10"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none hidden md:block absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-white/[0.12] z-10"
+              aria-hidden="true"
+            />
 
-              <div className="grid grid-cols-1 gap-2">
-                {RULES_SECTORS.map((sec) => (
-                  <div
-                    key={sec.code}
-                    className="rounded-lg bg-[#050912]/90 border border-white/[0.07] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#00F0FF]">{sec.code}</span>
-                        <span className="font-semibold text-[#FFFFFF]">{sec.name}</span>
+            {/* Two-Page Spread */}
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-white/[0.08] min-h-[400px]">
+              {/* ===================== SPREAD 1: PAGES 01 & 02 ===================== */}
+              {spreadIdx === 0 && (
+                <>
+                  {/* Page 01: The Mission */}
+                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_left,rgba(0,240,255,0.06),transparent_60%)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Chronosphere Rule Book</span>
                       </div>
-                      <div className="text-xs text-[#A7B9D0] mt-0.5">{sec.focus}</div>
+                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
+                        Chapter I · The Mission
+                      </h2>
+                      <p className="text-sm text-[#CBD9EC] leading-relaxed">
+                        Explore <strong className="text-white">5 sectors</strong> with <strong className="text-white">TEMI</strong>, outsmart <strong className="text-[#FF6B8E]">ECHO</strong>, and resolve all <strong className="text-white">{TOTAL_CHALLENGES} stations</strong>.
+                      </p>
+
+                      <div className="space-y-2">
+                        {[
+                          ['5 Sectors · 20 Rooms', '5 stations per room. Clear all 5 to open the next bulkhead door.'],
+                          ['Shuffled Per Operator', 'Question sets are uniquely shuffled for each competitor, but stay fixed for you.'],
+                          ['Final Lock (Q100)', 'Station Q100 unlocks only after all 99 earlier stations are resolved.'],
+                        ].map(([title, desc]) => (
+                          <div key={title} className="rounded-lg bg-[#050A14]/85 border border-white/[0.07] px-3.5 py-2.5">
+                            <div className="font-mono text-xs font-bold text-[#00F0FF]">{title}</div>
+                            <div className="text-xs text-[#C4D3E6] mt-0.5 leading-snug">{desc}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0 font-mono text-xs">
-                      <span className="text-[#00FF9D] font-bold">{sec.range}</span>
-                      <span className="text-[#7D92AE]">{sec.obstacles}</span>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
+                      <span>MVA CHRONOSPHERE</span>
+                      <span>PAGE {current.leftPageNum}</span>
                     </div>
                   </div>
-                ))}
-              </div>
 
-              <ul className="space-y-2 text-[#D4E0EE] list-disc pl-5 marker:text-[#00F0FF]">
-                <li>
-                  <strong className="text-white">Room &amp; Bulkhead Unlocking:</strong> Each sector has 4 rooms with 5 stations per room (20 stations per sector). Resolving all 5 stations inside a room automatically unseals the bulkhead door to the next room.
-                </li>
-                <li>
-                  <strong className="text-white">Sector Exit Elevators:</strong> You must resolve all 20 stations in your current sector before the Exit Elevator activates to carry you into the next chapter.
-                </li>
-                <li>
-                  <strong className="text-white">Challenge Disciplines:</strong> Stations test Python programming &amp; debugging, algorithms, logic deduction, cryptography, binary/hex encoding, circuit routing, physics, signal matching, and rhythm synchronization.
-                </li>
-                <li>
-                  <strong className="text-white">Final Protocol Lock (Q100):</strong> The final console <span className="font-mono text-[#00F0FF] font-bold">Q100</span> in Sector 05 remains strictly locked until all 99 preceding stations (<span className="font-mono text-white">Q01–Q99</span>) have been resolved.
-                </li>
-              </ul>
-            </section>
-          )}
+                  {/* Page 02: Clock & Story Cutscenes */}
+                  <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,255,157,0.05),transparent_60%)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase">
+                        <Timer className="w-3.5 h-3.5" />
+                        <span>Time &amp; Story Flow</span>
+                      </div>
+                      <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
+                        Clock &amp; Cutscenes
+                      </h3>
 
-          {/* SECTION 02: TIMING & STOPWATCH */}
-          {showSection('SCORING') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-white/[0.08]">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <Timer className="w-5 h-5 text-[#00FF9D] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#00FF9D]">SECTION 02</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Live Personal Stopwatch &amp; Pacing Rules
-                  </h3>
-                </div>
-              </div>
+                      <ul className="space-y-3 text-sm text-[#D2DFEE]">
+                        <li className="flex items-start gap-2.5">
+                          <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5">01.</span>
+                          <span><strong className="text-white">Live Stopwatch:</strong> Runs only while you are logged in to an active batch — pauses automatically on sign-out and resumes when you return until <span className="font-mono text-white">Q100 + CS06</span>.</span>
+                        </li>
+                        <li className="flex items-start gap-2.5">
+                          <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5">02.</span>
+                          <span><strong className="text-white">No In-Game Pause:</strong> Opening Map, Journal, or Settings while signed in never pauses the server clock.</span>
+                        </li>
+                        <li className="flex items-start gap-2.5">
+                          <span className="font-mono text-xs font-bold text-[#F59E0B] mt-0.5">03.</span>
+                          <span><strong className="text-white">6 Unskippable Cutscenes:</strong> Wait for each scene &amp; voice narration to finish, then click <span className="font-mono text-white">OK</span> to move ahead (<span className="font-mono text-white">CS01–CS06</span>).</span>
+                        </li>
+                      </ul>
 
-              <ul className="space-y-2.5 text-[#D4E0EE] list-disc pl-5 marker:text-[#00FF9D]">
-                <li>
-                  <strong className="text-white">Briefing Lobby Synchronization:</strong> After signing in, wait in the Briefing Lobby until the Competition Administrator officially starts your batch (<span className="font-mono text-[#00FF9D]">RUNNING</span>). Your screen transitions automatically when your batch launches.
-                </li>
-                <li>
-                  <strong className="text-white">Personal Stopwatch Mode (No Automatic Cutoff):</strong> Your official server-side stopwatch starts the instant your gameplay begins and runs continuously until you complete all {TOTAL_CHALLENGES} stations and the finale cutscene (<span className="font-mono text-white">CS06</span>), or until the Competition Administrator formally closes the batch.
-                </li>
-                <li>
-                  <strong className="text-white">Strict No-Pause Policy:</strong> There is <strong className="text-white">no pause button</strong>. Opening Settings, Controls, the Sector Map, or the Evidence Journal—or watching mandatory cutscenes—does <strong className="text-white">not</strong> stop your official clock.
-                </li>
-                <li>
-                  <strong className="text-white">Server-Authoritative Clock:</strong> All timestamps and final elapsed times are calculated strictly by the central server clock to ensure complete fairness across every workstation.
-                </li>
-              </ul>
-            </section>
-          )}
-
-          {/* SECTION 03: SCORING, ATTEMPTS & BYPASS PROTOCOL */}
-          {showSection('SCORING') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-white/[0.08]">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <CheckCircle2 className="w-5 h-5 text-[#00F0FF] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#00F0FF]">SECTION 03</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Scoring, Attempts, Zero-Hints &amp; Bypass Protocol
-                  </h3>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div className="rounded-lg bg-[#050A14] border border-[#00FF9D]/30 p-4 space-y-1.5">
-                  <div className="font-mono text-xs font-bold text-[#00FF9D] uppercase">Correct Solution (+1 Point)</div>
-                  <p className="text-xs sm:text-sm text-[#D4E0EE]">
-                    Every station verified as accurate by the server awards <strong className="text-white">1 Correct Point</strong> (maximum possible score: <strong className="text-white">100 / 100</strong>) and records forensic evidence in your Journal.
-                  </p>
-                </div>
-                <div className="rounded-lg bg-[#0F070C] border border-[#FF2A5F]/35 p-4 space-y-1.5">
-                  <div className="font-mono text-xs font-bold text-[#FF6B8E] uppercase">Mark Incorrect / Bypass (0 Points)</div>
-                  <p className="text-xs sm:text-sm text-[#E4CDD5]">
-                    Stuck on a station? After submitting <strong className="text-white">at least 1 real attempt</strong>, you may choose <strong className="text-white">Mark Incorrect &amp; Continue</strong>. It permanently logs the station as <span className="font-mono text-[#FF6B8E]">INCORRECT (0 pts)</span> and lets you move forward so you never get soft-locked.
-                  </p>
-                </div>
-              </div>
-
-              <ul className="space-y-2.5 text-[#D4E0EE] list-disc pl-5 marker:text-[#00F0FF]">
-                <li>
-                  <strong className="text-white">Zero Hints Policy:</strong> There are <strong className="text-white">no hint buttons</strong>, answer reveals, or step-by-step walkthroughs inside the competition. Read the briefing, station logs, and your Evidence Journal carefully.
-                </li>
-                <li>
-                  <strong className="text-white">Unlimited Retries (Tracked for Tie-Breaking):</strong> You may retry an unsolved station as many times as you want before deciding whether to bypass. However, <strong className="text-white">every rejected submission increments your Incorrect Submissions counter</strong>, which acts as the third official ranking tie-breaker.
-                </li>
-                <li>
-                  <strong className="text-white">Permanent Station Lock:</strong> Once a station is resolved (either <span className="font-mono text-[#00FF9D]">CORRECT</span> or bypassed as <span className="font-mono text-[#FF6B8E]">INCORRECT</span>), its outcome is permanently locked and cannot be re-scored.
-                </li>
-                <li>
-                  <strong className="text-white">100% Server-Side Validation:</strong> No answer keys exist in the browser. Every submission is evaluated securely on the competition server.
-                </li>
-              </ul>
-            </section>
-          )}
-
-          {/* SECTION 04: MANDATORY STORY CUTSCENES */}
-          {showSection('STRUCTURE') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-white/[0.08]">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <Film className="w-5 h-5 text-[#F59E0B] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#F59E0B]">SECTION 04</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Mandatory Story Cutscenes (CS01 – CS06)
-                  </h3>
-                </div>
-              </div>
-
-              <ul className="space-y-2 text-[#D4E0EE] list-disc pl-5 marker:text-[#F59E0B]">
-                <li>
-                  <strong className="text-white">Six Required Sequences:</strong> Cutscenes <span className="font-mono text-white">CS01–CS05</span> play when entering each of the five sectors, and <span className="font-mono text-white">CS06</span> plays as the mission finale immediately after resolving <span className="font-mono text-[#00F0FF]">Q100</span>.
-                </li>
-                <li>
-                  <strong className="text-white">Unskippable &amp; No Fast-Forward:</strong> Story cutscenes cannot be skipped or fast-forwarded. Advance through dialogue beats cleanly at your reading pace—they contain narrative context relevant to your mission.
-                </li>
-                <li>
-                  <strong className="text-white">Required for Official Finish:</strong> Your completion is only finalized once <span className="font-mono text-white">CS06</span> finishes and is verified by the server.
-                </li>
-              </ul>
-            </section>
-          )}
-
-          {/* SECTION 05: VALID COMPLETION, RANKING & TOP 72 */}
-          {showSection('RANKING') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-white/[0.08]">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <Trophy className="w-5 h-5 text-[#00FF9D] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#00FF9D]">SECTION 05</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Valid Completion, Official Ranking &amp; Phase Two Qualification
-                  </h3>
-                </div>
-              </div>
-
-              <div className="rounded-lg bg-[#050A14] border border-[#00F0FF]/25 p-4 space-y-2">
-                <div className="font-mono text-xs font-bold text-[#00F0FF] uppercase">
-                  Requirements for a Valid Completion
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm text-[#DCE6F4]">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0" />
-                    <span>All <strong>100 / 100 stations</strong> resolved (Correct or Bypassed)</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0" />
-                    <span>All <strong>20 / 20 facility obstacles</strong> cleared</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0" />
-                    <span>All <strong>5 / 5 chapters</strong> completed in sequence</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0" />
-                    <span>All <strong>6 / 6 mandatory cutscenes</strong> (CS01–CS06) completed</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="font-semibold text-[#FFFFFF]">Official Leaderboard Tie-Breaking Order:</div>
-                <ol className="space-y-2 text-[#D4E0EE]">
-                  <li className="flex items-start gap-3 rounded-lg bg-[#050912]/80 border border-white/[0.06] px-3.5 py-2.5">
-                    <span className="font-mono text-xs font-bold text-[#00F0FF] mt-0.5 shrink-0">01.</span>
-                    <span><strong className="text-white">Highest Correct Score (/100)</strong> — Competitors who solve more stations accurately always rank higher than faster runs with lower accuracy.</span>
-                  </li>
-                  <li className="flex items-start gap-3 rounded-lg bg-[#050912]/80 border border-white/[0.06] px-3.5 py-2.5">
-                    <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5 shrink-0">02.</span>
-                    <span><strong className="text-white">Fastest Official Elapsed Time</strong> — When two competitors have the same Correct Score, the shorter server stopwatch time ranks higher.</span>
-                  </li>
-                  <li className="flex items-start gap-3 rounded-lg bg-[#050912]/80 border border-white/[0.06] px-3.5 py-2.5">
-                    <span className="font-mono text-xs font-bold text-[#F59E0B] mt-0.5 shrink-0">03.</span>
-                    <span><strong className="text-white">Fewest Incorrect Submissions</strong> — If score and official time are identical, the competitor with fewer wrong attempts across the run ranks higher.</span>
-                  </li>
-                  <li className="flex items-start gap-3 rounded-lg bg-[#050912]/80 border border-white/[0.06] px-3.5 py-2.5">
-                    <span className="font-mono text-xs font-bold text-[#9EB2CB] mt-0.5 shrink-0">04.</span>
-                    <span><strong className="text-white">Exact 3-Way Tie</strong> — Identical score, time, and incorrect count are automatically flagged for official organizer review.</span>
-                  </li>
-                </ol>
-              </div>
-
-              <div className="rounded-lg bg-[#04120E] border border-[#00FF9D]/35 px-4 py-3 flex items-start gap-3">
-                <Award className="w-5 h-5 text-[#00FF9D] shrink-0 mt-0.5" />
-                <div className="text-sm text-[#D6F4E7]">
-                  <strong className="text-white">Phase Two Qualification:</strong> The <strong className="text-[#00FF9D]">Top 72</strong> valid completions across all official batches qualify for Phase Two, subject to final verification and approval by the MVA Chronosphere organizing committee.
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* SECTION 06: FAIR PLAY, WORKSTATION LOCKDOWN & CRASH RECOVERY */}
-          {showSection('INTEGRITY') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-[#FF2A5F]/25">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <ShieldAlert className="w-5 h-5 text-[#FF4D79] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#FF4D79]">SECTION 06</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Fair Play, Workstation Lockdown &amp; Crash Recovery
-                  </h3>
-                </div>
-              </div>
-
-              <ul className="space-y-2.5 text-[#D4E0EE] list-disc pl-5 marker:text-[#FF4D79]">
-                <li>
-                  <strong className="text-white">Personal Credentials Only:</strong> Sign in exclusively using your own assigned <strong className="text-white">Competition ID</strong> and <strong className="text-white">Unique Access Code</strong>. Sharing codes, communicating answers, or using external devices/AI tools results in immediate disqualification.
-                </li>
-                <li>
-                  <strong className="text-white">Single Active Session Lock:</strong> Each competitor account can only be active on <strong className="text-white">one workstation at a time</strong>. Attempting to log in simultaneously on a second computer will be blocked until an administrator releases the prior lock.
-                </li>
-                <li>
-                  <strong className="text-white">Continuous Auto-Save &amp; Instant Crash Recovery:</strong> Every resolved console, journal clue, and room checkpoint is saved in real time on the server. If your PC freezes, restarts, or loses network connectivity, <strong className="text-white">notify an invigilator immediately</strong>—the Administrator can click <span className="font-mono text-[#00F0FF]">Recover Session</span> so you can sign right back in on another PC with <strong className="text-white">100% of your progress intact</strong>.
-                </li>
-                <li>
-                  <strong className="text-white">Anti-Cheat Lockdown &amp; Audit Trail:</strong> During student gameplay, right-click menus, browser DevTools (<kbd className="chrono-kbd">F12</kbd>, <kbd className="chrono-kbd">Ctrl+Shift+I/J/C</kbd>, <kbd className="chrono-kbd">Ctrl+U</kbd>), page refresh shortcuts (<kbd className="chrono-kbd">F5</kbd>, <kbd className="chrono-kbd">Ctrl+R</kbd>), and external copy actions are locked. All submissions, logins, and state transitions are recorded in an immutable server audit log.
-                </li>
-              </ul>
-
-              <div className="rounded-lg bg-[#16080E] border border-[#FF2A5F]/40 px-4 py-3 flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-[#FF4D79] shrink-0 mt-0.5" />
-                <p className="text-xs sm:text-sm text-[#F4D1DC]">
-                  Any attempt to tamper with network traffic, inspect client bundles, automate submissions, or disrupt another competitor’s session will trigger automatic review and disqualification by Competition Command.
-                </p>
-              </div>
-            </section>
-          )}
-
-          {/* SECTION 07: ESSENTIAL FIELD CONTROLS & EVIDENCE JOURNAL */}
-          {showSection('CONTROLS') && (
-            <section className="chrono-glass-well rounded-xl p-5 sm:p-6 space-y-4 border border-white/[0.08]">
-              <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-3">
-                <Keyboard className="w-5 h-5 text-[#00F0FF] shrink-0" />
-                <div>
-                  <div className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#00F0FF]">SECTION 07</div>
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#FFFFFF]">
-                    Essential Field Controls &amp; Evidence Journal
-                  </h3>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {(
-                  [
-                    [['W', 'A', 'S', 'D'], 'Walk across facility sectors'],
-                    [['↑', '↓', '←', '→'], 'Alternative directional movement'],
-                    [['Click / Hold'], 'Walk to clicked point or steer'],
-                    [['Shift'], 'Hold to sprint faster'],
-                    [['E', 'Space'], 'Interact with stations, doors & elevators'],
-                    [['J'], 'Toggle Evidence Journal (clues & logs)'],
-                    [['M'], 'Toggle Full Sector Radar Map'],
-                    [['D', 'F', 'J', 'K'], 'Rhythm synchronization station keys'],
-                  ] as const
-                ).map(([keys, desc]) => (
-                  <div
-                    key={desc}
-                    className="rounded-lg bg-[#050912]/85 border border-white/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-1 shrink-0">
-                      {keys.map((k) => (
-                        <kbd key={k} className="chrono-kbd">
-                          {k}
-                        </kbd>
-                      ))}
+                      <div className="rounded-lg bg-[#04120E]/90 border border-[#00FF9D]/30 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#D6F4E7]">
+                        <Film className="w-4 h-4 text-[#00FF9D] shrink-0" />
+                        <span>Every station logs story clues in your Evidence Journal (<kbd className="chrono-kbd">J</kbd>).</span>
+                      </div>
                     </div>
-                    <span className="text-xs sm:text-sm text-[#DCE6F4] text-right">{desc}</span>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
+                      <span>OFFICIAL HANDBOOK</span>
+                      <span>PAGE {current.rightPageNum}</span>
+                    </div>
                   </div>
-                ))}
-              </div>
+                </>
+              )}
 
-              <p className="text-xs sm:text-sm text-[#B8C7DC]">
-                <strong className="text-white">Pro Tip — Use Your Evidence Journal (<kbd className="chrono-kbd">J</kbd>):</strong> Every solved station records forensic logs, cipher fragments, and facility notes in your Evidence Journal. Cross-reference those entries when cracking multi-stage investigations in later sectors.
-              </p>
-            </section>
-          )}
-        </div>
+              {/* ===================== SPREAD 2: PAGES 03 & 04 ===================== */}
+              {spreadIdx === 1 && (
+                <>
+                  {/* Page 03: Scoring & Bypass */}
+                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_left,rgba(0,240,255,0.06),transparent_60%)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Chapter II · Scoring</span>
+                      </div>
+                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
+                        Points &amp; Bypass
+                      </h2>
 
-        {/* Sticky Modal Footer */}
-        <div className="px-6 sm:px-8 py-4 border-t border-white/[0.08] bg-[#04070E]/95 shrink-0 flex flex-wrap items-center justify-between gap-3">
-          <div className="font-mono text-xs text-[#8FA4BE]">
-            Press <kbd className="chrono-kbd">Esc</kbd> or click Close to return
+                      <div className="grid grid-cols-1 gap-2.5">
+                        <div className="rounded-lg bg-[#050F12] border border-[#00FF9D]/35 p-3.5">
+                          <div className="font-mono text-xs font-bold text-[#00FF9D]">CORRECT (+1 POINT)</div>
+                          <p className="text-xs text-[#D4E6E0] mt-1">
+                            Server-verified answers score +1 (max 100/100) and lock the station permanently.
+                          </p>
+                        </div>
+                        <div className="rounded-lg bg-[#14070D] border border-[#FF2A5F]/40 p-3.5">
+                          <div className="font-mono text-xs font-bold text-[#FF6B8E]">MARK INCORRECT (0 POINTS)</div>
+                          <p className="text-xs text-[#E8CFD8] mt-1">
+                            Stuck? Submit <strong className="text-white">at least 1 real try</strong>, then click <strong className="text-white">Mark Incorrect &amp; Continue</strong> so you never get stuck.
+                          </p>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-[#B6C7DC] leading-relaxed">
+                        <strong className="text-white">Zero Hints:</strong> No hint buttons or answer keys exist in the browser. Retries are unlimited, but wrong tries count toward tie-breaking.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
+                      <span>SERVER VALIDATED</span>
+                      <span>PAGE {current.leftPageNum}</span>
+                    </div>
+                  </div>
+
+                  {/* Page 04: Winning & Top 72 */}
+                  <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,255,157,0.05),transparent_60%)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase">
+                        <Trophy className="w-3.5 h-3.5" />
+                        <span>Leaderboard Order</span>
+                      </div>
+                      <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
+                        Ranking &amp; Top 72
+                      </h3>
+
+                      <div className="space-y-2">
+                        {[
+                          ['1st', '#00F0FF', 'Highest Correct Score (/100)', 'Accuracy always beats speed.'],
+                          ['2nd', '#00FF9D', 'Fastest Official Time', 'Shorter stopwatch breaks score ties.'],
+                          ['3rd', '#F59E0B', 'Fewest Wrong Attempts', 'Cleaner submissions break time ties.'],
+                        ].map(([rank, color, title, sub]) => (
+                          <div key={rank} className="rounded-lg bg-[#050A14]/85 border border-white/[0.07] px-3.5 py-2.5 flex items-center gap-3">
+                            <span className="font-mono text-xs font-bold shrink-0" style={{ color }}>
+                              {rank}
+                            </span>
+                            <div>
+                              <div className="text-xs sm:text-sm font-semibold text-white">{title}</div>
+                              <div className="text-[11px] text-[#A6B8CE]">{sub}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="rounded-lg bg-[#04120E] border border-[#00FF9D]/35 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#D6F4E7]">
+                        <Award className="w-4 h-4 text-[#00FF9D] shrink-0" />
+                        <span>
+                          <strong className="text-white">Top 72</strong> valid completions qualify for <strong className="text-[#00FF9D]">Phase Two</strong>!
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
+                      <span>PHASE TWO QUALIFIERS</span>
+                      <span>PAGE {current.rightPageNum}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ===================== SPREAD 3: PAGES 05 & 06 ===================== */}
+              {spreadIdx === 2 && (
+                <>
+                  {/* Page 05: Fair Play & Single Login */}
+                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_left,rgba(255,42,95,0.06),transparent_60%)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#FF5C85] uppercase">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>Chapter III · Fair Play</span>
+                      </div>
+                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
+                        Single Login &amp; Safety
+                      </h2>
+
+                      <ul className="space-y-3 text-sm text-[#D6E0EE]">
+                        <li className="flex items-start gap-2.5">
+                          <AlertTriangle className="w-4 h-4 text-[#FF5C85] shrink-0 mt-0.5" />
+                          <span><strong className="text-white">Strictly No Dual Login:</strong> Your Competition ID can only be active on <strong className="text-white">one device at a time</strong>. Second logins are blocked automatically.</span>
+                        </li>
+                        <li className="flex items-start gap-2.5">
+                          <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0 mt-0.5" />
+                          <span><strong className="text-white">Auto-Save &amp; Crash Recovery:</strong> Everything saves live. If your PC freezes, ask an invigilator to click <span className="font-mono text-[#00F0FF]">Recover Session</span>.</span>
+                        </li>
+                        <li className="flex items-start gap-2.5">
+                          <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                          <span><strong className="text-white">Integrity Lock:</strong> No external devices, AI tools, or DevTools. All activity is audited by the server.</span>
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
+                      <span>STRICT FAIR PLAY</span>
+                      <span>PAGE {current.leftPageNum}</span>
+                    </div>
+                  </div>
+
+                  {/* Page 06: Quick Controls */}
+                  <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,240,255,0.06),transparent_60%)]">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
+                        <Keyboard className="w-3.5 h-3.5" />
+                        <span>Quick Reference</span>
+                      </div>
+                      <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
+                        Field Controls
+                      </h3>
+
+                      <div className="space-y-2">
+                        {(
+                          [
+                            [['W', 'A', 'S', 'D'], 'Move / Arrow Keys'],
+                            [['Click'], 'Walk to Point'],
+                            [['Shift'], 'Sprint Faster'],
+                            [['E', 'Space'], 'Open Station / Elevator'],
+                            [['J'], 'Evidence Journal'],
+                            [['M'], 'Full Sector Map'],
+                          ] as const
+                        ).map(([keys, desc]) => (
+                          <div
+                            key={desc}
+                            className="rounded-lg bg-[#050A14]/85 border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-1 shrink-0">
+                              {keys.map((k) => (
+                                <kbd key={k} className="chrono-kbd">
+                                  {k}
+                                </kbd>
+                              ))}
+                            </div>
+                            <span className="text-xs text-[#DCE6F4] text-right">{desc}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
+                      <span>END OF HANDBOOK</span>
+                      <span>PAGE {current.rightPageNum}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            {screen === 'TITLE' && !bootstrap && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.unlockNow();
-                  soundEngine.playMenuConfirm();
-                  onClose();
-                  setScreen('LOGIN');
-                }}
-                className="px-5 py-2.5 rounded-xl chrono-btn-primary font-display text-xs sm:text-sm font-bold tracking-wider uppercase flex items-center gap-2"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>Proceed to Login</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
+
+          {/* Book Bottom Page-Turn Bar */}
+          <div className="px-3 sm:px-5 pt-3 pb-1 flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playUiClick();
-                onClose();
-              }}
-              className="px-5 py-2.5 rounded-xl chrono-btn-ghost text-[#FFFFFF] text-sm font-semibold"
+              onClick={goPrev}
+              disabled={spreadIdx === 0}
+              className="px-3.5 py-2 rounded-xl chrono-btn-ghost text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none"
             >
-              Close Rules
+              <ChevronLeft className="w-4 h-4 text-[#00F0FF]" />
+              <span>Previous</span>
             </button>
+
+            <div className="flex items-center gap-2 font-mono text-xs text-[#9BB0CA]">
+              <span>
+                Pages {current.leftPageNum}–{current.rightPageNum} of 06
+              </span>
+              <span className="hidden sm:inline text-[#4D5E78]">·</span>
+              <div className="flex items-center gap-1.5">
+                {RULE_BOOK_SPREADS.map((sp, i) => (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    aria-label={`Jump to ${sp.tab}`}
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      setSpreadIdx(i);
+                    }}
+                    className={`h-2 rounded-full transition-all ${
+                      i === spreadIdx ? 'w-6 bg-[#00F0FF]' : 'w-2 bg-white/20 hover:bg-white/40'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {spreadIdx < totalSpreads - 1 ? (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className="px-4 py-2 rounded-xl chrono-btn-primary text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
+                >
+                  <span>Next Page</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : screen === 'TITLE' && !bootstrap ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.unlockNow();
+                    soundEngine.playMenuConfirm();
+                    onClose();
+                    setScreen('LOGIN');
+                  }}
+                  className="px-4 py-2 rounded-xl chrono-btn-primary font-display text-xs sm:text-sm font-bold tracking-wider uppercase inline-flex items-center gap-1.5"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>Operator Login</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    onClose();
+                  }}
+                  className="px-4 py-2 rounded-xl chrono-btn-primary text-xs sm:text-sm font-bold"
+                >
+                  Done Reading
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1947,7 +1937,7 @@ export function UtilityModals() {
                   {confirmSignOut && (
                     <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/85 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="text-sm text-[#FFF0F4]">
-                        Sign out and return to the Title Screen? Your progress remains saved, and your personal stopwatch keeps running.
+                        Sign out and return to the Title Screen? Your progress remains saved, and your personal stopwatch will pause until you sign back in.
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <button

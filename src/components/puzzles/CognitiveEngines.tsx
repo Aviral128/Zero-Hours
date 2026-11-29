@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Circle, Square, Star, Triangle, Scale, AlertTriangle, CheckCircle2, Eye } from 'lucide-react';
+import { ArrowDown, ArrowUp, Circle, Square, Star, Triangle, Scale, Eye } from 'lucide-react';
 import type { PublicChallenge } from '../../shared/types.ts';
 import { soundEngine } from '../../audio/soundEngine.ts';
 
@@ -169,7 +169,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
  * ========================================================================== */
 export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: EngineProps) {
   const cfg = challenge.interactiveConfig as {
-    telemetry: Array<{ label: string; value: string; status: 'NOMINAL' | 'WARNING' | 'CRITICAL' }>;
+    telemetry: Array<{ label: string; value: string; status?: string }>;
     modules: Array<{ id: string; label: string }>;
   };
 
@@ -182,23 +182,11 @@ export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: Engi
         {cfg.telemetry.map((t, idx) => (
           <div key={idx} className="px-4 py-3 flex items-center justify-between gap-4">
             <span className="text-sm text-slate-300">{t.label}</span>
-            <div className="flex items-center gap-2.5 font-mono text-sm">
-              <span className="text-[#E5F1FF]">{t.value}</span>
-              <span
-                className={`text-xs flex items-center gap-1 ${
-                  t.status === 'CRITICAL'
-                    ? 'text-[#FF4267]'
-                    : t.status === 'WARNING'
-                      ? 'text-amber-400'
-                      : 'text-[#35D9FF]'
-                }`}
-              >
-                {t.status === 'NOMINAL' ? (
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                ) : (
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                )}
-                {t.status}
+            <div className="flex items-center gap-3 font-mono text-sm">
+              <span className="text-[#E5F1FF] font-semibold">{t.value}</span>
+              <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#35D9FF]/80" />
+                LIVE
               </span>
             </div>
           </div>

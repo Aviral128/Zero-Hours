@@ -13,14 +13,14 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'Dr. Mira Sen’s tape led you and TEMI to her Abandoned Office in Sector 03. Check the office desks below and collect her hidden Project Zero micro-drive.',
+      'Dr. Mira Sen’s tape led you and TEMI to the Abandoned Office in Sector 03. Read the archive custody rules below, inspect all three desks, and collect the authentic Project Zero micro-drive.',
     evidenceAssets: [
       {
         id: 'ev-q41-note',
-        title: 'Office Desk Guide',
+        title: 'Archive Custody Memo',
         type: 'DIRECTORY',
         content:
-          'Desk M-02 — Visiting Researcher (Empty)\nDesk M-04 — Dr. Mira Sen (Has a hidden false-bottom drawer)\nDesk M-06 — Intern Desk (Public manuals only)',
+          'Dr. Mira Sen’s Project Zero micro-drive satisfies ALL THREE specs:\n1. Stored at an even-numbered workstation LESS than M-06.\n2. Storage capacity is 64 GB.\n3. Formatted with AES-256 encryption.',
       },
     ],
     interactiveConfig: {
@@ -29,28 +29,28 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'm02',
           label: 'Workstation M-02',
-          subtitle: 'Visiting Fellow',
+          subtitle: 'Bay West',
           compartments: [
             { id: 'm02_1', label: 'Top Folder', item: 'Published optics paper' },
-            { id: 'm02_2', label: 'Side Drawer', item: 'Blank Flash Drive', collectId: 'DRIVE_M02' },
+            { id: 'm02_2', label: 'Side Drawer', item: 'Micro-Drive #PZ-12 (4 GB · FAT32)', collectId: 'DRIVE_M02' },
           ],
         },
         {
           id: 'm04',
           label: 'Workstation M-04',
-          subtitle: 'Dr. Mira Sen',
+          subtitle: 'Bay Center',
           compartments: [
             { id: 'm04_1', label: 'Desk Blotter', item: 'Handwritten formula napkin' },
-            { id: 'm04_2', label: 'False-Bottom Drawer', item: 'Project Zero Encrypted Micro-Drive', collectId: 'DRIVE_M04' },
+            { id: 'm04_2', label: 'Lower Drawer', item: 'Micro-Drive #PZ-04 (64 GB · AES-256)', collectId: 'DRIVE_M04' },
           ],
         },
         {
           id: 'm06',
           label: 'Workstation M-06',
-          subtitle: 'Intern Console',
+          subtitle: 'Bay East',
           compartments: [
             { id: 'm06_1', label: 'Reference Shelf', item: 'Safety orientation binder' },
-            { id: 'm06_2', label: 'Keyboard Tray', item: 'Calibration USB Key', collectId: 'DRIVE_M06' },
+            { id: 'm06_2', label: 'Keyboard Tray', item: 'Micro-Drive #PZ-18 (64 GB · FAT32)', collectId: 'DRIVE_M06' },
           ],
         },
       ],
@@ -79,24 +79,24 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'TEMI noticed someone moved too fast between sectors right before the lockdown. Traveling from Sector 01 to Sector 03 takes at least 7 minutes by lift — pick the entry that proves a copied badge was used.',
+      'TEMI noticed a physically impossible transit between sectors right before the lockdown. Compare each swipe pair against the minimum lift travel times below and identify which entry proves a cloned badge was used.',
     evidenceAssets: [
       {
         id: 'ev-q42-ledger',
-        title: 'Sector Travel Time Log',
+        title: 'Minimum Lift Times & Swipe Log',
         type: 'LOG',
         content:
-          'Entry A · Dr. Sen: Sector 01 (01:40) → Sector 03 (01:52) [12 min]\nEntry B · R. Nair: Sector 01 (01:44) → Sector 03 (01:55) [11 min]\nEntry C · K. Rao: Sector 01 (02:02) → Sector 03 (02:04) [2 min]\nEntry D · S. Kapoor: Sector 02 (01:50) → Sector 03 (02:01) [11 min]',
+          'Minimum Lift Transit: Sector 01 ↔ Sector 02 = 4 min | Sector 02 ↔ Sector 03 = 4 min | Sector 01 ↔ Sector 03 = 7 min\n\nEntry A · Dr. Sen: Sector 01 (01:54) → Sector 03 (02:02)\nEntry B · R. Nair: Sector 01 (01:57) → Sector 02 (02:02)\nEntry C · K. Rao: Sector 01 (01:58) → Sector 03 (02:03)\nEntry D · S. Kapoor: Sector 02 (01:59) → Sector 03 (02:04)',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which entry shows an impossible travel time (under 7 minutes)?',
+      question: 'Which entry violates the minimum physical lift travel time?',
       options: [
-        { id: 'ENTRY_A', label: 'Entry A — Dr. Sen (12 minutes)' },
-        { id: 'ENTRY_B', label: 'Entry B — R. Nair (11 minutes)' },
-        { id: 'ENTRY_C', label: 'Entry C — K. Rao (2 minutes)' },
-        { id: 'ENTRY_D', label: 'Entry D — S. Kapoor (11 minutes)' },
+        { id: 'ENTRY_A', label: 'Entry A — Dr. Sen' },
+        { id: 'ENTRY_B', label: 'Entry B — R. Nair' },
+        { id: 'ENTRY_C', label: 'Entry C — K. Rao' },
+        { id: 'ENTRY_D', label: 'Entry D — S. Kapoor' },
       ],
     },
     accessibilityConfig: {
@@ -159,19 +159,19 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q44-pol',
-        title: 'Archive Key Rules',
+        title: 'Vault Dual-Lock Security Rules',
         type: 'MANUAL',
         content:
-          '• Chief Physicist Token (MIRA) is required.\n• Maintenance Token (MAINT) is disabled.\n• Temporal Oversight Token (CHRONO) must be used together with MIRA.\n• Guest Token (GUEST) locks the drawer.',
+          'Token Registry:\n• MIRA — Clearance Level 5 · ID #05\n• MAINT — Clearance Level 3 · ID #03\n• CHRONO — Clearance Level 4 · ID #04\n• GUEST — Clearance Level 1 · ID #01\n\nRules: Insert exactly TWO tokens whose Clearance Levels add up to at least 9, with one ODD ID and one EVEN ID.',
       },
     ],
     interactiveConfig: {
       mode: 'MULTI_TOKEN',
       tokens: [
-        { id: 'MIRA', label: 'Chief Physicist Token (MIRA)' },
-        { id: 'MAINT', label: 'Maintenance Token (MAINT)' },
-        { id: 'CHRONO', label: 'Temporal Oversight Token (CHRONO)' },
-        { id: 'GUEST', label: 'Guest Token (GUEST)' },
+        { id: 'MIRA', label: 'Token MIRA (Lvl 5 · #05)' },
+        { id: 'MAINT', label: 'Token MAINT (Lvl 3 · #03)' },
+        { id: 'CHRONO', label: 'Token CHRONO (Lvl 4 · #04)' },
+        { id: 'GUEST', label: 'Token GUEST (Lvl 1 · #01)' },
       ],
     },
     accessibilityConfig: {
@@ -306,7 +306,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         title: 'Shelf Order Rules',
         type: 'MANUAL',
         content:
-          '• Reel R3 goes in the exact middle (Slot 3).\n• Reel R5 goes right below R3.\n• Reel R1 goes above Reel R2.\n• Reel R4 goes at the very bottom (Slot 5).',
+          '• Reel R3 goes in the exact middle (Slot 3).\n• Reel R2 sits immediately above Reel R3.\n• Reel R5 sits immediately between Reel R3 and Reel R4.\n• Reel R4 is positioned below Reel R5.',
       },
     ],
     interactiveConfig: {
@@ -374,10 +374,10 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q50-opt',
-        title: 'Fiber-Optic Patch Spec',
+        title: 'Fiber-Optic Patch Rules',
         type: 'DIAGRAM',
         content:
-          '• 450nm Blue Fiber → Reader 2\n• 530nm Green Fiber → Reader 4\n• 620nm Amber Fiber → Reader 1\n• 780nm IR Fiber → Reader 3',
+          '• The shortest wavelength fiber connects to Reader 2.\n• The 530nm fiber connects to the highest-numbered reader.\n• The longest wavelength fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
       },
     ],
     interactiveConfig: {
@@ -388,10 +388,10 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         { id: 'IR', label: '780nm IR Fiber' },
       ],
       targets: [
-        { id: 'RD1', label: 'Reader 1 (Amber)' },
-        { id: 'RD2', label: 'Reader 2 (Blue)' },
-        { id: 'RD3', label: 'Reader 3 (IR)' },
-        { id: 'RD4', label: 'Reader 4 (Green)' },
+        { id: 'RD1', label: 'Reader 1' },
+        { id: 'RD2', label: 'Reader 2' },
+        { id: 'RD3', label: 'Reader 3' },
+        { id: 'RD4', label: 'Reader 4' },
       ],
     },
     accessibilityConfig: {
@@ -421,15 +421,15 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         title: 'Cryo-Bay Calibration Tolerances',
         type: 'MANUAL',
         content:
-          '• Liquid Nitrogen Valve: 90–110 kPa\n• Cryo-Chamber Vacuum: < 0.02 mbar\n• Platinum Thermal Probe: Drift < 0.1 K\n• Compressor Draw: 12–16 A',
+          '• Liquid Nitrogen Valve: 90 – 110 kPa\n• Cryo-Chamber Vacuum: < 0.02 mbar\n• Platinum Thermal Probe: Drift < 100 mK\n• Compressor Draw: 12.0 – 16.0 A',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Liquid Nitrogen Valve', value: '101 kPa', status: 'NOMINAL' },
-        { label: 'Cryo-Chamber Vacuum', value: '0.008 mbar', status: 'NOMINAL' },
-        { label: 'Platinum Thermal Probe Drift', value: '4.7 K', status: 'CRITICAL' },
-        { label: 'Compressor Draw', value: '14.2 A', status: 'NOMINAL' },
+        { label: 'Liquid Nitrogen Valve', value: '0.104 MPa' },
+        { label: 'Cryo-Chamber Vacuum', value: '0.018 mbar' },
+        { label: 'Platinum Thermal Probe Drift', value: '0.24 K' },
+        { label: 'Compressor Draw', value: '15.8 A' },
       ],
       modules: [
         { id: 'VALVE', label: 'Liquid Nitrogen Valve' },
@@ -489,14 +489,14 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q53-ke',
         title: 'Magnetic Brake Formula',
         type: 'FORMULA',
-        content: 'Kinetic Energy KE = 0.5 × m × v²',
+        content: 'Kinetic Energy KE = 0.5 × m × v² (convert speed to m/s first; 1 m/s = 3.6 km/h).',
       },
     ],
     interactiveConfig: {
       formulaDisplay: 'KE = ½ × m × v²',
       readings: [
         { label: 'Sled Mass (m)', value: '12 kg' },
-        { label: 'Sled Speed (v)', value: '5 m/s' },
+        { label: 'Sled Speed (v)', value: '18 km/h' },
       ],
       unit: 'Joules',
       inputLabel: 'Kinetic Energy (KE)',
@@ -523,10 +523,10 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q54-net',
-        title: 'Archive Network Trunk Table',
+        title: 'Archive Network Trunk Rules',
         type: 'DIAGRAM',
         content:
-          '• Trunk Core → Port 3\n• Trunk Index → Port 1\n• Trunk Backup → Port 4\n• Trunk Mirror → Port 2',
+          '• Trunk Backup connects to a port number exactly DOUBLE Trunk Mirror’s port number.\n• Trunk Mirror does NOT connect to Port 1.\n• Trunk Core connects to an odd-numbered port higher than Trunk Index’s port.\n• Every trunk uses a unique bridge port.',
       },
     ],
     interactiveConfig: {
@@ -568,7 +568,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         title: 'Door 11 Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly TWO switches must be ON.\n2. Switch X must be ON.\n3. Switch Y must be the same as Switch X.\n4. Switch Z and Switch W must match each other.',
+          '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Y must have the SAME state (both ON or both OFF).\n3. Gate Z and Gate W must have the SAME state (both ON or both OFF).\n4. If Gate Z is ON, then Gate X must also be ON.',
       },
     ],
     interactiveConfig: {

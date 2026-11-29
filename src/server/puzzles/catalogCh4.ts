@@ -13,14 +13,14 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'You and TEMI just stepped into Sector 04, where ECHO’s time field warps normal metal keys. Check the locker list below and pick up the Phase-Shielded Chronometer Key.',
+      'You and TEMI just stepped into Sector 04, where ECHO’s time field warps normal metal keys. Read the shielding spec below, inspect all three lockers, and collect the ONLY phase-safe chronometer key.',
     evidenceAssets: [
       {
         id: 'ev-q61-ledg',
-        title: 'Locker List — Temporal Storage',
+        title: 'Sector 04 Shielding Spec',
         type: 'DIRECTORY',
         content:
-          'Locker T-1 — Plain Brass Keys (Warped)\nLocker T-2 — Lead-Lined Quartz Vault (Phase-Shielded Chronometer Key)\nLocker T-3 — Broken Glass Prisms',
+          '• Copper-brass alloys warp under ECHO’s temporal field.\n• Borosilicate glass shatters during lock torque.\n• Only a Lead-Quartz shielded key with an ODD serial number under 8 survives Sector 04.',
       },
     ],
     interactiveConfig: {
@@ -29,28 +29,28 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 't1',
           label: 'Locker T-1',
-          subtitle: 'Standard Brass Fittings',
+          subtitle: 'Bay North',
           compartments: [
             { id: 't1_1', label: 'Upper Tray', item: 'Warped brass bolt' },
-            { id: 't1_2', label: 'Hook Rack', item: 'Unshielded Brass Key', collectId: 'KEY_T1' },
+            { id: 't1_2', label: 'Hook Rack', item: 'Alloy Key #04 (Copper-Zinc)', collectId: 'KEY_T1' },
           ],
         },
         {
           id: 't2',
           label: 'Locker T-2',
-          subtitle: 'Lead-Lined Quartz Vault',
+          subtitle: 'Bay Center',
           compartments: [
             { id: 't2_1', label: 'Calibration Pad', item: 'Quartz dampener strip' },
-            { id: 't2_2', label: 'Shielded Case', item: 'Phase-Shielded Chronometer Key', collectId: 'KEY_T2' },
+            { id: 't2_2', label: 'Inner Case', item: 'Alloy Key #07 (Lead-Quartz Core)', collectId: 'KEY_T2' },
           ],
         },
         {
           id: 't3',
           label: 'Locker T-3',
-          subtitle: 'Optical Prisms',
+          subtitle: 'Bay South',
           compartments: [
             { id: 't3_1', label: 'Foam Insert', item: 'Fractured diffraction lens' },
-            { id: 't3_2', label: 'Side Slot', item: 'Prism Alignment Key', collectId: 'KEY_T3' },
+            { id: 't3_2', label: 'Side Slot', item: 'Alloy Key #09 (Borosilicate Glass)', collectId: 'KEY_T3' },
           ],
         },
       ],
@@ -77,10 +77,10 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q62-ref',
-        title: 'Mirror Lock Rule',
+        title: 'Mirror + Shift Lock Rule',
         type: 'MANUAL',
         content:
-          'Mirror Code Shown: 4-9-1-6\nRule: Reverse the 4 digits completely to get the real code.',
+          'Reflected Display: 5-0-2-7\nStep 1: Subtract 1 from every digit (if a digit is 0, it wraps around to 9).\nStep 2: Reverse the resulting 4 digits to get the real passcode.',
       },
     ],
     interactiveConfig: {
@@ -211,7 +211,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
         title: 'Platform Order Rules',
         type: 'MANUAL',
         content:
-          '• Platform P2 goes first (Stage 1).\n• Platform P5 goes right after P2.\n• Platform P4 goes last (Stage 5).\n• Platform P1 goes before Platform P3.',
+          '• Platform P5 sits immediately between Platform P2 and Platform P1.\n• Platform P2 comes before Platform P1.\n• Platform P1 comes immediately before Platform P3.\n• Platform P3 comes immediately before Platform P4.',
       },
     ],
     interactiveConfig: {
@@ -243,28 +243,28 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'TEMI caught ECHO using Dr. Mira Sen’s root key inside the Logic Chamber. Check the AI log below and pick the program ECHO used to fake the lockdown alarm.',
+      'TEMI detected an unauthorized process issuing lockdown overrides inside the Logic Chamber. Cross-check every running daemon against the Root Authorization Policy below and isolate the rogue process.',
     evidenceAssets: [
       {
         id: 'ev-q67-echo',
-        title: 'AI Program Check',
+        title: 'Root Authorization Policy',
         type: 'MANUAL',
         content:
-          '• Navigation Kernel: Safe (Read-Only)\n• HVAC Governor: Safe (0 overrides)\n• Alarm Spoof Daemon: Dangerous (Unauthorized root calls > 0)\n• Lighting Controller: Safe (Normal schedule)',
+          'A process may issue root overrides ONLY if ALL conditions hold:\n1. Signed by certificate CERT-MIRA.\n2. Running on an EVEN-numbered port.\nAny process violating these rules while issuing > 0 root calls is a rogue spoofing daemon.',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Navigation Kernel', value: 'READ-ONLY', status: 'NOMINAL' },
-        { label: 'HVAC Governor Overrides', value: '0 events', status: 'NOMINAL' },
-        { label: 'Alarm Spoof Daemon', value: '14 root calls', status: 'CRITICAL' },
-        { label: 'Lighting Controller', value: 'SCHEDULED', status: 'NOMINAL' },
+        { label: 'Process #01 · Nav-Kernel', value: 'Port 402 · CERT-MIRA · 0 root calls' },
+        { label: 'Process #02 · HVAC-Gov', value: 'Port 408 · CERT-MIRA · 2 root calls' },
+        { label: 'Process #03 · Relay-Sync', value: 'Port 407 · CERT-ECHO · 14 root calls' },
+        { label: 'Process #04 · Light-Sched', value: 'Port 412 · CERT-MIRA · 1 root call' },
       ],
       modules: [
-        { id: 'NAV', label: 'Navigation Kernel' },
-        { id: 'HVAC', label: 'HVAC Governor' },
-        { id: 'SPOOF', label: 'Alarm Spoof Daemon' },
-        { id: 'LIGHT', label: 'Lighting Controller' },
+        { id: 'NAV', label: 'Process #01 · Nav-Kernel' },
+        { id: 'HVAC', label: 'Process #02 · HVAC-Gov' },
+        { id: 'SPOOF', label: 'Process #03 · Relay-Sync' },
+        { id: 'LIGHT', label: 'Process #04 · Light-Sched' },
       ],
     },
     accessibilityConfig: {
@@ -482,10 +482,10 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q74-wire',
-        title: 'Bridge Field Schematic',
+        title: 'Bridge Field Routing Rules',
         type: 'DIAGRAM',
         content:
-          '• Flux North → Anchor 4\n• Flux South → Anchor 2\n• Flux East → Anchor 3\n• Flux West → Anchor 1',
+          '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers (e.g., not 1 & 2, 2 & 3, or 3 & 4).\n• Flux West connects to Anchor 1.\n• Flux South connects to an even-numbered anchor lower than Flux North’s anchor.',
       },
     ],
     interactiveConfig: {
@@ -640,17 +640,17 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
         title: 'Public Report vs. Real Sensor Log',
         type: 'RECORD',
         content:
-          'Public Report (02:13): "The magnetic field crashed to 0.0 Tesla, forcing an emergency evacuation."\nReal Sensor Log (02:13 – 02:15):\n• Magnetic Field: Steady 14.20 Tesla (no drop at all)\n• Coolant Temp: 4.1 Kelvin (normal)\n• Evacuation Sirens: Turned on manually from Terminal ECHO-01',
+          'Public Report (02:13): "A cryo-jacket leak raised coolant temperature above 10 K, collapsing the magnetic field below 5 Tesla."\n\nReal Sensor Log (02:13 – 02:15):\n• Magnetic Containment Field: 14.20 T (Safe threshold: > 13.5 T)\n• Liquid Helium Coolant: 4.1 K (Safe threshold: < 4.5 K)\n• Corridor Bulkheads: Sealed at 02:14 via Manual Override\n• Comms Band-7 Noise Floor: +18 dB (Active jammer detected)',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which sensor reading proves the magnetic field never crashed?',
+      question: 'Which statement accurately matches the real sensor log and disproves the public crash report?',
       options: [
-        { id: 'FIELD_STEADY', label: 'Magnetic Containment Field remained steady at 14.20 Tesla with 0.00% variance' },
-        { id: 'DOOR_SEAL', label: 'Corridor doors locked automatically at 02:14' },
-        { id: 'DESK_B', label: 'An operator card was left on Desk B' },
-        { id: 'NOISE', label: 'Communications Band-7 showed static' },
+        { id: 'FIELD_STEADY', label: 'Magnetic field held at 14.20 T and coolant stayed at 4.1 K, well inside safe limits' },
+        { id: 'DOOR_SEAL', label: 'Corridor bulkheads remained open until 02:15 with no override' },
+        { id: 'DESK_B', label: 'Coolant temperature spiked to 14.20 K before stabilizing' },
+        { id: 'NOISE', label: 'Comms Band-7 noise floor stayed at 0 dB with zero interference' },
       ],
     },
     accessibilityConfig: {
@@ -702,10 +702,10 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q80-sig',
-        title: 'ECHO Door Code Packet',
+        title: 'ECHO Door Packet Stream',
         type: 'RECORD',
         content:
-          'Code Header: ECHO-PZ-NODE[07+06]-RING\nRule: Add the two numbers inside the brackets `[07+06]` to get Protocol Fragment II.',
+          'PKT-A · RING-04 · MASK=OFF · VAL=19\nPKT-B · RING-02 · MASK=ON  · VAL=21\nPKT-C · RING-04 · MASK=ON  · VAL=07\nPKT-D · RING-04 · MASK=ON  · VAL=06\nPKT-E · RING-01 · MASK=ON  · VAL=11\n\nRule: Sum the VAL numbers of ONLY the packets belonging to RING-04 that have MASK=ON.',
       },
     ],
     interactiveConfig: {

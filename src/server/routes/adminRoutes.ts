@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, desc, asc, and, ne, inArray } from 'drizzle-orm';
+import { eq, desc, asc, and, ne, inArray, gt } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   administrators,
@@ -13,26 +13,37 @@ import {
   technicalIncidents,
 } from '../../db/schema.ts';
 import {
+  ADMIN_INACTIVITY_TIMEOUT_MS,
   checkAdminLoginRateLimit,
   decryptAccessCode,
   encryptAccessCode,
+  extractClientIp,
   generateReadableAccessCode,
   generateSessionToken,
   hashAccessCode,
   hashPassword,
   hashToken,
+  parseUserAgentInfo,
+  purgeInactiveAdminSessions,
   requireAdmin,
+  requireSuperAdmin,
   verifyPassword,
   type AdminAuthRequest,
+  type AdminDeviceInfo,
 } from '../auth.ts';
+import { ensureAdminRosterSeeded } from '../adminRoster.ts';
 import {
   approveCompetitionQualifiers,
   buildCsv,
   computeOfficialRankings,
+  computeStudentLiveElapsedMs,
   ensureChallengesSeeded,
   fetchEnrichedResults,
   logAudit,
+  pauseBatchStopwatches,
+  pauseStudentStopwatch,
   serializeBatch,
+  startConnectedBatchStopwatches,
 } from '../competition.ts';
 import { realtimeHub } from '../realtime.ts';
 import { adminGodRouter } from './adminGodRoutes.ts';
@@ -41,6 +52,7 @@ export const adminRouter = Router();
 
 adminRouter.post('/login', async (req, res) => {
   try {
+    await ensureAdminRosterSeeded();
     const rawUsername = String(req.body?.username ?? '').trim();
     const password = String(req.body?.password ?? '');
     const usernameKey = rawUsername.toLowerCase();
@@ -72,12 +84,45 @@ adminRouter.post('/login', async (req, res) => {
     }
 
     const admin = found[0];
+    const now = new Date();
+
+    // Clean up expired and inactive sessions across admins; concurrent multi-device logins remain allowed for active devices
+    await purgeInactiveAdminSessions(now);
+
     const { rawToken, tokenHash } = generateSessionToken();
-    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 12);
+    const expiresAt = new Date(now.getTime() + 1000 * 60 * 60 * 12);
+    const ipAddress = extractClientIp(req);
+    const userAgent = String(req.headers['user-agent'] || '').slice(0, 500);
+    const parsedUa = parseUserAgentInfo(userAgent);
+    const clientMeta =
+      req.body?.deviceMeta && typeof req.body.deviceMeta === 'object'
+        ? (req.body.deviceMeta as Record<string, unknown>)
+        : {};
+    const deviceInfo: AdminDeviceInfo = {
+      ...parsedUa,
+      platform: typeof clientMeta.platform === 'string' ? clientMeta.platform.slice(0, 64) : null,
+      screen: typeof clientMeta.screen === 'string' ? clientMeta.screen.slice(0, 48) : null,
+      viewport: typeof clientMeta.viewport === 'string' ? clientMeta.viewport.slice(0, 48) : null,
+      timezone: typeof clientMeta.timezone === 'string' ? clientMeta.timezone.slice(0, 64) : null,
+      language: typeof clientMeta.language === 'string' ? clientMeta.language.slice(0, 32) : null,
+      cores:
+        typeof clientMeta.cores === 'number' && Number.isFinite(clientMeta.cores)
+          ? Math.max(0, Math.min(256, Math.round(clientMeta.cores)))
+          : null,
+      memoryGb:
+        typeof clientMeta.memoryGb === 'number' && Number.isFinite(clientMeta.memoryGb)
+          ? Math.max(0, Math.min(1024, Number(clientMeta.memoryGb)))
+          : null,
+      touchSupport: typeof clientMeta.touchSupport === 'boolean' ? clientMeta.touchSupport : null,
+    };
 
     await db.insert(adminSessions).values({
       adminId: admin.id,
       tokenHash,
+      ipAddress,
+      userAgent,
+      deviceInfo,
+      lastSeenAt: now,
       expiresAt,
     });
 
@@ -87,6 +132,12 @@ adminRouter.post('/login', async (req, res) => {
       action: 'ADMIN_LOGIN_SUCCESS',
       targetType: 'ADMINISTRATOR',
       targetId: admin.username || admin.email,
+      details: {
+        ipAddress,
+        deviceType: deviceInfo.deviceType,
+        browser: deviceInfo.browser,
+        os: deviceInfo.os,
+      },
     });
 
     return res.json({
@@ -108,13 +159,16 @@ adminRouter.post('/login', async (req, res) => {
 
 adminRouter.post('/logout', async (req, res) => {
   try {
+    let token = '';
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
-      if (token) {
-        const tokenHash = hashToken(token);
-        await db.delete(adminSessions).where(eq(adminSessions.tokenHash, tokenHash));
-      }
+      token = authHeader.slice(7).trim();
+    } else if (typeof req.body?.token === 'string') {
+      token = req.body.token.trim();
+    }
+    if (token && token !== 'null' && token !== 'undefined') {
+      const tokenHash = hashToken(token);
+      await db.delete(adminSessions).where(eq(adminSessions.tokenHash, tokenHash));
     }
     return res.json({ ok: true });
   } catch (err) {
@@ -126,8 +180,28 @@ adminRouter.post('/logout', async (req, res) => {
 adminRouter.use(requireAdmin);
 adminRouter.use(adminGodRouter);
 
+adminRouter.post('/heartbeat', async (req: AdminAuthRequest, res) => {
+  try {
+    const now = new Date();
+    if (req.adminUser?.sessionId) {
+      await db
+        .update(adminSessions)
+        .set({ lastSeenAt: now })
+        .where(eq(adminSessions.id, req.adminUser.sessionId));
+    }
+    return res.json({
+      ok: true,
+      inactivityTimeoutMs: ADMIN_INACTIVITY_TIMEOUT_MS,
+      serverNow: now.toISOString(),
+    });
+  } catch (err) {
+    console.error('Admin heartbeat error:', err);
+    return res.status(500).json({ error: 'Heartbeat failed.' });
+  }
+});
+
 adminRouter.get('/me', (req: AdminAuthRequest, res) => {
-  return res.json({ admin: req.adminUser });
+  return res.json({ admin: req.adminUser, inactivityTimeoutMs: ADMIN_INACTIVITY_TIMEOUT_MS });
 });
 
 adminRouter.get('/overview', async (_req: AdminAuthRequest, res) => {
@@ -311,6 +385,9 @@ adminRouter.post('/batches/:id/transition', async (req: AdminAuthRequest, res) =
         .update(sessions)
         .set({ expiresAt: sessionExpiry })
         .where(and(eq(sessions.batchId, batchId), eq(sessions.status, 'ACTIVE')));
+
+      // Start personal stopwatches ONLY for students currently logged in; absent students start when they sign in
+      await startConnectedBatchStopwatches(batchId, now);
     } else if (action === 'CLOSE_BATCH') {
       const resRows = await db
         .update(batches)
@@ -319,6 +396,7 @@ adminRouter.post('/batches/:id/transition', async (req: AdminAuthRequest, res) =
         .returning();
       updated = resRows[0];
 
+      await pauseBatchStopwatches(batchId, now);
       await db
         .update(sessions)
         .set({ status: 'EXPIRED', connected: false })
@@ -564,6 +642,7 @@ adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
     const updated = updatedRows[0];
 
     if (updates.isActive === false) {
+      await pauseStudentStopwatch(id, new Date());
       await db.update(sessions).set({ status: 'REVOKED', connected: false }).where(eq(sessions.studentId, id));
     }
     if (updates.batchId) {
@@ -901,6 +980,7 @@ adminRouter.post('/students/:id/toggle-active', async (req: AdminAuthRequest, re
     const nextActive = !rows[0].isActive;
     await db.update(students).set({ isActive: nextActive }).where(eq(students.id, id));
     if (!nextActive) {
+      await pauseStudentStopwatch(id, new Date());
       await db.update(sessions).set({ status: 'REVOKED', connected: false }).where(eq(sessions.studentId, id));
     }
     return res.json({ id, isActive: nextActive });
@@ -918,7 +998,8 @@ adminRouter.post('/students/:id/recover-session', async (req: AdminAuthRequest, 
       return res.status(404).json({ error: 'Student not found.' });
     }
 
-    // Clear all active/stuck/expired non-completed workstation locks while keeping 100% of game progress intact
+    // Pause stopwatch and clear workstation locks while keeping 100% of game progress intact
+    await pauseStudentStopwatch(id, new Date());
     await db
       .update(sessions)
       .set({ status: 'REVOKED', connected: false })
@@ -980,9 +1061,7 @@ adminRouter.get('/monitor', async (req: AdminAuthRequest, res) => {
         const online = Boolean(
           sess && sess.connected && (sess.status === 'ACTIVE' || sess.status === 'WAITING') && (heartbeatAgeSec ?? 999) < 90
         );
-        const startRef = prog?.startedPlayingAt?.getTime() || batch?.startedAt?.getTime() || null;
-        const endRef = prog?.completedGameAt?.getTime() || now;
-        const elapsedMs = startRef ? Math.max(0, endRef - startRef) : 0;
+        const elapsedMs = computeStudentLiveElapsedMs(prog, now);
 
         const connState = online ? 'ONLINE' : sess ? 'OFFLINE' : 'NOT_LOGGED_IN';
         return {
@@ -1141,13 +1220,10 @@ adminRouter.get('/batch-performance', async (_req: AdminAuthRequest, res) => {
       let elapsedMs: number | null = null;
       if (result && result.officialElapsedMs > 0) {
         elapsedMs = result.officialElapsedMs;
-      } else if (hasParticipated) {
-        const startMs = prog?.startedPlayingAt?.getTime() || batch.startedAt?.getTime() || null;
-        if (startMs) {
-          const endMs = prog?.completedGameAt?.getTime() || batch.closedAt?.getTime() || nowMs;
-          if (endMs > startMs) {
-            elapsedMs = endMs - startMs;
-          }
+      } else if (hasParticipated && prog) {
+        const liveMs = computeStudentLiveElapsedMs(prog, nowMs);
+        if (liveMs > 0) {
+          elapsedMs = liveMs;
         }
       }
 
@@ -1354,29 +1430,40 @@ adminRouter.get('/audit-logs', async (_req: AdminAuthRequest, res) => {
   }
 });
 
-adminRouter.get('/accounts', async (req: AdminAuthRequest, res) => {
+adminRouter.get('/accounts', requireSuperAdmin, async (_req: AdminAuthRequest, res) => {
   try {
-    if (req.adminUser?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ error: 'Super Admin role required.' });
+    const now = new Date();
+    const [rows, activeSessRows] = await Promise.all([
+      db
+        .select({
+          id: administrators.id,
+          username: administrators.username,
+          email: administrators.email,
+          displayName: administrators.displayName,
+          role: administrators.role,
+          passwordHash: administrators.passwordHash,
+          createdAt: administrators.createdAt,
+        })
+        .from(administrators)
+        .orderBy(asc(administrators.id)),
+      db.select({ adminId: adminSessions.adminId }).from(adminSessions).where(gt(adminSessions.expiresAt, now)),
+    ]);
+
+    const sessCountByAdmin = new Map<number, number>();
+    for (const s of activeSessRows) {
+      sessCountByAdmin.set(s.adminId, (sessCountByAdmin.get(s.adminId) || 0) + 1);
     }
-    const rows = await db
-      .select({
-        id: administrators.id,
-        username: administrators.username,
-        displayName: administrators.displayName,
-        role: administrators.role,
-        passwordHash: administrators.passwordHash,
-      })
-      .from(administrators)
-      .orderBy(asc(administrators.id));
 
     return res.json({
       accounts: rows.map((r) => ({
         id: r.id,
         username: r.username,
+        email: r.email,
         displayName: r.displayName,
         role: r.role,
         passwordCount: r.passwordHash ? r.passwordHash.split('|').filter(Boolean).length : 0,
+        activeSessions: sessCountByAdmin.get(r.id) || 0,
+        createdAt: r.createdAt.toISOString(),
       })),
     });
   } catch (err) {
@@ -1385,12 +1472,8 @@ adminRouter.get('/accounts', async (req: AdminAuthRequest, res) => {
   }
 });
 
-adminRouter.post('/passwords', async (req: AdminAuthRequest, res) => {
+adminRouter.post('/passwords', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
   try {
-    if (req.adminUser?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ error: 'Super Admin role required to add administrator passwords.' });
-    }
-
     const rawUsername = String(req.body?.username ?? '').trim().toLowerCase();
     const newPassword = String(req.body?.password ?? '');
     if (!rawUsername || newPassword.length < 8) {
@@ -1424,7 +1507,7 @@ adminRouter.post('/passwords', async (req: AdminAuthRequest, res) => {
 
     await logAudit({
       actorType: 'ADMIN',
-      actorId: req.adminUser.email,
+      actorId: req.adminUser!.email,
       action: 'ADMIN_PASSWORD_ADDED',
       targetType: 'ADMINISTRATOR',
       targetId: admin.username || admin.email,
@@ -1438,5 +1521,477 @@ adminRouter.post('/passwords', async (req: AdminAuthRequest, res) => {
   } catch (err) {
     console.error('Add admin password error:', err);
     return res.status(500).json({ error: 'Failed to add administrator password.' });
+  }
+});
+
+/* ============================================================================
+ * SUPER ADMIN TEAM MANAGEMENT (CREATE / EDIT / PASSWORD / ROLE / DEVICES / DELETE)
+ * ========================================================================== */
+function serializeAdminDeviceSession(
+  s: {
+    id: number;
+    adminId: number;
+    ipAddress: string | null;
+    userAgent: string | null;
+    deviceInfo: unknown;
+    lastSeenAt: Date;
+    createdAt: Date;
+    expiresAt: Date;
+  },
+  currentSessionId?: number
+) {
+  const ua = s.userAgent || '';
+  const parsedFallback = parseUserAgentInfo(ua);
+  const rawInfo =
+    s.deviceInfo && typeof s.deviceInfo === 'object'
+      ? (s.deviceInfo as Partial<AdminDeviceInfo>)
+      : {};
+  return {
+    id: s.id,
+    adminId: s.adminId,
+    ipAddress: s.ipAddress || 'Unknown IP',
+    userAgent: ua || 'Unknown User-Agent',
+    deviceType: rawInfo.deviceType || parsedFallback.deviceType,
+    browser: rawInfo.browser || parsedFallback.browser,
+    os: rawInfo.os || parsedFallback.os,
+    platform: rawInfo.platform || null,
+    screen: rawInfo.screen || null,
+    viewport: rawInfo.viewport || null,
+    timezone: rawInfo.timezone || null,
+    language: rawInfo.language || null,
+    cores: rawInfo.cores ?? null,
+    memoryGb: rawInfo.memoryGb ?? null,
+    touchSupport: rawInfo.touchSupport ?? null,
+    createdAt: s.createdAt.toISOString(),
+    lastSeenAt: s.lastSeenAt.toISOString(),
+    expiresAt: s.expiresAt.toISOString(),
+    isCurrentSession: currentSessionId !== undefined && s.id === currentSessionId,
+  };
+}
+
+adminRouter.get('/team', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    await ensureAdminRosterSeeded();
+    const now = new Date();
+    await purgeInactiveAdminSessions(now);
+    const activeCutoff = new Date(now.getTime() - ADMIN_INACTIVITY_TIMEOUT_MS);
+    const [rows, activeSessRows] = await Promise.all([
+      db
+        .select({
+          id: administrators.id,
+          username: administrators.username,
+          email: administrators.email,
+          displayName: administrators.displayName,
+          role: administrators.role,
+          passwordHash: administrators.passwordHash,
+          createdAt: administrators.createdAt,
+        })
+        .from(administrators)
+        .orderBy(asc(administrators.id)),
+      db
+        .select({
+          id: adminSessions.id,
+          adminId: adminSessions.adminId,
+          ipAddress: adminSessions.ipAddress,
+          userAgent: adminSessions.userAgent,
+          deviceInfo: adminSessions.deviceInfo,
+          lastSeenAt: adminSessions.lastSeenAt,
+          createdAt: adminSessions.createdAt,
+          expiresAt: adminSessions.expiresAt,
+        })
+        .from(adminSessions)
+        .where(and(gt(adminSessions.expiresAt, now), gt(adminSessions.lastSeenAt, activeCutoff)))
+        .orderBy(desc(adminSessions.lastSeenAt)),
+    ]);
+
+    const sessionsByAdmin = new Map<number, ReturnType<typeof serializeAdminDeviceSession>[]>();
+    for (const s of activeSessRows) {
+      const list = sessionsByAdmin.get(s.adminId) || [];
+      list.push(serializeAdminDeviceSession(s, req.adminUser?.sessionId));
+      sessionsByAdmin.set(s.adminId, list);
+    }
+
+    return res.json({
+      admins: rows.map((r) => {
+        const deviceSessions = sessionsByAdmin.get(r.id) || [];
+        return {
+          id: r.id,
+          username: r.username,
+          email: r.email,
+          displayName: r.displayName,
+          role: r.role,
+          passwordCount: r.passwordHash ? r.passwordHash.split('|').filter(Boolean).length : 0,
+          activeSessions: deviceSessions.length,
+          sessions: deviceSessions,
+          createdAt: r.createdAt.toISOString(),
+        };
+      }),
+    });
+  } catch (err) {
+    console.error('List admin team error:', err);
+    return res.status(500).json({ error: 'Failed to load administrator team.' });
+  }
+});
+
+adminRouter.get('/team/:id/sessions', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid administrator ID.' });
+    }
+    const found = await db.select().from(administrators).where(eq(administrators.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Administrator not found.' });
+    }
+    const target = found[0];
+    const now = new Date();
+    await purgeInactiveAdminSessions(now);
+    const activeCutoff = new Date(now.getTime() - ADMIN_INACTIVITY_TIMEOUT_MS);
+
+    const [activeSessRows, recentLogs] = await Promise.all([
+      db
+        .select({
+          id: adminSessions.id,
+          adminId: adminSessions.adminId,
+          ipAddress: adminSessions.ipAddress,
+          userAgent: adminSessions.userAgent,
+          deviceInfo: adminSessions.deviceInfo,
+          lastSeenAt: adminSessions.lastSeenAt,
+          createdAt: adminSessions.createdAt,
+          expiresAt: adminSessions.expiresAt,
+        })
+        .from(adminSessions)
+        .where(
+          and(
+            eq(adminSessions.adminId, id),
+            gt(adminSessions.expiresAt, now),
+            gt(adminSessions.lastSeenAt, activeCutoff)
+          )
+        )
+        .orderBy(desc(adminSessions.lastSeenAt)),
+      db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.targetId, target.username || target.email))
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(12),
+    ]);
+
+    return res.json({
+      admin: {
+        id: target.id,
+        username: target.username,
+        email: target.email,
+        displayName: target.displayName,
+        role: target.role,
+        passwordCount: target.passwordHash ? target.passwordHash.split('|').filter(Boolean).length : 0,
+        activeSessions: activeSessRows.length,
+        createdAt: target.createdAt.toISOString(),
+      },
+      sessions: activeSessRows.map((s) => serializeAdminDeviceSession(s, req.adminUser?.sessionId)),
+      recentActivity: recentLogs.map((l) => ({
+        id: l.id,
+        action: l.action,
+        actorId: l.actorId,
+        details: l.details,
+        createdAt: l.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    console.error('Inspect admin sessions error:', err);
+    return res.status(500).json({ error: 'Failed to inspect administrator devices.' });
+  }
+});
+
+adminRouter.delete('/team/:id/sessions/:sessionId', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const adminId = Number(req.params.id);
+    const sessionId = Number(req.params.sessionId);
+    if (!Number.isInteger(adminId) || adminId <= 0 || !Number.isInteger(sessionId) || sessionId <= 0) {
+      return res.status(400).json({ error: 'Invalid administrator or session ID.' });
+    }
+
+    const [targetRows, deletedRows] = await Promise.all([
+      db.select().from(administrators).where(eq(administrators.id, adminId)).limit(1),
+      db
+        .delete(adminSessions)
+        .where(and(eq(adminSessions.id, sessionId), eq(adminSessions.adminId, adminId)))
+        .returning(),
+    ]);
+
+    if (!targetRows.length) {
+      return res.status(404).json({ error: 'Administrator not found.' });
+    }
+    if (!deletedRows.length) {
+      return res.status(404).json({ error: 'Device session not found or already signed out.' });
+    }
+
+    const target = targetRows[0];
+    const revoked = deletedRows[0];
+    const info =
+      revoked.deviceInfo && typeof revoked.deviceInfo === 'object'
+        ? (revoked.deviceInfo as Partial<AdminDeviceInfo>)
+        : {};
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ADMIN_DEVICE_LOGGED_OUT',
+      targetType: 'ADMINISTRATOR',
+      targetId: target.username || target.email,
+      details: {
+        sessionId,
+        ipAddress: revoked.ipAddress,
+        browser: info.browser || null,
+        os: info.os || null,
+      },
+    });
+
+    return res.json({
+      ok: true,
+      loggedOutSelf: req.adminUser?.sessionId === sessionId,
+      message: `Logged out device #${sessionId} (${info.browser || 'Browser'} on ${info.os || 'Device'}) for ${target.displayName}.`,
+    });
+  } catch (err) {
+    console.error('Revoke single admin device error:', err);
+    return res.status(500).json({ error: 'Failed to log out that device.' });
+  }
+});
+
+adminRouter.post('/team', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const username = String(req.body?.username ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '');
+    const displayName = String(req.body?.displayName ?? '').trim();
+    const password = String(req.body?.password ?? '');
+    const roleRaw = String(req.body?.role ?? 'ADMIN').trim().toUpperCase();
+    const role: 'SUPER_ADMIN' | 'ADMIN' = roleRaw === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'ADMIN';
+
+    if (!username || username.length < 3 || !displayName) {
+      return res.status(400).json({ error: 'Username (min 3 alphanumeric chars) and display name are required.' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
+
+    const existing = await db
+      .select({ id: administrators.id })
+      .from(administrators)
+      .where(eq(administrators.username, username))
+      .limit(1);
+    if (existing.length) {
+      return res.status(409).json({ error: `Administrator username "${username}" already exists.` });
+    }
+
+    const inserted = await db
+      .insert(administrators)
+      .values({
+        uid: `local:${username}`,
+        username,
+        email: `${username}@chronosphere.mva`,
+        displayName,
+        passwordHash: hashPassword(password),
+        role,
+      })
+      .returning();
+
+    const created = inserted[0];
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ADMIN_CREATED',
+      targetType: 'ADMINISTRATOR',
+      targetId: username,
+      details: { role, displayName },
+    });
+
+    return res.status(201).json({
+      admin: {
+        id: created.id,
+        username: created.username,
+        email: created.email,
+        displayName: created.displayName,
+        role: created.role,
+        passwordCount: 1,
+        activeSessions: 0,
+        createdAt: created.createdAt.toISOString(),
+      },
+    });
+  } catch (err) {
+    console.error('Create admin error:', err);
+    return res.status(500).json({ error: 'Failed to create administrator account.' });
+  }
+});
+
+adminRouter.patch('/team/:id', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid administrator ID.' });
+    }
+
+    const found = await db.select().from(administrators).where(eq(administrators.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Administrator not found.' });
+    }
+    const target = found[0];
+
+    const updates: Partial<typeof administrators.$inferInsert> = {};
+
+    if (typeof req.body?.displayName === 'string' && req.body.displayName.trim()) {
+      updates.displayName = req.body.displayName.trim();
+    }
+
+    if (typeof req.body?.role === 'string') {
+      const nextRole = req.body.role.trim().toUpperCase();
+      if (nextRole !== 'SUPER_ADMIN' && nextRole !== 'ADMIN') {
+        return res.status(400).json({ error: 'Role must be SUPER_ADMIN or ADMIN.' });
+      }
+      if (target.id === req.adminUser!.id && nextRole !== 'SUPER_ADMIN') {
+        return res.status(400).json({ error: 'You cannot demote your own Super Admin account.' });
+      }
+      if (target.role === 'SUPER_ADMIN' && nextRole !== 'SUPER_ADMIN') {
+        const superAdmins = await db
+          .select({ id: administrators.id })
+          .from(administrators)
+          .where(eq(administrators.role, 'SUPER_ADMIN'));
+        if (superAdmins.length <= 1) {
+          return res.status(400).json({ error: 'At least one Super Admin must remain active.' });
+        }
+      }
+      updates.role = nextRole;
+    }
+
+    if (typeof req.body?.password === 'string' && req.body.password.length > 0) {
+      if (req.body.password.length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+      }
+      const mode = String(req.body?.passwordMode ?? 'REPLACE').toUpperCase();
+      const newHash = hashPassword(req.body.password);
+      updates.passwordHash =
+        mode === 'APPEND' && target.passwordHash ? `${target.passwordHash}|${newHash}` : newHash;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'No changes provided.' });
+    }
+
+    const updated = await db
+      .update(administrators)
+      .set(updates)
+      .where(eq(administrators.id, id))
+      .returning();
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ADMIN_UPDATED',
+      targetType: 'ADMINISTRATOR',
+      targetId: target.username || target.email,
+      details: {
+        roleChanged: updates.role !== undefined ? updates.role : undefined,
+        passwordUpdated: updates.passwordHash !== undefined,
+      },
+    });
+
+    const row = updated[0];
+    return res.json({
+      admin: {
+        id: row.id,
+        username: row.username,
+        email: row.email,
+        displayName: row.displayName,
+        role: row.role,
+        passwordCount: row.passwordHash ? row.passwordHash.split('|').filter(Boolean).length : 0,
+      },
+    });
+  } catch (err) {
+    console.error('Update admin error:', err);
+    return res.status(500).json({ error: 'Failed to update administrator.' });
+  }
+});
+
+adminRouter.post('/team/:id/revoke-sessions', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid administrator ID.' });
+    }
+    const found = await db.select().from(administrators).where(eq(administrators.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Administrator not found.' });
+    }
+    const target = found[0];
+    const excludeCurrent = Boolean(req.body?.excludeCurrent) && req.adminUser?.id === id && Boolean(req.adminUser?.sessionId);
+
+    if (excludeCurrent && req.adminUser?.sessionId) {
+      await db
+        .delete(adminSessions)
+        .where(and(eq(adminSessions.adminId, id), ne(adminSessions.id, req.adminUser.sessionId)));
+    } else {
+      await db.delete(adminSessions).where(eq(adminSessions.adminId, id));
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: excludeCurrent ? 'ADMIN_OTHER_DEVICES_LOGGED_OUT' : 'ADMIN_ALL_DEVICES_LOGGED_OUT',
+      targetType: 'ADMINISTRATOR',
+      targetId: target.username || target.email,
+    });
+
+    return res.json({
+      ok: true,
+      message: excludeCurrent
+        ? `Signed out all other devices for ${target.displayName} (@${target.username || target.email}).`
+        : `Signed out all active devices for ${target.displayName} (@${target.username || target.email}).`,
+    });
+  } catch (err) {
+    console.error('Revoke admin sessions error:', err);
+    return res.status(500).json({ error: 'Failed to sign out administrator devices.' });
+  }
+});
+
+adminRouter.delete('/team/:id', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid administrator ID.' });
+    }
+    if (id === req.adminUser!.id) {
+      return res.status(400).json({ error: 'You cannot delete your own active administrator account.' });
+    }
+    const found = await db.select().from(administrators).where(eq(administrators.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Administrator not found.' });
+    }
+    const target = found[0];
+    if (target.role === 'SUPER_ADMIN') {
+      const superAdmins = await db
+        .select({ id: administrators.id })
+        .from(administrators)
+        .where(eq(administrators.role, 'SUPER_ADMIN'));
+      if (superAdmins.length <= 1) {
+        return res.status(400).json({ error: 'Cannot delete the last remaining Super Admin.' });
+      }
+    }
+
+    await db.delete(adminSessions).where(eq(adminSessions.adminId, id));
+    await db.delete(administrators).where(eq(administrators.id, id));
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ADMIN_DELETED',
+      targetType: 'ADMINISTRATOR',
+      targetId: target.username || target.email,
+    });
+
+    return res.json({ ok: true, deletedUsername: target.username || target.email });
+  } catch (err) {
+    console.error('Delete admin error:', err);
+    return res.status(500).json({ error: 'Failed to delete administrator.' });
   }
 });

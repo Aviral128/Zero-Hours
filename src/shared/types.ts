@@ -150,6 +150,8 @@ export interface StudentProgressSnapshot {
   evidenceInventory: EvidenceItem[];
   incorrectSubmissionsCount: number;
   startedPlayingAt: string | null;
+  accumulatedElapsedMs?: number;
+  activeTimerStartedAt?: string | null;
   completedGameAt: string | null;
   activeCutsceneId: CutsceneDef['id'] | null;
   activeCutsceneStartedAt: string | null;

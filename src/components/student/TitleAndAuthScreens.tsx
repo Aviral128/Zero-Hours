@@ -783,7 +783,7 @@ export function WaitingRoomScreen() {
           <div className="chrono-glass-well rounded-xl p-5 text-sm sm:text-base text-[#D6E0EE] space-y-2.5">
             <div className="font-display text-base font-bold text-[#00F0FF]">Mission Briefing</div>
             <p>
-              · <strong className="text-white">Personal Stopwatch:</strong> Your own stopwatch starts when you enter the mission and runs until you complete all <strong className="text-white">{TOTAL_CHALLENGES} stations</strong> or your administrator closes the batch.
+              · <strong className="text-white">Personal Stopwatch:</strong> Your stopwatch runs only while you are logged in to an active batch — it pauses if you sign out and resumes when you return until you complete all <strong className="text-white">{TOTAL_CHALLENGES} stations</strong>.
             </p>
             <p className="flex flex-wrap items-center gap-1.5">
               <span>· Move with</span>

@@ -13,14 +13,14 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'You and TEMI made it to the Central Chamber for Zero Hour! Check Dr. Mira Sen’s list below, search the vaults, and pick up the Zero-Hour Master Keycard.',
+      'You and TEMI made it to the Central Chamber for Zero Hour! Read the keycard validation policy below, inspect all three vaults, and collect the ONLY valid Zero-Hour Master Keycard.',
     evidenceAssets: [
       {
         id: 'ev-q81-list',
-        title: 'Central Chamber Vault List',
+        title: 'Zero-Hour Master Keycard Policy',
         type: 'DIRECTORY',
         content:
-          'Vault C-1 — Spare Coils\nVault C-2 — Radiation Meters\nVault C-3 — Director’s Observation Locker (Zero-Hour Master Keycard)',
+          'The active Zero-Hour Master Keycard must satisfy ALL THREE checks:\n1. Clearance Level 5.\n2. Issued in 2026.\n3. Stored in the same vault as the MVA Chronosphere Blueprint.',
       },
     ],
     interactiveConfig: {
@@ -29,28 +29,28 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'c1',
           label: 'Vault C-1',
-          subtitle: 'Superconductor Coils',
+          subtitle: 'Bay East',
           compartments: [
             { id: 'c1_1', label: 'Coil Bay', item: 'Niobium-titanium ring segment' },
-            { id: 'c1_2', label: 'Side Pouch', item: 'Coil Inspector Tag', collectId: 'CARD_C1' },
+            { id: 'c1_2', label: 'Side Pouch', item: 'Keycard #ZH-01 (Level 3 · Issued 2024)', collectId: 'CARD_C1' },
           ],
         },
         {
           id: 'c2',
           label: 'Vault C-2',
-          subtitle: 'Radiation Dosimeters',
+          subtitle: 'Bay Center',
           compartments: [
             { id: 'c2_1', label: 'Tray 1', item: 'Zero-drift dosimeter badge' },
-            { id: 'c2_2', label: 'Tray 2', item: 'Calibration Token', collectId: 'CARD_C2' },
+            { id: 'c2_2', label: 'Tray 2', item: 'Keycard #ZH-04 (Level 5 · Issued 2023)', collectId: 'CARD_C2' },
           ],
         },
         {
           id: 'c3',
           label: 'Vault C-3',
-          subtitle: 'Director’s Observation Locker',
+          subtitle: 'Bay West',
           compartments: [
             { id: 'c3_1', label: 'Top Sleeve', item: 'MVA Chronosphere Blueprint' },
-            { id: 'c3_2', label: 'Biometric Cradle', item: 'Zero-Hour Master Keycard', collectId: 'CARD_C3' },
+            { id: 'c3_2', label: 'Biometric Cradle', item: 'Keycard #ZH-07 (Level 5 · Issued 2026)', collectId: 'CARD_C3' },
           ],
         },
       ],
@@ -80,17 +80,17 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Charter Comparison',
         type: 'RECORD',
         content:
-          'MIRA ORIGINAL COPY:  Sectors: 5  |  Stations: 100  |  Phase Two Qualifiers: 72  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5  |  Stations: 100  |  Phase Two Qualifiers: 72  |  Ring Frequency: 480 Hz',
+          'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 72  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Phase Two Qualifiers: 72  |  Ring Frequency: 0.48 kHz',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which number was changed between Dr. Sen’s original and ECHO’s copy?',
+      question: 'Which parameter has a different real value between Dr. Sen’s original and ECHO’s copy?',
       options: [
         { id: 'SECTORS', label: 'Facility Sector Count' },
         { id: 'STATIONS', label: 'Total Diagnostic Stations' },
         { id: 'QUALIFIERS', label: 'Phase Two Qualifier Count' },
-        { id: 'FREQ', label: 'Ring Frequency (440 Hz vs 480 Hz)' },
+        { id: 'FREQ', label: 'Master Ring Frequency' },
       ],
     },
     accessibilityConfig: {
@@ -183,10 +183,10 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [
       {
         id: 'ev-q85-ign',
-        title: 'Superconductor Ignition Map',
+        title: 'Superconductor Ignition Rules',
         type: 'DIAGRAM',
         content:
-          '• Cryo Feed → Injector B\n• Plasma Seed → Injector D\n• Magnetic Lock → Injector A\n• Phase Ground → Injector C',
+          '• Magnetic Lock connects to the first injector alphabetically (Injector A).\n• Plasma Seed connects to a higher letter than Phase Ground.\n• Phase Ground connects to a higher letter than Cryo Feed.\n• Every injector receives one unique feed wire.',
       },
     ],
     interactiveConfig: {
@@ -197,10 +197,10 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         { id: 'GND', label: 'Phase Ground' },
       ],
       targets: [
-        { id: 'INJ_A', label: 'Injector A — Magnetic' },
-        { id: 'INJ_B', label: 'Injector B — Cryo' },
-        { id: 'INJ_C', label: 'Injector C — Ground' },
-        { id: 'INJ_D', label: 'Injector D — Plasma' },
+        { id: 'INJ_A', label: 'Injector A' },
+        { id: 'INJ_B', label: 'Injector B' },
+        { id: 'INJ_C', label: 'Injector C' },
+        { id: 'INJ_D', label: 'Injector D' },
       ],
     },
     accessibilityConfig: {
@@ -230,7 +230,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Core Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly THREE switches must be ON.\n2. If Switch S1 is ON, then Switch S2 must be OFF.\n3. Switch S1 must be ON.',
+          '1. Exactly THREE switches must be ON.\n2. Switch S1 and Switch S2 cannot BOTH be ON.\n3. If Switch S2 is ON, then Switch S3 must be OFF.',
       },
     ],
     interactiveConfig: {
@@ -301,7 +301,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Vault Key Clues',
         type: 'RECORD',
         content:
-          '• Vault I uses OMEGA.\n• Vault II does NOT use ALPHA.\n• Each vault uses a different key.',
+          '• Neither Vault II nor Vault III uses OMEGA.\n• Neither Vault I nor Vault II uses ALPHA.\n• Each vault uses a different key.',
       },
     ],
     interactiveConfig: {
@@ -338,15 +338,15 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Reactor Safe Envelope',
         type: 'MANUAL',
         content:
-          '• Helium Loop Pressure: 1.8 – 2.2 MPa\n• Outer Gyro Bearing: < 0.04 mm wobble\n• Magnetic Containment Coil: Field > 13.5 T\n• Vacuum Jacket: < 0.01 mbar',
+          '• Helium Loop Pressure: 1.8 – 2.2 MPa\n• Outer Gyro Bearing: < 0.04 mm wobble\n• Magnetic Containment Coil: Field ≥ 13.5 T\n• Vacuum Jacket: < 0.01 mbar',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Helium Loop Pressure', value: '2.02 MPa', status: 'NOMINAL' },
-        { label: 'Outer Gyro Bearing Wobble', value: '0.01 mm', status: 'NOMINAL' },
-        { label: 'Magnetic Containment Coil', value: '6.8 T', status: 'CRITICAL' },
-        { label: 'Vacuum Jacket Pressure', value: '0.004 mbar', status: 'NOMINAL' },
+        { label: 'Helium Loop Pressure', value: '2,020 kPa' },
+        { label: 'Outer Gyro Bearing Wobble', value: '35 µm' },
+        { label: 'Magnetic Containment Coil', value: '12,800 mT' },
+        { label: 'Vacuum Jacket Pressure', value: '0.009 mbar' },
       ],
       modules: [
         { id: 'HELIUM', label: 'Helium Loop Pump' },
@@ -438,15 +438,16 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q92-gyro',
         title: 'Safe Ring Limit',
         type: 'MANUAL',
-        content: 'Every ring (Inner, Middle, Outer) and the Clock must stay within ±0.20° error.',
+        content:
+          'Every ring (Inner, Middle, Outer) and the Clock must stay within ±0.20° error (1° = 60 arcmin).',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Inner Ring Phase Error', value: '+0.04°', status: 'NOMINAL' },
-        { label: 'Middle Ring Phase Error', value: '-0.09°', status: 'NOMINAL' },
-        { label: 'Outer Ring Phase Error', value: '+3.85°', status: 'CRITICAL' },
-        { label: 'Master Clock Oscillator', value: '+0.01°', status: 'NOMINAL' },
+        { label: 'Inner Ring Phase Error', value: '+0.18°' },
+        { label: 'Middle Ring Phase Error', value: '-9 arcmin' },
+        { label: 'Outer Ring Phase Error', value: '+15 arcmin' },
+        { label: 'Master Clock Oscillator', value: '-0.19°' },
       ],
       modules: [
         { id: 'INNER', label: 'Inner Gyroscopic Ring' },
@@ -695,7 +696,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Merge Order Rules',
         type: 'MANUAL',
         content:
-          '• Stage 1 must be Root Auth Handshake.\n• Telemetry Ledger Merge runs right after Root Auth Handshake.\n• Ring Lock Readiness runs last (Stage 5).\n• TEMI Memory Restore runs before TEMI–ECHO Core Sync.',
+          '• Telemetry Ledger Merge runs immediately between Root Auth Handshake and TEMI Memory Restore.\n• TEMI–ECHO Core Sync runs immediately between TEMI Memory Restore and Ring Lock Readiness.\n• Root Auth Handshake runs before Ring Lock Readiness.',
       },
     ],
     interactiveConfig: {

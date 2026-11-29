@@ -37,9 +37,10 @@ import { auth, googleAuthProvider } from '../../lib/firebase.ts';
 import { formatDurationMs } from '../student/TitleAndAuthScreens.tsx';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
 import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx';
+import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 
-type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS';
+type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
 interface AdminProfile {
   id?: number;
@@ -257,7 +258,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [incidentDesc, setIncidentDesc] = useState('');
 
   // Secondary Admin Password form
-  const [pwTargetUsername, setPwTargetUsername] = useState('aviral');
+  const [pwTargetUsername, setPwTargetUsername] = useState('aviralsultaniya');
   const [pwNewValue, setPwNewValue] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
 
@@ -293,6 +294,13 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
   const isAuthenticated = Boolean(localToken || user);
   const pollAbortRef = useRef<AbortController | null>(null);
+  const lastActivityAtRef = useRef<number>(Date.now());
+  const idleWarnedRef = useRef<boolean>(false);
+  const localTokenRef = useRef<string | null>(null);
+  localTokenRef.current = localToken;
+
+  const ADMIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+  const ADMIN_IDLE_WARN_MS = 4 * 60 * 1000;
 
   const getBearerToken = useCallback(async (forceRefresh = false): Promise<string | null> => {
     if (localToken && localToken.trim()) return localToken.trim();
@@ -328,87 +336,114 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           });
         }
       }
+      if (res.status === 401 && localToken) {
+        let message = 'Session ended or automatically logged out due to inactivity. Please sign in again.';
+        try {
+          const errClone = await res.clone().json();
+          if (errClone && typeof errClone.error === 'string' && errClone.error.trim()) {
+            message = errClone.error;
+          }
+        } catch {
+          // ignore non-JSON 401 body
+        }
+        pollAbortRef.current?.abort();
+        setLocalToken(null);
+        setAdminProfile(null);
+        setOverview(null);
+        setAuthError(message);
+      }
       return res;
     },
     [getBearerToken, localToken, user]
   );
 
-  const loadAll = useCallback(async () => {
-    if (!isAuthenticated) return;
-    pollAbortRef.current?.abort();
-    const controller = new AbortController();
-    pollAbortRef.current = controller;
-    const { signal } = controller;
+  const loadAll = useCallback(
+    async (isBackgroundPoll = false) => {
+      if (!isAuthenticated) return;
+      pollAbortRef.current?.abort();
+      const controller = new AbortController();
+      pollAbortRef.current = controller;
+      const { signal } = controller;
+      const pollHeaders: Record<string, string> = isBackgroundPoll
+        ? { 'X-Admin-Background-Poll': '1' }
+        : {};
 
-    setLoading(true);
-    setAuthError(null);
-    try {
-      const meRes = await adminFetch('/api/admin/me', { signal });
-      if (signal.aborted) return;
-      const meData = await meRes.json();
-      if (!meRes.ok) {
-        if (localToken) {
-          setLocalToken(null);
-          setAdminProfile(null);
+      setLoading(true);
+      setAuthError(null);
+      try {
+        const meRes = await adminFetch('/api/admin/me', { signal, headers: pollHeaders });
+        if (signal.aborted) return;
+        const meData = await meRes.json();
+        if (!meRes.ok) {
+          if (localToken) {
+            setLocalToken(null);
+            setAdminProfile(null);
+          }
+          setAuthError(meData.error || 'Administrator access denied.');
+          setLoading(false);
+          return;
         }
-        setAuthError(meData.error || 'Administrator access denied.');
-        setLoading(false);
-        return;
-      }
-      setAdminProfile(meData.admin);
+        setAdminProfile(meData.admin);
 
-      const [ovRes, bRes, sRes, mRes, rRes, incRes, audRes, perfRes] = await Promise.all([
-        adminFetch('/api/admin/overview', { signal }),
-        adminFetch('/api/admin/batches', { signal }),
-        adminFetch(
-          `/api/admin/students?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`,
-          { signal }
-        ),
-        adminFetch(`/api/admin/monitor?batchId=${encodeURIComponent(batchFilter)}`, { signal }),
-        adminFetch(
-          `/api/admin/results?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`,
-          { signal }
-        ),
-        adminFetch('/api/admin/incidents', { signal }),
-        adminFetch('/api/admin/audit-logs', { signal }),
-        adminFetch('/api/admin/batch-performance', { signal }),
-      ]);
-      if (signal.aborted) return;
+        const [ovRes, bRes, sRes, mRes, rRes, incRes, audRes, perfRes] = await Promise.all([
+          adminFetch('/api/admin/overview', { signal, headers: pollHeaders }),
+          adminFetch('/api/admin/batches', { signal, headers: pollHeaders }),
+          adminFetch(
+            `/api/admin/students?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`,
+            { signal, headers: pollHeaders }
+          ),
+          adminFetch(`/api/admin/monitor?batchId=${encodeURIComponent(batchFilter)}`, {
+            signal,
+            headers: pollHeaders,
+          }),
+          adminFetch(
+            `/api/admin/results?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`,
+            { signal, headers: pollHeaders }
+          ),
+          adminFetch('/api/admin/incidents', { signal, headers: pollHeaders }),
+          adminFetch('/api/admin/audit-logs', { signal, headers: pollHeaders }),
+          adminFetch('/api/admin/batch-performance', { signal, headers: pollHeaders }),
+        ]);
+        if (signal.aborted) return;
 
-      if (ovRes.ok) setOverview(await ovRes.json());
-      if (bRes.ok) {
-        const bd = await bRes.json();
-        const rows: BatchRow[] = bd.batches || [];
-        setBatchesList(rows);
-        if (!importBatchId && rows.length) {
-          setImportBatchId(String(rows[0].id));
+        if (ovRes.ok) setOverview(await ovRes.json());
+        if (bRes.ok) {
+          const bd = await bRes.json();
+          const rows: BatchRow[] = bd.batches || [];
+          setBatchesList(rows);
+          if (!importBatchId && rows.length) {
+            setImportBatchId(String(rows[0].id));
+          }
+        }
+        if (sRes.ok) {
+          const nextStudents: StudentRow[] = (await sRes.json()).students || [];
+          setStudentsList(nextStudents);
+          const validIds = new Set(nextStudents.map((st) => st.id));
+          setSelectedStudentIds((prev) => prev.filter((id) => validIds.has(id)));
+        }
+        if (mRes.ok) setMonitorList((await mRes.json()).participants || []);
+        if (rRes.ok) setResultsData(await rRes.json());
+        if (incRes.ok) setIncidents((await incRes.json()).incidents || []);
+        if (audRes.ok) setAuditLogs((await audRes.json()).logs || []);
+        if (perfRes.ok) setBatchPerformance((await perfRes.json()).groups || []);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setAuthError('Failed to synchronize administrator console.');
+      } finally {
+        if (!signal.aborted) {
+          setLoading(false);
         }
       }
-      if (sRes.ok) {
-        const nextStudents: StudentRow[] = (await sRes.json()).students || [];
-        setStudentsList(nextStudents);
-        const validIds = new Set(nextStudents.map((st) => st.id));
-        setSelectedStudentIds((prev) => prev.filter((id) => validIds.has(id)));
-      }
-      if (mRes.ok) setMonitorList((await mRes.json()).participants || []);
-      if (rRes.ok) setResultsData(await rRes.json());
-      if (incRes.ok) setIncidents((await incRes.json()).incidents || []);
-      if (audRes.ok) setAuditLogs((await audRes.json()).logs || []);
-      if (perfRes.ok) setBatchPerformance((await perfRes.json()).groups || []);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setAuthError('Failed to synchronize administrator console.');
-    } finally {
-      if (!signal.aborted) {
-        setLoading(false);
-      }
-    }
-  }, [adminFetch, batchFilter, classFilter, importBatchId, isAuthenticated, localToken]);
+    },
+    [adminFetch, batchFilter, classFilter, importBatchId, isAuthenticated, localToken]
+  );
 
   useEffect(() => {
     if (isAuthenticated) {
-      loadAll();
-      const poll = window.setInterval(loadAll, 10_000);
+      loadAll(false);
+      const poll = window.setInterval(() => {
+        void loadAll(true);
+      }, 10_000);
       return () => {
         window.clearInterval(poll);
         pollAbortRef.current?.abort();
@@ -438,12 +473,40 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     setAuthError(null);
     setLoginSubmitting(true);
     try {
+      const nav = navigator as Navigator & { deviceMemory?: number };
+      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+      const deviceMeta = {
+        platform: navigator.platform || null,
+        screen:
+          typeof window !== 'undefined' && window.screen
+            ? `${window.screen.width} × ${window.screen.height}${dpr > 1 ? ` (@${dpr}x)` : ''}`
+            : null,
+        viewport:
+          typeof window !== 'undefined'
+            ? `${window.innerWidth} × ${window.innerHeight}`
+            : null,
+        timezone: (() => {
+          try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+          } catch {
+            return null;
+          }
+        })(),
+        language: navigator.language || null,
+        cores: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null,
+        memoryGb: typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null,
+        touchSupport:
+          typeof window !== 'undefined'
+            ? 'ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0
+            : null,
+      };
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: loginUsername.trim(),
           password: loginPassword,
+          deviceMeta,
         }),
       });
       const data = await res.json();
@@ -471,25 +534,155 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     }
   };
 
-  const handleSignOut = async () => {
-    pollAbortRef.current?.abort();
-    const tokenToRevoke = localToken;
-    setLocalToken(null);
-    setAdminProfile(null);
-    setOverview(null);
-    setToasts([]);
-    if (tokenToRevoke) {
-      try {
-        await fetch('/api/admin/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${tokenToRevoke}` },
-        });
-      } catch {
-        // ignore network error during logout
+  const handleSignOut = useCallback(
+    async (reasonMessage?: string) => {
+      pollAbortRef.current?.abort();
+      const tokenToRevoke = localTokenRef.current;
+      localTokenRef.current = null;
+      setLocalToken(null);
+      setAdminProfile(null);
+      setOverview(null);
+      setToasts([]);
+      if (typeof reasonMessage === 'string' && reasonMessage.trim()) {
+        setAuthError(reasonMessage);
+      } else {
+        setAuthError(null);
       }
+      if (tokenToRevoke) {
+        try {
+          await fetch('/api/admin/logout', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${tokenToRevoke}`,
+            },
+            body: JSON.stringify({ token: tokenToRevoke }),
+          });
+        } catch {
+          // ignore network error during logout
+        }
+      }
+      if (user) await signOut(auth);
+    },
+    [user]
+  );
+
+  // If the admin navigates away from the console (component unmount) while still signed in, revoke session immediately
+  useEffect(() => {
+    return () => {
+      const tok = localTokenRef.current;
+      if (!tok) return;
+      localTokenRef.current = null;
+      const payload = JSON.stringify({ token: tok });
+      fetch('/api/admin/logout', {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tok}`,
+        },
+        body: payload,
+      }).catch(() => {});
+    };
+  }, []);
+
+  // Track real admin activity, auto-logout on 5 min of inactivity, and log out when tab closes
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    lastActivityAtRef.current = Date.now();
+    idleWarnedRef.current = false;
+    let exitSent = false;
+
+    const markActive = () => {
+      lastActivityAtRef.current = Date.now();
+      idleWarnedRef.current = false;
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        const idleMs = Date.now() - lastActivityAtRef.current;
+        if (idleMs >= ADMIN_IDLE_TIMEOUT_MS) {
+          void handleSignOut('Session automatically logged out due to inactivity. Please sign in again.');
+        } else {
+          markActive();
+        }
+      }
+    };
+
+    const handlePageExit = () => {
+      if (exitSent) return;
+      const tok = localTokenRef.current;
+      if (!tok) return;
+      exitSent = true;
+      const payload = JSON.stringify({ token: tok });
+      try {
+        if (typeof navigator.sendBeacon === 'function') {
+          const blob = new Blob([payload], { type: 'application/json' });
+          navigator.sendBeacon('/api/admin/logout', blob);
+          return;
+        }
+      } catch {
+        // fallback to keepalive fetch
+      }
+      fetch('/api/admin/logout', {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tok}`,
+        },
+        body: payload,
+      }).catch(() => {});
+    };
+
+    const activityEvents: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'keydown',
+      'mousemove',
+      'scroll',
+      'touchstart',
+      'click',
+      'focus',
+    ];
+    for (const evt of activityEvents) {
+      window.addEventListener(evt, markActive, { passive: true });
     }
-    if (user) await signOut(auth);
-  };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', handlePageExit);
+    window.addEventListener('beforeunload', handlePageExit);
+
+    // Send activity heartbeat every 30s ONLY while tab is visible and user was recently active
+    const heartbeatTimer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const idleMs = Date.now() - lastActivityAtRef.current;
+      if (idleMs < 60_000 && localTokenRef.current) {
+        void adminFetch('/api/admin/heartbeat', { method: 'POST' }).catch(() => {});
+      }
+    }, 30_000);
+
+    // Watchdog every 5s: warn at 4m idle, auto-logout at 5m idle
+    const idleTimer = window.setInterval(() => {
+      const idleMs = Date.now() - lastActivityAtRef.current;
+      if (idleMs >= ADMIN_IDLE_TIMEOUT_MS) {
+        void handleSignOut('Session automatically logged out due to inactivity. Please sign in again.');
+      } else if (idleMs >= ADMIN_IDLE_WARN_MS && !idleWarnedRef.current) {
+        idleWarnedRef.current = true;
+        notify('INFO', 'Inactivity alert: you will be automatically logged out in 1 minute unless activity is detected.');
+      }
+    }, 5_000);
+
+    return () => {
+      for (const evt of activityEvents) {
+        window.removeEventListener(evt, markActive);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', handlePageExit);
+      window.removeEventListener('beforeunload', handlePageExit);
+      window.clearInterval(heartbeatTimer);
+      window.clearInterval(idleTimer);
+    };
+  }, [ADMIN_IDLE_TIMEOUT_MS, ADMIN_IDLE_WARN_MS, adminFetch, handleSignOut, isAuthenticated, notify]);
 
   const handleCreateBatch = async (e: FormEvent) => {
     e.preventDefault();
@@ -1089,14 +1282,17 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   /* ============================================================================
    * AUTHENTICATED CONTROL CENTER
    * ========================================================================== */
+  const isSuperAdmin = adminProfile.role === 'SUPER_ADMIN';
+
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; count?: number }> = [
     { id: 'OVERVIEW', label: 'Overview', icon: Activity },
-    { id: 'ROOT_OPS', label: 'Root Command', icon: Terminal },
+    { id: 'ROOT_OPS', label: isSuperAdmin ? 'Root Command' : 'Command Deck', icon: Terminal },
     { id: 'BATCHES', label: 'Batches', icon: Layers, count: batchesList.length },
     { id: 'STUDENTS', label: 'Students & Codes', icon: Users, count: studentsList.length },
     { id: 'MONITOR', label: 'Live Monitor', icon: Unlock, count: monitorList.filter((m) => m.connectionState === 'ONLINE').length },
     { id: 'RESULTS', label: 'Results & Rank', icon: Award, count: resultsData?.totalValidCompletions },
     { id: 'INCIDENTS', label: 'Incidents & Log', icon: AlertTriangle },
+    ...(isSuperAdmin ? [{ id: 'ADMIN_TEAM' as AdminTab, label: 'Admin Team', icon: Shield }] : []),
   ];
 
   const renderBatchStatus = (b: BatchRow) => {
@@ -1321,6 +1517,17 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
         <div className="p-4 border-t border-[#1A1F2A] space-y-2.5">
           <div>
+            <div className="flex items-center gap-1.5 mb-1">
+              <span
+                className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${
+                  isSuperAdmin
+                    ? 'bg-[#FFD166]/14 border-[#FFD166]/45 text-[#FFD166]'
+                    : 'bg-[#00F0FF]/12 border-[#00F0FF]/35 text-[#00F0FF]'
+                }`}
+              >
+                {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}
+              </span>
+            </div>
             <div className="text-xs font-semibold text-[#F5F8FC] truncate">{adminProfile.displayName}</div>
             <div className="text-[11px] text-[#7F8C9F] truncate font-mono">
               {adminProfile.username ? `@${adminProfile.username}` : adminProfile.email}
@@ -1328,7 +1535,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           </div>
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => void handleSignOut()}
             className="w-full py-2 px-3 rounded-lg bg-[#000000] border border-[#232A38] hover:border-[#FF2A5F] text-xs text-[#C8D4E3] hover:text-[#FFFFFF] flex items-center justify-center gap-2 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" /> Sign Out
@@ -1367,7 +1574,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </button>
             <button
               type="button"
-              onClick={loadAll}
+              onClick={() => void loadAll(false)}
               className="px-3.5 py-1.5 rounded-lg bg-[#0A0C10] border border-[#252D3D] hover:border-[#00F0FF] text-xs font-medium text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -1647,8 +1854,19 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               getBearerToken={getBearerToken}
               batches={batchesList}
               students={studentsList}
+              isSuperAdmin={isSuperAdmin}
               onMutated={loadAll}
-              onInspectStudent={(id) => setXrayStudentId(id)}
+              onInspectStudent={(id) => {
+                if (isSuperAdmin) setXrayStudentId(id);
+              }}
+              notify={notify}
+            />
+          )}
+
+          {tab === 'ADMIN_TEAM' && isSuperAdmin && (
+            <AdminTeamPanel
+              adminFetch={adminFetch}
+              currentAdminId={adminProfile.id}
               notify={notify}
             />
           )}
@@ -2225,14 +2443,16 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => setXrayStudentId(st.id)}
-                                className="px-2.5 py-1.5 text-xs rounded bg-[#C4B5FD]/14 border border-[#C4B5FD]/45 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 inline-flex items-center gap-1"
-                                title="Inspect 100-station matrix & root interventions"
-                              >
-                                <Crosshair className="w-3 h-3" /> X-Ray
-                              </button>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setXrayStudentId(st.id)}
+                                  className="px-2.5 py-1.5 text-xs rounded bg-[#C4B5FD]/14 border border-[#C4B5FD]/45 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 inline-flex items-center gap-1"
+                                  title="Inspect 100-station matrix & root interventions"
+                                >
+                                  <Crosshair className="w-3 h-3" /> X-Ray
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => openEditStudentModal(st)}
@@ -2409,15 +2629,17 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setXrayStudentId(m.studentId)}
-                                className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/14 border border-[#C4B5FD]/50 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
-                                title="Open Operator X-Ray & God Interventions"
-                              >
-                                <Crosshair className="w-3.5 h-3.5" />
-                                X-Ray
-                              </button>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setXrayStudentId(m.studentId)}
+                                  className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/14 border border-[#C4B5FD]/50 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+                                  title="Open Operator X-Ray & God Interventions"
+                                >
+                                  <Crosshair className="w-3.5 h-3.5" />
+                                  X-Ray
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={recoveringId === m.studentId}
@@ -2665,7 +2887,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                         required
                         value={pwTargetUsername}
                         onChange={(e) => setPwTargetUsername(e.target.value)}
-                        placeholder="aviral or tanay"
+                        placeholder="aviralsultaniya or tanaygiriya"
                         className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
                       />
                     </div>
@@ -2942,9 +3164,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         </div>
       )}
       {/* =====================================================================
-       * OPERATOR X-RAY & GOD INTERVENTION MODAL
+       * OPERATOR X-RAY & GOD INTERVENTION MODAL (SUPER ADMIN ONLY)
        * ===================================================================== */}
-      {xrayStudentId !== null && (
+      {isSuperAdmin && xrayStudentId !== null && (
         <OperatorXRayModal
           studentId={xrayStudentId}
           adminFetch={adminFetch}

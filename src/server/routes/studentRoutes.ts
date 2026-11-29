@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, and, ne } from 'drizzle-orm';
+import { eq, and, ne, gt, inArray } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   attempts,
@@ -16,7 +16,9 @@ import {
 } from '../../db/schema.ts';
 import {
   checkSubmissionRateLimit,
+  extractBearerToken,
   generateSessionToken,
+  hashToken,
   requireStudent,
   resolveStudentSession,
   verifyAccessCode,
@@ -27,10 +29,13 @@ import {
   ensureChallengesSeeded,
   getOrCreateProgress,
   logAudit,
+  pauseStudentStopwatch,
   recordOfficialCompletion,
   serializeBatch,
+  startStudentStopwatch,
 } from '../competition.ts';
-import { CHALLENGE_BY_ID, toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.ts';
+import { toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.ts';
+import { getShuffledChallengeForStudent } from '../puzzles/shuffle.ts';
 import { validateChallengeSubmission } from '../puzzles/validators.ts';
 import { CUTSCENES, getCutsceneForChapterStart } from '../../shared/cutscenes.ts';
 import {
@@ -274,6 +279,49 @@ studentRouter.post('/login', async (req, res) => {
     const prog = await getOrCreateProgress(student.id, batch.id);
     const now = new Date();
 
+    // Strict No Dual Login enforcement: block sign-in if another active, non-expired session exists
+    const existingActiveSessions = await db
+      .select({
+        id: sessions.id,
+        tokenHash: sessions.tokenHash,
+        status: sessions.status,
+      })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.studentId, student.id),
+          eq(sessions.connected, true),
+          inArray(sessions.status, ['ACTIVE', 'WAITING']),
+          gt(sessions.expiresAt, now)
+        )
+      );
+
+    const callerRawToken = extractBearerToken(req);
+    const callerTokenHash = callerRawToken ? hashToken(callerRawToken) : null;
+    const conflictingSession = existingActiveSessions.find(
+      (sess) => !callerTokenHash || sess.tokenHash !== callerTokenHash
+    );
+
+    if (conflictingSession) {
+      await logAudit({
+        actorType: 'STUDENT',
+        actorId: student.competitionId,
+        action: 'DUAL_LOGIN_BLOCKED',
+        targetType: 'STUDENT',
+        targetId: String(student.id),
+        details: { existingSessionId: conflictingSession.id },
+      });
+      realtimeHub.broadcastAdminEvent('student:dual_login_blocked', {
+        studentId: student.id,
+        competitionId: student.competitionId,
+        batchId: batch.id,
+      });
+      return res.status(409).json({
+        error:
+          'Dual login blocked: this Competition ID is already signed in on another device. Sign out there first, or ask an administrator to click Recover Session.',
+      });
+    }
+
     await db
       .update(sessions)
       .set({ status: 'REVOKED', connected: false })
@@ -301,11 +349,8 @@ studentRouter.post('/login', async (req, res) => {
       },
     });
 
-    if (batch.status === 'RUNNING' && !prog.startedPlayingAt) {
-      await db
-        .update(playerProgress)
-        .set({ startedPlayingAt: now, updatedAt: now })
-        .where(eq(playerProgress.studentId, student.id));
+    if (batch.status === 'RUNNING' && !prog.completedGameAt) {
+      await startStudentStopwatch(student.id, batch.id, now);
     }
 
     const progressSnapshot = await buildProgressSnapshot(student.id, batch.id);
@@ -390,18 +435,13 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
     }
 
     if (batch.status === 'RUNNING' && sessionStatus !== 'COMPLETED') {
-      const prog = await getOrCreateProgress(s.studentId, s.batchId);
-      if (!prog.startedPlayingAt) {
-        await db
-          .update(playerProgress)
-          .set({ startedPlayingAt: now, updatedAt: now })
-          .where(eq(playerProgress.studentId, s.studentId));
-      }
+      await startStudentStopwatch(s.studentId, s.batchId, now);
     }
 
     if (sessionStatus !== 'COMPLETED' && batch.status === 'CLOSED') {
       sessionStatus = 'EXPIRED';
       await db.update(sessions).set({ status: 'EXPIRED' }).where(eq(sessions.id, s.sessionId));
+      await pauseStudentStopwatch(s.studentId, now);
     }
 
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
@@ -444,6 +484,8 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
 studentRouter.post('/logout', requireStudent, async (req: StudentAuthRequest, res) => {
   try {
     const s = req.studentSession!;
+    const now = new Date();
+    await pauseStudentStopwatch(s.studentId, now);
     await db
       .update(sessions)
       .set({ status: 'REVOKED', connected: false })
@@ -466,10 +508,11 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
     await ensureChallengesSeeded();
     const s = req.studentSession!;
     const challengeId = String(req.params.id).toUpperCase();
-    const def = CHALLENGE_BY_ID[challengeId];
-    if (!def) {
+    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId);
+    if (!shuffled) {
       return res.status(404).json({ error: 'Challenge station not found.' });
     }
+    const def = shuffled.effectiveDef;
 
     const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
     const batch = batchRows[0];
@@ -517,11 +560,12 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
     await ensureChallengesSeeded();
     const s = req.studentSession!;
     const challengeId = String(req.params.id).toUpperCase();
-    const def = CHALLENGE_BY_ID[challengeId];
+    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId);
 
-    if (!def) {
+    if (!shuffled) {
       return res.status(404).json({ error: 'Challenge station not found.' });
     }
+    const def = shuffled.effectiveDef;
 
     if (!checkSubmissionRateLimit(s.studentId)) {
       return res.status(429).json({
@@ -638,11 +682,12 @@ studentRouter.post('/challenges/:id/bypass', requireStudent, async (req: Student
     await ensureChallengesSeeded();
     const s = req.studentSession!;
     const challengeId = String(req.params.id).toUpperCase();
-    const def = CHALLENGE_BY_ID[challengeId];
+    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId);
 
-    if (!def) {
+    if (!shuffled) {
       return res.status(404).json({ error: 'Challenge station not found.' });
     }
+    const def = shuffled.effectiveDef;
 
     const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
     const batch = batchRows[0];
@@ -820,13 +865,7 @@ studentRouter.post('/cutscene/start', requireStudent, async (req: StudentAuthReq
     }
 
     const now = new Date();
-    const prog = await getOrCreateProgress(s.studentId, s.batchId);
-    if (!prog.startedPlayingAt) {
-      await db
-        .update(playerProgress)
-        .set({ startedPlayingAt: now, updatedAt: now })
-        .where(eq(playerProgress.studentId, s.studentId));
-    }
+    await startStudentStopwatch(s.studentId, s.batchId, now);
     await db
       .insert(cutsceneCheckpoints)
       .values({
@@ -878,14 +917,13 @@ studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuth
     const checkpoint = rows[0];
     const now = new Date();
     if (checkpoint.status !== 'COMPLETED') {
-      // Allow students to read and click through cutscene dialogue at their own pace
-      // (time continues counting on the official mission stopwatch), with a minimal anti-bot floor.
+      // Enforce that cutscene scenes & narration have had time to play before completion is accepted.
       const elapsedSec = (now.getTime() - checkpoint.startedAt.getTime()) / 1000;
-      const minClickThroughSec = Math.min(2, Math.max(1, Math.floor(def.beats.length * 0.25)));
-      if (elapsedSec < minClickThroughSec) {
+      const minPlaybackSec = Math.min(8, Math.max(2, def.beats.length));
+      if (elapsedSec < minPlaybackSec) {
         return res.status(403).json({
-          error: 'Please read through the story sequence before continuing.',
-          remainingSeconds: Math.ceil(minClickThroughSec - elapsedSec),
+          error: 'Wait for the cutscene narration to finish before clicking OK to continue.',
+          remainingSeconds: Math.ceil(minPlaybackSec - elapsedSec),
         });
       }
 
