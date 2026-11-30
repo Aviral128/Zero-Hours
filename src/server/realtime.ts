@@ -30,12 +30,35 @@ class RealtimeHub {
   private counter = 0;
   private eventCounter = 0;
   private recentEvents: WiretapEvent[] = [];
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor() {
+    // Single shared heartbeat timer scales cleanly to 600+ concurrent SSE clients (instead of 600 separate timers)
+    this.heartbeatTimer = setInterval(() => {
+      if (this.clients.size === 0) return;
+      const frame = `: ping ${Date.now()}\n\n`;
+      for (const [id, client] of this.clients) {
+        if (client.res.writableEnded || client.res.destroyed) {
+          this.clients.delete(id);
+          continue;
+        }
+        try {
+          client.res.write(frame);
+        } catch {
+          this.clients.delete(id);
+        }
+      }
+    }, 20_000);
+    this.heartbeatTimer.unref?.();
+  }
 
   register(res: Response, channel: 'ADMIN' | 'BATCH', batchId?: number, studentId?: number): string {
     const id = `sse_${++this.counter}_${Date.now()}`;
+    res.req?.socket?.setTimeout(0);
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
     this.clients.set(id, {
@@ -46,23 +69,9 @@ class RealtimeHub {
       studentId,
       connectedAt: new Date().toISOString(),
     });
-    this.sendToClient(res, 'connected', { id, serverNow: new Date().toISOString() });
-
-    const pingTimer = setInterval(() => {
-      if (!this.clients.has(id)) {
-        clearInterval(pingTimer);
-        return;
-      }
-      try {
-        res.write(`: ping ${Date.now()}\n\n`);
-      } catch {
-        this.remove(id);
-        clearInterval(pingTimer);
-      }
-    }, 20_000);
+    this.writeFrame(id, res, this.formatFrame('connected', { id, serverNow: new Date().toISOString() }));
 
     res.on('close', () => {
-      clearInterval(pingTimer);
       this.remove(id);
     });
 
@@ -73,11 +82,21 @@ class RealtimeHub {
     this.clients.delete(id);
   }
 
-  private sendToClient(res: Response, event: string, data: unknown) {
+  private formatFrame(event: string, data: unknown): string {
+    return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  }
+
+  private writeFrame(id: string, res: Response, frame: string): boolean {
+    if (res.writableEnded || res.destroyed) {
+      this.clients.delete(id);
+      return false;
+    }
     try {
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      res.write(frame);
+      return true;
     } catch {
-      // Closed socket cleaned up by close listener
+      this.clients.delete(id);
+      return false;
     }
   }
 
@@ -96,19 +115,22 @@ class RealtimeHub {
   }
 
   broadcastBatchUpdate(batchId: number, payload: unknown) {
-    for (const client of this.clients.values()) {
+    const frame = this.formatFrame('batch:update', payload);
+    for (const [id, client] of this.clients) {
       if (client.channel === 'ADMIN' || (client.channel === 'BATCH' && client.batchId === batchId)) {
-        this.sendToClient(client.res, 'batch:update', payload);
+        this.writeFrame(id, client.res, frame);
       }
     }
   }
 
   broadcastAdminEvent(event: string, payload: unknown) {
     const entry = this.recordWiretap(event, payload);
-    for (const client of this.clients.values()) {
+    const eventFrame = this.formatFrame(event, payload);
+    const wiretapFrame = this.formatFrame('wiretap:event', entry);
+    for (const [id, client] of this.clients) {
       if (client.channel === 'ADMIN') {
-        this.sendToClient(client.res, event, payload);
-        this.sendToClient(client.res, 'wiretap:event', entry);
+        this.writeFrame(id, client.res, eventFrame);
+        this.writeFrame(id, client.res, wiretapFrame);
       }
     }
   }
@@ -118,12 +140,14 @@ class RealtimeHub {
     target?: { batchId?: number | null; studentId?: number | null }
   ): number {
     let delivered = 0;
-    for (const client of this.clients.values()) {
+    const frame = this.formatFrame('admin:broadcast', payload);
+    for (const [id, client] of this.clients) {
       if (client.channel !== 'BATCH') continue;
       if (target?.studentId && client.studentId !== target.studentId) continue;
       if (target?.batchId && client.batchId !== target.batchId) continue;
-      this.sendToClient(client.res, 'admin:broadcast', payload);
-      delivered++;
+      if (this.writeFrame(id, client.res, frame)) {
+        delivered++;
+      }
     }
     this.broadcastAdminEvent('admin:broadcast', {
       ...payload,
@@ -139,13 +163,15 @@ class RealtimeHub {
     payload: { action: 'SYNC' | 'KICK'; reason?: string }
   ): number {
     let delivered = 0;
-    for (const client of this.clients.values()) {
+    const frame = this.formatFrame('session:command', {
+      ...payload,
+      ts: new Date().toISOString(),
+    });
+    for (const [id, client] of this.clients) {
       if (client.channel === 'BATCH' && client.studentId === studentId) {
-        this.sendToClient(client.res, 'session:command', {
-          ...payload,
-          ts: new Date().toISOString(),
-        });
-        delivered++;
+        if (this.writeFrame(id, client.res, frame)) {
+          delivered++;
+        }
       }
     }
     return delivered;
@@ -159,7 +185,11 @@ class RealtimeHub {
     let studentsConnected = 0;
     let adminsConnected = 0;
     const onlineStudentIds = new Set<number>();
-    for (const client of this.clients.values()) {
+    for (const [id, client] of this.clients) {
+      if (client.res.writableEnded || client.res.destroyed) {
+        this.clients.delete(id);
+        continue;
+      }
       if (client.channel === 'BATCH') {
         studentsConnected++;
         if (client.studentId) onlineStudentIds.add(client.studentId);

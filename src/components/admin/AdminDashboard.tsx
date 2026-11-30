@@ -1855,6 +1855,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               batches={batchesList}
               students={studentsList}
               isSuperAdmin={isSuperAdmin}
+              adminUsername={adminProfile.username}
               onMutated={loadAll}
               onInspectStudent={(id) => {
                 if (isSuperAdmin) setXrayStudentId(id);

@@ -1,4 +1,4 @@
-import { eq, asc, desc, and, inArray, isNotNull } from 'drizzle-orm';
+import { eq, asc, desc, and, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   auditLogs,
@@ -34,59 +34,66 @@ export async function ensureChallengesSeeded(): Promise<void> {
   if (!challengesSeededPromise) {
     challengesSeededPromise = (async () => {
       try {
-        for (const c of SERVER_CHALLENGES) {
+        const challengeRows = SERVER_CHALLENGES.map((c) => {
           const pub = toPublicChallenge(c);
-          await db
-            .insert(challenges)
-            .values({
-              id: pub.id,
-              chapterNumber: pub.chapterNumber,
-              obstacleNumber: pub.obstacleNumber,
-              orderIndex: pub.orderIndex,
-              category: pub.category,
-              title: pub.title,
-              difficulty: pub.difficulty,
-              estimatedSeconds: pub.estimatedSeconds,
-              instructions: pub.instructions,
-              evidenceAssets: pub.evidenceAssets,
-              interactiveConfig: pub.interactiveConfig,
-              accessibilityConfig: pub.accessibilityConfig,
-            })
-            .onConflictDoUpdate({
-              target: challenges.id,
-              set: {
-                chapterNumber: pub.chapterNumber,
-                obstacleNumber: pub.obstacleNumber,
-                orderIndex: pub.orderIndex,
-                category: pub.category,
-                title: pub.title,
-                difficulty: pub.difficulty,
-                estimatedSeconds: pub.estimatedSeconds,
-                instructions: pub.instructions,
-                evidenceAssets: pub.evidenceAssets,
-                interactiveConfig: pub.interactiveConfig,
-                accessibilityConfig: pub.accessibilityConfig,
-              },
-            });
+          return {
+            id: pub.id,
+            chapterNumber: pub.chapterNumber,
+            obstacleNumber: pub.obstacleNumber,
+            orderIndex: pub.orderIndex,
+            category: pub.category,
+            title: pub.title,
+            difficulty: pub.difficulty,
+            estimatedSeconds: pub.estimatedSeconds,
+            instructions: pub.instructions,
+            evidenceAssets: pub.evidenceAssets,
+            interactiveConfig: pub.interactiveConfig,
+            accessibilityConfig: pub.accessibilityConfig,
+          };
+        });
 
-          await db
-            .insert(challengeVariants)
-            .values({
-              challengeId: pub.id,
-              variantKey: 'DEFAULT',
-              interactiveConfig: pub.interactiveConfig,
-              validationRule: c.validationRule,
-              isDefault: true,
-            })
-            .onConflictDoUpdate({
-              target: [challengeVariants.challengeId, challengeVariants.variantKey],
-              set: {
-                interactiveConfig: pub.interactiveConfig,
-                validationRule: c.validationRule,
-                isDefault: true,
-              },
-            });
-        }
+        await db
+          .insert(challenges)
+          .values(challengeRows)
+          .onConflictDoUpdate({
+            target: challenges.id,
+            set: {
+              chapterNumber: sql`excluded.chapter_number`,
+              obstacleNumber: sql`excluded.obstacle_number`,
+              orderIndex: sql`excluded.order_index`,
+              category: sql`excluded.category`,
+              title: sql`excluded.title`,
+              difficulty: sql`excluded.difficulty`,
+              estimatedSeconds: sql`excluded.estimated_seconds`,
+              instructions: sql`excluded.instructions`,
+              evidenceAssets: sql`excluded.evidence_assets`,
+              interactiveConfig: sql`excluded.interactive_config`,
+              accessibilityConfig: sql`excluded.accessibility_config`,
+            },
+          });
+
+        const variantRows = SERVER_CHALLENGES.map((c) => {
+          const pub = toPublicChallenge(c);
+          return {
+            challengeId: pub.id,
+            variantKey: 'DEFAULT',
+            interactiveConfig: pub.interactiveConfig,
+            validationRule: c.validationRule,
+            isDefault: true,
+          };
+        });
+
+        await db
+          .insert(challengeVariants)
+          .values(variantRows)
+          .onConflictDoUpdate({
+            target: [challengeVariants.challengeId, challengeVariants.variantKey],
+            set: {
+              interactiveConfig: sql`excluded.interactive_config`,
+              validationRule: sql`excluded.validation_rule`,
+              isDefault: sql`excluded.is_default`,
+            },
+          });
       } catch (err) {
         challengesSeededPromise = null;
         throw err;
@@ -322,43 +329,59 @@ export async function startConnectedBatchStopwatches(
   const uniqueStudentIds = Array.from(
     new Set(activeSessions.filter((s) => s.expiresAt > now).map((s) => s.studentId))
   );
-  for (const studentId of uniqueStudentIds) {
-    await startStudentStopwatch(studentId, batchId, now);
-  }
+  if (uniqueStudentIds.length === 0) return;
+
+  // Bulk ensure player_progress rows exist for all connected students in 1 query
+  await db
+    .insert(playerProgress)
+    .values(
+      uniqueStudentIds.map((studentId) => ({
+        studentId,
+        batchId,
+        currentChapter: 1,
+        currentObstacle: 1,
+        currentSector: 'SECTOR_1_ENGINEERING',
+        posX: 170,
+        posY: 310,
+        discoveredRooms: ['engineering_entrance'],
+        repairedMachinery: [],
+        unlockedPathways: [],
+      }))
+    )
+    .onConflictDoNothing();
+
+  // Bulk start personal stopwatches in 1 atomic query (preserving any prior startedPlayingAt)
+  await db
+    .update(playerProgress)
+    .set({
+      startedPlayingAt: sql`COALESCE(${playerProgress.startedPlayingAt}, ${now})`,
+      activeTimerStartedAt: now,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        inArray(playerProgress.studentId, uniqueStudentIds),
+        isNull(playerProgress.completedGameAt),
+        isNull(playerProgress.activeTimerStartedAt)
+      )
+    );
 }
 
 /**
- * Pauses and banks active stopwatch segments for all currently running students in a batch.
+ * Pauses and banks active stopwatch segments for all currently running students in a batch in 1 atomic bulk UPDATE.
  */
 export async function pauseBatchStopwatches(
   batchId: number,
   now: Date = new Date()
 ): Promise<void> {
-  const runningRows = await db
-    .select({
-      studentId: playerProgress.studentId,
-      accumulatedElapsedMs: playerProgress.accumulatedElapsedMs,
-      activeTimerStartedAt: playerProgress.activeTimerStartedAt,
-      completedGameAt: playerProgress.completedGameAt,
+  await db
+    .update(playerProgress)
+    .set({
+      accumulatedElapsedMs: sql`GREATEST(0, COALESCE(${playerProgress.accumulatedElapsedMs}, 0)) + CASE WHEN ${playerProgress.completedGameAt} IS NULL THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (${now}::timestamptz - ${playerProgress.activeTimerStartedAt})) * 1000))::integer ELSE 0 END`,
+      activeTimerStartedAt: null,
+      updatedAt: now,
     })
-    .from(playerProgress)
     .where(and(eq(playerProgress.batchId, batchId), isNotNull(playerProgress.activeTimerStartedAt)));
-
-  for (const row of runningRows) {
-    if (!row.activeTimerStartedAt) continue;
-    const base = Math.max(0, row.accumulatedElapsedMs ?? 0);
-    const delta = row.completedGameAt
-      ? 0
-      : Math.max(0, now.getTime() - row.activeTimerStartedAt.getTime());
-    await db
-      .update(playerProgress)
-      .set({
-        accumulatedElapsedMs: base + delta,
-        activeTimerStartedAt: null,
-        updatedAt: now,
-      })
-      .where(eq(playerProgress.studentId, row.studentId));
-  }
 }
 
 export interface RankableCompletion {

@@ -28,6 +28,15 @@ export async function purgeInactiveAdminSessions(now: Date = new Date()): Promis
   return deleted.length;
 }
 
+function scryptAsync(secret: string, salt: string, keylen: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(secret, salt, keylen, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
+}
+
 export function hashAccessCode(code: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(code.trim().toUpperCase(), salt, 32).toString('hex');
@@ -39,6 +48,16 @@ export function verifyAccessCode(code: string, storedHash: string): boolean {
   if (parts.length !== 2) return false;
   const [salt, keyHex] = parts;
   const derived = crypto.scryptSync(code.trim().toUpperCase(), salt, 32);
+  const storedBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, storedBuf);
+}
+
+export async function verifyAccessCodeAsync(code: string, storedHash: string): Promise<boolean> {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  const derived = await scryptAsync(code.trim().toUpperCase(), salt, 32);
   const storedBuf = Buffer.from(keyHex, 'hex');
   if (derived.length !== storedBuf.length) return false;
   return crypto.timingSafeEqual(derived, storedBuf);
@@ -59,6 +78,23 @@ export function verifyPassword(password: string, storedHash: string): boolean {
     if (parts.length !== 2) continue;
     const [salt, keyHex] = parts;
     const derived = crypto.scryptSync(password, salt, 32);
+    const storedBuf = Buffer.from(keyHex, 'hex');
+    if (derived.length === storedBuf.length && crypto.timingSafeEqual(derived, storedBuf)) {
+      matched = true;
+    }
+  }
+  return matched;
+}
+
+export async function verifyPasswordAsync(password: string, storedHash: string): Promise<boolean> {
+  const candidates = storedHash.split('|').filter(Boolean);
+  if (candidates.length === 0) return false;
+  let matched = false;
+  for (const candidate of candidates) {
+    const parts = candidate.split(':');
+    if (parts.length !== 2) continue;
+    const [salt, keyHex] = parts;
+    const derived = await scryptAsync(password, salt, 32);
     const storedBuf = Buffer.from(keyHex, 'hex');
     if (derived.length === storedBuf.length && crypto.timingSafeEqual(derived, storedBuf)) {
       matched = true;
@@ -135,6 +171,7 @@ export interface StudentAuthRequest extends Request {
     sessionId: number;
     studentId: number;
     batchId: number;
+    batchStatus: string;
     competitionId: string;
     fullName: string;
     className: string;
@@ -246,7 +283,47 @@ export function checkSubmissionRateLimit(studentId: number): boolean {
   }
   history.push(now);
   submissionRateMap.set(studentId, history);
+  if (submissionRateMap.size > 2000) {
+    for (const [k, v] of submissionRateMap) {
+      if (!v.length || now - v[v.length - 1] >= windowMs) submissionRateMap.delete(k);
+    }
+  }
   return true;
+}
+
+// Per-Competition-ID failed login rate limiter (max 15 failures per 60s — safe for 600 classmates on shared school NAT IP)
+const studentLoginFailMap = new Map<string, number[]>();
+
+export function isStudentLoginRateLimited(competitionId: string): boolean {
+  const now = Date.now();
+  const windowMs = 60_000;
+  const maxFailures = 15;
+  const key = competitionId.trim().toUpperCase();
+  const history = (studentLoginFailMap.get(key) || []).filter((t) => now - t < windowMs);
+  if (history.length === 0) {
+    studentLoginFailMap.delete(key);
+    return false;
+  }
+  studentLoginFailMap.set(key, history);
+  return history.length >= maxFailures;
+}
+
+export function recordStudentLoginFailure(competitionId: string): void {
+  const now = Date.now();
+  const windowMs = 60_000;
+  const key = competitionId.trim().toUpperCase();
+  const history = (studentLoginFailMap.get(key) || []).filter((t) => now - t < windowMs);
+  history.push(now);
+  studentLoginFailMap.set(key, history);
+  if (studentLoginFailMap.size > 2000) {
+    for (const [k, v] of studentLoginFailMap) {
+      if (!v.length || now - v[v.length - 1] >= windowMs) studentLoginFailMap.delete(k);
+    }
+  }
+}
+
+export function clearStudentLoginFailures(competitionId: string): void {
+  studentLoginFailMap.delete(competitionId.trim().toUpperCase());
 }
 
 // Admin login rate limiter (sliding window: max 10 attempts per 60s per key)
@@ -263,6 +340,11 @@ export function checkAdminLoginRateLimit(key: string): boolean {
   }
   history.push(now);
   adminLoginRateMap.set(key, history);
+  if (adminLoginRateMap.size > 2000) {
+    for (const [k, v] of adminLoginRateMap) {
+      if (!v.length || now - v[v.length - 1] >= windowMs) adminLoginRateMap.delete(k);
+    }
+  }
   return true;
 }
 
@@ -299,6 +381,8 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
       studentId: sessions.studentId,
       batchId: sessions.batchId,
       sessionStatus: sessions.status,
+      connected: sessions.connected,
+      lastHeartbeatAt: sessions.lastHeartbeatAt,
       expiresAt: sessions.expiresAt,
       competitionId: students.competitionId,
       fullName: students.fullName,
@@ -337,11 +421,13 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
     return { ok: false, reason: 'EXPIRED', message: 'Session expired.' };
   }
 
-  // Update heartbeat
-  await db
-    .update(sessions)
-    .set({ lastHeartbeatAt: now, connected: true })
-    .where(and(eq(sessions.id, row.sessionId)));
+  // Throttle session heartbeat writes (at most once every 15s per student) to prevent DB write contention at 600+ concurrent users
+  if (!row.connected || !row.lastHeartbeatAt || now.getTime() - row.lastHeartbeatAt.getTime() > 15_000) {
+    db.update(sessions)
+      .set({ lastHeartbeatAt: now, connected: true })
+      .where(eq(sessions.id, row.sessionId))
+      .catch(() => {});
+  }
 
   return {
     ok: true,
@@ -349,6 +435,7 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
       sessionId: row.sessionId,
       studentId: row.studentId,
       batchId: row.batchId,
+      batchStatus: row.batchStatus,
       competitionId: row.competitionId,
       fullName: row.fullName,
       className: row.className,

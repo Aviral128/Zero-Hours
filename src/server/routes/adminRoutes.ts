@@ -27,7 +27,7 @@ import {
   purgeInactiveAdminSessions,
   requireAdmin,
   requireSuperAdmin,
-  verifyPassword,
+  verifyPasswordAsync,
   type AdminAuthRequest,
   type AdminDeviceInfo,
 } from '../auth.ts';
@@ -72,7 +72,7 @@ adminRouter.post('/login', async (req, res) => {
       .where(eq(administrators.username, usernameKey))
       .limit(1);
 
-    if (!found.length || !found[0].passwordHash || !verifyPassword(password, found[0].passwordHash)) {
+    if (!found.length || !found[0].passwordHash || !(await verifyPasswordAsync(password, found[0].passwordHash))) {
       await logAudit({
         actorType: 'ADMIN',
         actorId: usernameKey,
@@ -1493,7 +1493,7 @@ adminRouter.post('/passwords', requireSuperAdmin, async (req: AdminAuthRequest, 
     }
 
     const admin = found[0];
-    if (admin.passwordHash && verifyPassword(newPassword, admin.passwordHash)) {
+    if (admin.passwordHash && (await verifyPasswordAsync(newPassword, admin.passwordHash))) {
       return res.status(409).json({ error: 'That password is already active for this administrator.' });
     }
 

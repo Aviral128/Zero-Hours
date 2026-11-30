@@ -28,6 +28,7 @@ import {
 import { CHALLENGE_BY_ID, SERVER_CHALLENGES } from '../puzzles/catalog.ts';
 import { getStudentSlotMapping } from '../puzzles/shuffle.ts';
 import { generateAllQuestionsPdfBuffer } from '../puzzles/questionsPdf.ts';
+import { generateOfficialBrochurePdfBuffer } from '../puzzles/brochurePdf.ts';
 import { realtimeHub, type AdminBroadcastPayload } from '../realtime.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
@@ -78,6 +79,41 @@ adminGodRouter.get('/questions/pdf', async (req: AdminAuthRequest, res) => {
   } catch (err) {
     console.error('100-question PDF generation error:', err);
     return res.status(500).json({ error: 'Failed to generate 100-question PDF.' });
+  }
+});
+
+/* ============================================================================
+ * 0B. OFFICIAL 10-PAGE EVENT BROCHURE PDF (SUPER ADMIN `aviralsultaniya` ONLY)
+ * ========================================================================== */
+adminGodRouter.get('/brochure/pdf', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const username = String(req.adminUser?.username ?? '').trim().toLowerCase();
+    if (username !== 'aviralsultaniya') {
+      return res.status(403).json({
+        error: 'Official brochure PDF export is restricted exclusively to Super Admin aviralsultaniya.',
+      });
+    }
+
+    const pdfBuffer = await generateOfficialBrochurePdfBuffer();
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'EXPORT_OFFICIAL_BROCHURE_PDF',
+      targetType: 'BROCHURE',
+      targetId: '10P_OFFICIAL_BROCHURE',
+      details: { pages: 10, bytes: pdfBuffer.length },
+    });
+
+    const filename = 'CHRONOSPHERE_ZERO_HOUR_OFFICIAL_BROCHURE_10P.pdf';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', String(pdfBuffer.length));
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(pdfBuffer);
+  } catch (err) {
+    console.error('Official 10-page brochure PDF generation error:', err);
+    return res.status(500).json({ error: 'Failed to generate 10-page brochure PDF.' });
   }
 });
 

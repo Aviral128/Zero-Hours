@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, and, ne, gt, inArray } from 'drizzle-orm';
+import { eq, and, ne, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   attempts,
@@ -16,12 +16,15 @@ import {
 } from '../../db/schema.ts';
 import {
   checkSubmissionRateLimit,
+  clearStudentLoginFailures,
   extractBearerToken,
   generateSessionToken,
   hashToken,
+  isStudentLoginRateLimited,
+  recordStudentLoginFailure,
   requireStudent,
   resolveStudentSession,
-  verifyAccessCode,
+  verifyAccessCodeAsync,
   type StudentAuthRequest,
 } from '../auth.ts';
 import {
@@ -218,6 +221,12 @@ studentRouter.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Competition ID and Access Code are required.' });
     }
 
+    if (isStudentLoginRateLimited(competitionId)) {
+      return res.status(429).json({
+        error: 'Too many failed login attempts for this Competition ID. Please wait a minute and try again.',
+      });
+    }
+
     const found = await db
       .select()
       .from(students)
@@ -225,6 +234,7 @@ studentRouter.post('/login', async (req, res) => {
       .limit(1);
 
     if (!found.length) {
+      recordStudentLoginFailure(competitionId);
       return res.status(401).json({ error: 'Invalid Competition ID or Access Code.' });
     }
 
@@ -233,7 +243,8 @@ studentRouter.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'Operator account is deactivated. Contact your batch administrator.' });
     }
 
-    if (!verifyAccessCode(accessCode, student.accessCodeHash)) {
+    if (!(await verifyAccessCodeAsync(accessCode, student.accessCodeHash))) {
+      recordStudentLoginFailure(competitionId);
       await logAudit({
         actorType: 'STUDENT',
         actorId: competitionId,
@@ -243,6 +254,8 @@ studentRouter.post('/login', async (req, res) => {
       });
       return res.status(401).json({ error: 'Invalid Competition ID or Access Code.' });
     }
+
+    clearStudentLoginFailures(competitionId);
 
     if (!student.batchId) {
       return res.status(403).json({ error: 'Operator is not assigned to an active batch.' });
@@ -278,38 +291,74 @@ studentRouter.post('/login', async (req, res) => {
 
     const prog = await getOrCreateProgress(student.id, batch.id);
     const now = new Date();
-
-    // Strict No Dual Login enforcement: block sign-in if another active, non-expired session exists
-    const existingActiveSessions = await db
-      .select({
-        id: sessions.id,
-        tokenHash: sessions.tokenHash,
-        status: sessions.status,
-      })
-      .from(sessions)
-      .where(
-        and(
-          eq(sessions.studentId, student.id),
-          eq(sessions.connected, true),
-          inArray(sessions.status, ['ACTIVE', 'WAITING']),
-          gt(sessions.expiresAt, now)
-        )
-      );
-
     const callerRawToken = extractBearerToken(req);
     const callerTokenHash = callerRawToken ? hashToken(callerRawToken) : null;
-    const conflictingSession = existingActiveSessions.find(
-      (sess) => !callerTokenHash || sess.tokenHash !== callerTokenHash
-    );
+    const { rawToken, tokenHash } = generateSessionToken();
+    const expiresAt = new Date(now.getTime() + 1000 * 60 * 60 * 12);
+    const initialStatus = prog.completedGameAt
+      ? 'COMPLETED'
+      : batch.status === 'RUNNING'
+        ? 'ACTIVE'
+        : 'WAITING';
+    const userAgentSnippet = String(req.headers['user-agent'] || '').slice(0, 180);
 
-    if (conflictingSession) {
+    // Atomic per-student advisory lock prevents simultaneous millisecond dual-login race conditions
+    const lockResult = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${student.id})`);
+
+      const existingActiveSessions = await tx
+        .select({
+          id: sessions.id,
+          tokenHash: sessions.tokenHash,
+          status: sessions.status,
+        })
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.studentId, student.id),
+            eq(sessions.connected, true),
+            inArray(sessions.status, ['ACTIVE', 'WAITING']),
+            gt(sessions.expiresAt, now)
+          )
+        );
+
+      const conflictingSession = existingActiveSessions.find(
+        (sess) => !callerTokenHash || sess.tokenHash !== callerTokenHash
+      );
+
+      if (conflictingSession) {
+        return { blocked: true as const, existingSessionId: conflictingSession.id };
+      }
+
+      await tx
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(eq(sessions.studentId, student.id), ne(sessions.status, 'COMPLETED')));
+
+      await tx.insert(sessions).values({
+        studentId: student.id,
+        batchId: batch.id,
+        tokenHash,
+        status: initialStatus,
+        connected: true,
+        lastHeartbeatAt: now,
+        expiresAt,
+        clientMeta: {
+          userAgent: userAgentSnippet,
+        },
+      });
+
+      return { blocked: false as const };
+    });
+
+    if (lockResult.blocked) {
       await logAudit({
         actorType: 'STUDENT',
         actorId: student.competitionId,
         action: 'DUAL_LOGIN_BLOCKED',
         targetType: 'STUDENT',
         targetId: String(student.id),
-        details: { existingSessionId: conflictingSession.id },
+        details: { existingSessionId: lockResult.existingSessionId },
       });
       realtimeHub.broadcastAdminEvent('student:dual_login_blocked', {
         studentId: student.id,
@@ -321,33 +370,6 @@ studentRouter.post('/login', async (req, res) => {
           'Dual login blocked: this Competition ID is already signed in on another device. Sign out there first, or ask an administrator to click Recover Session.',
       });
     }
-
-    await db
-      .update(sessions)
-      .set({ status: 'REVOKED', connected: false })
-      .where(and(eq(sessions.studentId, student.id), ne(sessions.status, 'COMPLETED')));
-
-    const { rawToken, tokenHash } = generateSessionToken();
-    const expiresAt = new Date(now.getTime() + 1000 * 60 * 60 * 12);
-
-    const initialStatus = prog.completedGameAt
-      ? 'COMPLETED'
-      : batch.status === 'RUNNING'
-        ? 'ACTIVE'
-        : 'WAITING';
-
-    await db.insert(sessions).values({
-      studentId: student.id,
-      batchId: batch.id,
-      tokenHash,
-      status: initialStatus,
-      connected: true,
-      lastHeartbeatAt: now,
-      expiresAt,
-      clientMeta: {
-        userAgent: String(req.headers['user-agent'] || '').slice(0, 180),
-      },
-    });
 
     if (batch.status === 'RUNNING' && !prog.completedGameAt) {
       await startStudentStopwatch(student.id, batch.id, now);
@@ -514,9 +536,7 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
     }
     const def = shuffled.effectiveDef;
 
-    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
-    const batch = batchRows[0];
-    if (!batch || batch.status !== 'RUNNING') {
+    if (s.batchStatus !== 'RUNNING') {
       return res.status(403).json({ error: 'Competition batch is not currently active.' });
     }
 
@@ -574,10 +594,8 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
       });
     }
 
-    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
-    const batch = batchRows[0];
     const now = new Date();
-    if (!batch || batch.status !== 'RUNNING') {
+    if (s.batchStatus !== 'RUNNING') {
       return res.status(403).json({ error: 'Competition batch is not active.' });
     }
 
@@ -625,7 +643,7 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
       await db
         .update(playerProgress)
         .set({
-          incorrectSubmissionsCount: progress.incorrectSubmissionsCount + 1,
+          incorrectSubmissionsCount: sql`${playerProgress.incorrectSubmissionsCount} + 1`,
           updatedAt: now,
         })
         .where(eq(playerProgress.studentId, s.studentId));
@@ -689,10 +707,8 @@ studentRouter.post('/challenges/:id/bypass', requireStudent, async (req: Student
     }
     const def = shuffled.effectiveDef;
 
-    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
-    const batch = batchRows[0];
     const now = new Date();
-    if (!batch || batch.status !== 'RUNNING') {
+    if (s.batchStatus !== 'RUNNING') {
       return res.status(403).json({ error: 'Competition batch is not active.' });
     }
 

@@ -7,6 +7,7 @@ import { studentRouter } from './src/server/routes/studentRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
 import { ensureAdminRosterSeeded } from './src/server/adminRoster.ts';
 import { purgeInactiveAdminSessions } from './src/server/auth.ts';
+import { ensureChallengesSeeded } from './src/server/competition.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,9 @@ const __dirname = path.dirname(__filename);
 async function startServer() {
   ensureAdminRosterSeeded().catch((err) => {
     console.error('Admin roster bootstrap warning:', err);
+  });
+  ensureChallengesSeeded().catch((err) => {
+    console.error('Challenges seed bootstrap warning:', err);
   });
   const idleSweeper = setInterval(() => {
     purgeInactiveAdminSessions().catch(() => {});
@@ -81,9 +85,12 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`CHRONOSPHERE: ZERO HOUR server listening on http://0.0.0.0:${PORT}`);
   });
+  httpServer.keepAliveTimeout = 65_000;
+  httpServer.headersTimeout = 66_000;
+  httpServer.maxConnections = 2500;
 }
 
 startServer().catch((err) => {
