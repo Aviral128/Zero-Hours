@@ -34,6 +34,7 @@ import { CutscenePlayer } from '../cutscene/CutscenePlayer.tsx';
 import { TOTAL_CHALLENGES, type SectorId } from '../../shared/types.ts';
 import { TEMI_EXPRESSIONS, type TemiMood } from '../../shared/temiExpressions.ts';
 import { createEchoIntercept, type EchoInterceptMessage } from '../../shared/echoReactions.ts';
+import { personalizeDialogue } from '../../shared/cutscenes.ts';
 import { EchoLiveAvatar, TemiLiveAvatar } from './TemiLiveAvatar.tsx';
 import { formatDurationMs } from './TitleAndAuthScreens.tsx';
 import { SystemBatteryIndicator, computePersonalTimerTelemetry, type PersonalTimerTelemetry } from './SystemBatteryIndicator.tsx';
@@ -99,14 +100,16 @@ export function GameWorkspace() {
   const sectorMap = WORLD_MAPS[activeSectorId];
   const activeCutsceneId = progress?.activeCutsceneId || null;
 
+  const studentFullName = bootstrap?.student.fullName;
+
   const triggerEchoMessage = useCallback(
     (kind: Parameters<typeof createEchoIntercept>[0], chapterNum?: number) => {
-      const msg = createEchoIntercept(kind, chapterNum);
+      const msg = createEchoIntercept(kind, chapterNum, studentFullName);
       setEchoIntercept({ ...msg, expiresAt: Date.now() + 5600 });
       soundEngine.playEchoCue();
       soundEngine.speakDialogue(msg.line, 'ECHO');
     },
-    []
+    [studentFullName]
   );
 
   // Chapter-adaptive ambient electronic BGM
@@ -1811,12 +1814,17 @@ export function UtilityModals() {
                   </label>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-sm font-semibold text-[#F4F9FF]">Dialogue Voice Effects</div>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-semibold text-[#F4F9FF]">Dialogue Voice Effects</div>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#00F0FF]">
+                      Indian Accent · Humanized
+                    </span>
+                  </div>
                   <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#020408] border border-white/[0.08]">
                     {(
                       [
-                        ['NATURAL', 'Natural Voice'],
+                        ['NATURAL', 'Natural (IN)'],
                         ['COMMS', 'Sci-Fi Comms'],
                         ['OFF', 'Off'],
                       ] as const
@@ -1841,6 +1849,70 @@ export function UtilityModals() {
                       );
                     })}
                   </div>
+                  {settings.voiceMode !== 'OFF' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.unlockNow();
+                          const name = useGameStore.getState().bootstrap?.student.fullName;
+                          soundEngine.speakDialogue(
+                            personalizeDialogue(
+                              'Hello Operator! I am Temi, ready to guide you through the lab.',
+                              name,
+                            ),
+                            'TEMI',
+                          );
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#04101C] border border-[#00F0FF]/35 hover:border-[#00F0FF] text-xs font-semibold text-[#00F0FF] transition-colors"
+                      >
+                        Test TEMI (Female)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.unlockNow();
+                          const name = useGameStore.getState().bootstrap?.student.fullName;
+                          soundEngine.speakDialogue(
+                            personalizeDialogue(
+                              'Welcome back, Operator. Let us see if you can unlock the truth.',
+                              name,
+                            ),
+                            'ECHO',
+                          );
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#160710] border border-[#FF4D79]/35 hover:border-[#FF4D79] text-xs font-semibold text-[#FF6B8E] transition-colors"
+                      >
+                        Test ECHO (Male)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.unlockNow();
+                          soundEngine.speakDialogue(
+                            'Deep underground, inside the Chronosphere Lab, the backup power engines slowly start up.',
+                            'NARRATOR',
+                          );
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#0C1018] border border-amber-400/35 hover:border-amber-400 text-xs font-semibold text-amber-300 transition-colors"
+                      >
+                        Test Narrator (Male)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.unlockNow();
+                          soundEngine.speakDialogue(
+                            'Trust the facts, not the alarms. Project Zero was built to find the sharpest minds.',
+                            'MIRA',
+                          );
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#120D1F] border border-[#C4B5FD]/35 hover:border-[#C4B5FD] text-xs font-semibold text-[#C4B5FD] transition-colors"
+                      >
+                        Test Dr. Mira (Female)
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>

@@ -47,6 +47,7 @@ import {
 } from '../competition.ts';
 import { realtimeHub } from '../realtime.ts';
 import { adminGodRouter } from './adminGodRoutes.ts';
+import { questionStudioRouter } from './questionStudioRoutes.ts';
 
 export const adminRouter = Router();
 
@@ -179,6 +180,7 @@ adminRouter.post('/logout', async (req, res) => {
 
 adminRouter.use(requireAdmin);
 adminRouter.use(adminGodRouter);
+adminRouter.use(questionStudioRouter);
 
 adminRouter.post('/heartbeat', async (req: AdminAuthRequest, res) => {
   try {

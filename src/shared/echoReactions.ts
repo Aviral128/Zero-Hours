@@ -1,3 +1,5 @@
+import { personalizeDialogue } from './cutscenes.ts';
+
 export type EchoTriggerKind = 'ROOM_ENTER' | 'DOOR_UNLOCK' | 'INCORRECT' | 'BYPASS' | 'SECTOR_ENTER' | 'SURVEILLANCE';
 
 export interface EchoInterceptMessage {
@@ -10,7 +12,7 @@ export interface EchoInterceptMessage {
 const ECHO_LINES: Record<EchoTriggerKind, string[]> = {
   SECTOR_ENTER: [
     'I see you entered this wing. Every console here is under my watch.',
-    'Welcome back, operator. TEMI thinks you can fix this place. Let us see.',
+    'Welcome back, Operator. TEMI thinks you can fix this place. Let us see.',
     'Security cameras locked onto your badge. Walking deeper will not save the lab.',
   ],
   ROOM_ENTER: [
@@ -31,18 +33,18 @@ const ECHO_LINES: Record<EchoTriggerKind, string[]> = {
     'Access denied. Even TEMI looks worried about that attempt.',
   ],
   BYPASS: [
-    'Emergency bypass used. Logging an error mark on your operator record.',
+    'Emergency bypass used. Logging an error mark on your mission record.',
     'Skipping past a locked terminal? The Chronosphere keeps score of every fault.',
   ],
   SURVEILLANCE: [
-    'Sweep complete. Operator thermal signature confirmed inside the facility.',
+    'Sweep complete. Your thermal signature is confirmed inside the facility.',
     'Remember why Dr. Mira Sen built two minds here. One was meant to obey.',
     'All sector cameras report directly to me now. Keep moving.',
   ],
 };
 
 const CHAPTER_OPENERS: Record<number, string> = {
-  1: 'Power is flickering in Engineering Wing. Stay out of my circuits, operator.',
+  1: 'Power is flickering in Engineering Wing. Stay out of my circuits, Operator.',
   2: 'You found the Communications Lab. My signal has already reached the deep vault.',
   3: 'Touching the Research Archives? Some memories were sealed for a reason.',
   4: 'Welcome to the Temporal Sector. Here, the clocks listen to me.',
@@ -51,18 +53,22 @@ const CHAPTER_OPENERS: Record<number, string> = {
 
 let seqCounter = 1;
 
-export function createEchoIntercept(kind: EchoTriggerKind, chapterNumber?: number): EchoInterceptMessage {
+export function createEchoIntercept(
+  kind: EchoTriggerKind,
+  chapterNumber?: number,
+  studentFullName?: string | null,
+): EchoInterceptMessage {
   seqCounter += 1;
   if (kind === 'SECTOR_ENTER' && chapterNumber && CHAPTER_OPENERS[chapterNumber]) {
     return {
       id: seqCounter,
       tag: 'ECHO · SECTOR SURVEILLANCE',
-      line: CHAPTER_OPENERS[chapterNumber],
+      line: personalizeDialogue(CHAPTER_OPENERS[chapterNumber], studentFullName),
       intensity: 'SCAN',
     };
   }
   const pool = ECHO_LINES[kind];
-  const line = pool[seqCounter % pool.length];
+  const line = personalizeDialogue(pool[seqCounter % pool.length], studentFullName);
   const tag =
     kind === 'INCORRECT'
       ? 'ECHO · FIREWALL REJECT'

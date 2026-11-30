@@ -221,6 +221,74 @@ const SCORES: Record<AmbientMood, MoodScore> = {
   },
 };
 
+const ROBOTIC_VOICE_PENALTY =
+  /espeak|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|junior|kathy|organ|princess|ralph|trinoids|whisper|wobble|zarvox|superstar|jester/i;
+
+const INDIAN_LOCALE_RE = /^en[-_]in\b|india|indian/i;
+const INDIAN_FEMALE_NAMES =
+  /\b(neerja|veena|isha|sangeeta|kavya|heera|aditi|raveena|kajal|priya|ananya|aarti|meera|divya|shruti|swara)\b|en-in-x-(ena|enc|ene|end-female)/i;
+const INDIAN_MALE_NAMES =
+  /\b(prabhat|rishi|ravi|arjun|kabir|aarav|vikram|kunal|rohan|madhur|hemant|dev)\b|en-in-x-(end|ahp|ahd|enc-male)/i;
+
+export function scoreIndianVoiceCandidate(
+  v: { name: string; lang: string },
+  speaker: SpeechSpeaker,
+): number {
+  const name = v.name || '';
+  const lang = v.lang || '';
+  let score = 0;
+
+  // Strongly prioritize authentic Indian English (en-IN) voices for humanized Indian accent
+  const isIndian = INDIAN_LOCALE_RE.test(lang) || INDIAN_LOCALE_RE.test(name);
+  if (isIndian) score += 140;
+
+  // Strongly reward modern neural / natural / enhanced human voices
+  if (/natural|neural|online/i.test(name)) score += 62;
+  if (/premium|enhanced|siri/i.test(name)) score += 50;
+  if (/google/i.test(name)) score += 42;
+  if (ROBOTIC_VOICE_PENALTY.test(name)) score -= 120;
+  if (/microsoft (david|zira|mark)/i.test(name)) score -= 24;
+
+  if (speaker === 'ECHO') {
+    // Deep, composed, charismatic Indian male human voice
+    if (INDIAN_MALE_NAMES.test(name)) score += 75;
+    if (/daniel|google uk english male|andrew|brian|ryan|guy|alex|oliver|arthur|aaron|evan|nathan|reed|christopher|liam|davis/i.test(name)) {
+      score += 28;
+    }
+    if (/\bmale\b/i.test(name) && !/female/i.test(name)) score += 20;
+    if (/female|neerja|veena|isha|sangeeta|kavya|heera|aditi|aria|jenny|samantha|ava|zoe|karen|victoria|sonia|libby|moira/i.test(name)) {
+      score -= 45;
+    }
+  } else if (speaker === 'TEMI') {
+    // Warm, friendly, expressive Indian female human voice
+    if (INDIAN_FEMALE_NAMES.test(name)) score += 75;
+    if (/neerja|veena|isha|sangeeta/i.test(name)) score += 16;
+    if (/aria|jenny|ava|zoe|samantha|google us english|emma|michelle|clara|nova|allison|victoria/i.test(name)) {
+      score += 24;
+    }
+    if (/female/i.test(name)) score += 18;
+    if (/\bmale\b|prabhat|rishi|ravi|daniel|guy|ryan|david|mark/i.test(name)) score -= 45;
+  } else if (speaker === 'MIRA') {
+    // Refined, poised Indian female scientist voice
+    if (/\b(veena|sangeeta|isha|heera|neerja|aditi|raveena)\b/i.test(name)) score += 75;
+    if (/sonia|libby|google uk english female|serena|kate|karen|moira|tessa|fiona/i.test(name)) {
+      score += 26;
+    }
+    if (/female/i.test(name)) score += 16;
+    if (/\bmale\b|prabhat|rishi|ravi|daniel|guy|ryan|david|mark/i.test(name)) score -= 40;
+  } else {
+    // SYSTEM / NARRATOR: deep, warm cinematic Indian male storyteller
+    if (INDIAN_MALE_NAMES.test(name)) score += 75;
+    if (/daniel|google uk english male|andrew|brian|ryan|guy|oliver|arthur/i.test(name)) score += 26;
+    if (/\bmale\b/i.test(name) && !/female/i.test(name)) score += 20;
+    if (/female|neerja|veena|isha|sangeeta|kavya|heera|aditi|aria|jenny|samantha|ava|zoe|sonia|libby/i.test(name)) {
+      score -= 42;
+    }
+  }
+
+  return score;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -247,6 +315,11 @@ class SoundEngine {
   private speechGen = 0;
   private speechChunkTimer: number | null = null;
   private voiceMode: VoiceMode = 'NATURAL';
+  private activeAudio: HTMLAudioElement | null = null;
+  private activeVoiceAbort: AbortController | null = null;
+  private neuralVoiceAvailable: boolean | null = null;
+  private neuralAudioCache = new Map<string, string>();
+  private neuralInFlight = new Map<string, Promise<string | null>>();
 
   private masterVol = 0.95;
   private musicVol = 0.72;
@@ -293,6 +366,20 @@ class SoundEngine {
         };
         loadVoices();
         window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+
+      // Probe once whether server-side neural Indian TTS is configured (zero overhead in offline LAN mode)
+      if (typeof fetch === 'function') {
+        fetch('/api/voice/status')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data && typeof data.neuralAvailable === 'boolean') {
+              this.neuralVoiceAvailable = data.neuralAvailable;
+            }
+          })
+          .catch(() => {
+            // Keep null so playback retries once the server is reachable
+          });
       }
     }
   }
@@ -466,8 +553,8 @@ class SoundEngine {
   }
 
   /**
-   * Score available system/browser voices so high-quality natural/neural voices always beat
-   * robotic legacy desktop voices (like David, Zira, Fred, Albert, eSpeak).
+   * Score available system/browser voices so humanized Indian English (en-IN) natural/neural
+   * voices are strongly prioritized for TEMI, ECHO, and MIRA, while rejecting robotic desktop voices.
    */
   private pickNaturalVoice(speaker: SpeechSpeaker): SpeechSynthesisVoice | null {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
@@ -475,53 +562,9 @@ class SoundEngine {
     const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
     if (enVoices.length === 0) return null;
 
-    const roboticPenalty = /espeak|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|junior|kathy|organ|princess|ralph|trinoids|whisper|wobble|zarvox|superstar|jester/i;
-
-    const scoreVoice = (v: SpeechSynthesisVoice): number => {
-      const name = v.name;
-      let score = 0;
-
-      // Strongly reward modern neural / natural / enhanced voices
-      if (/natural|neural|online/i.test(name)) score += 60;
-      if (/premium|enhanced|siri/i.test(name)) score += 48;
-      if (/google/i.test(name)) score += 42;
-      if (roboticPenalty.test(name)) score -= 90;
-      if (/microsoft (david|zira|mark)/i.test(name)) score -= 18;
-
-      if (speaker === 'ECHO') {
-        // Warm, calm, articulate natural human male voice (zero robotic/irritating timbre)
-        if (/daniel|google uk english male|andrew|brian|ryan|guy|alex|oliver|arthur|aaron|evan|nathan|reed|christopher|liam|davis/i.test(name)) {
-          score += 40;
-        }
-        if (/male/i.test(name) && !/female/i.test(name)) score += 16;
-        if (/female|aria|jenny|samantha|ava|zoe|karen|victoria|sonia|libby|moira/i.test(name)) score -= 24;
-      } else if (speaker === 'TEMI') {
-        // Warm, friendly bright female voice
-        if (/aria|jenny|ava|zoe|samantha|google us english|emma|michelle|clara|nova|allison|victoria/i.test(name)) {
-          score += 36;
-        }
-        if (/en-us/i.test(v.lang)) score += 8;
-        if (/female/i.test(name)) score += 12;
-        if (/\bmale\b|daniel|guy|ryan|david|mark/i.test(name)) score -= 22;
-      } else if (speaker === 'MIRA') {
-        // Calm, refined scientist voice (UK / Australian / clear female preferred)
-        if (/sonia|libby|google uk english female|serena|kate|karen|moira|tessa|fiona|martha|natasha/i.test(name)) {
-          score += 38;
-        }
-        if (/en-gb|en-au|en-ie/i.test(v.lang)) score += 14;
-        if (/female/i.test(name)) score += 10;
-        if (/\bmale\b|daniel|guy|ryan|david/i.test(name)) score -= 20;
-      } else {
-        // SYSTEM / NARRATOR: crisp, clean neutral announcer
-        if (/google us english|aria|andrew|guy|samantha|daniel|serena|google uk english/i.test(name)) {
-          score += 28;
-        }
-      }
-
-      return score;
-    };
-
-    const ranked = [...enVoices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    const ranked = [...enVoices].sort(
+      (a, b) => scoreIndianVoiceCandidate(b, speaker) - scoreIndianVoiceCandidate(a, speaker),
+    );
     return ranked[0] || enVoices[0];
   }
 
@@ -607,9 +650,173 @@ class SoundEngine {
 
   private activeUtterance: SpeechSynthesisUtterance | null = null;
 
+  private getNeuralCacheKey(speaker: SpeechSpeaker, text: string): string {
+    return `${speaker}::${text}`;
+  }
+
+  private async fetchNeuralIndianAudioUrl(
+    text: string,
+    speaker: SpeechSpeaker,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+    if (this.neuralVoiceAvailable === false) return null;
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length > 420) return null;
+
+    const key = this.getNeuralCacheKey(speaker, clean);
+    const cached = this.neuralAudioCache.get(key);
+    if (cached) return cached;
+
+    const existing = this.neuralInFlight.get(key);
+    if (existing) return existing;
+
+    const reqPromise = (async () => {
+      try {
+        const timeoutCtrl = new AbortController();
+        const timeoutId = window.setTimeout(() => timeoutCtrl.abort(), 9500);
+        const onOuterAbort = () => timeoutCtrl.abort();
+        signal?.addEventListener('abort', onOuterAbort, { once: true });
+
+        try {
+          const res = await fetch('/api/voice/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ speaker, text: clean }),
+            signal: timeoutCtrl.signal,
+          });
+          if (res.status === 503) {
+            this.neuralVoiceAvailable = false;
+            return null;
+          }
+          if (!res.ok) return null;
+          this.neuralVoiceAvailable = true;
+          const blob = await res.blob();
+          if (!blob || blob.size < 100) return null;
+          const url = URL.createObjectURL(blob);
+          if (this.neuralAudioCache.size >= 80) {
+            const oldestKey = this.neuralAudioCache.keys().next().value;
+            if (oldestKey) {
+              const oldUrl = this.neuralAudioCache.get(oldestKey);
+              if (oldUrl) URL.revokeObjectURL(oldUrl);
+              this.neuralAudioCache.delete(oldestKey);
+            }
+          }
+          this.neuralAudioCache.set(key, url);
+          return url;
+        } finally {
+          clearTimeout(timeoutId);
+          signal?.removeEventListener('abort', onOuterAbort);
+        }
+      } catch {
+        return null;
+      } finally {
+        this.neuralInFlight.delete(key);
+      }
+    })();
+
+    this.neuralInFlight.set(key, reqPromise);
+    return reqPromise;
+  }
+
   /**
-   * Dictate story & character dialogues (TEMI, ECHO, MIRA, SYSTEM) with natural voice ranking,
-   * sentence-cadence phrasing, subtle comms framing, and automatic BGM ducking.
+   * Warm the client & server Indian-accented neural voice cache ahead of upcoming cutscene beats
+   * so speaker transitions happen instantaneously.
+   */
+  prefetchDialogue(text: string, speaker: SpeechSpeaker = 'SYSTEM') {
+    if (typeof window === 'undefined' || this.voiceMode !== 'NATURAL') return;
+    if (this.neuralVoiceAvailable === false) return;
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length > 420) return;
+    void this.fetchNeuralIndianAudioUrl(clean, speaker);
+  }
+
+  private speakWithBrowserIndianVoice(
+    clean: string,
+    speaker: SpeechSpeaker,
+    effectiveVol: number,
+    gen: number,
+    finishOnce: () => void,
+  ) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      this.playSciFiCommsCadence(clean, speaker, gen, finishOnce);
+      return;
+    }
+
+    // Split into natural spoken sentences so browser TTS breathes with realistic Indian conversational rhythm
+    const chunks = clean
+      .split(/(?<=[.!?—])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (chunks.length === 0) {
+      finishOnce();
+      return;
+    }
+
+    const voice = this.pickNaturalVoice(speaker);
+
+    // Humanized conversational cadence calibrated for warm Indian English clarity & distinct gender separation if offline
+    const profile: Record<SpeechSpeaker, { pitch: number; rate: number }> = {
+      TEMI: { pitch: 1.12, rate: 0.99 },
+      ECHO: { pitch: 0.85, rate: 0.94 },
+      MIRA: { pitch: 1.04, rate: 0.93 },
+      SYSTEM: { pitch: 0.88, rate: 0.9 },
+      NARRATOR: { pitch: 0.88, rate: 0.9 },
+    };
+    const p = profile[speaker] || profile.SYSTEM;
+
+    const speakChunk = (idx: number) => {
+      if (this.speechGen !== gen) return;
+      if (idx >= chunks.length) {
+        this.stopVoiceBed();
+        this.playCommsFrame(speaker, 'CLOSE');
+        this.duckMusic(false);
+        finishOnce();
+        return;
+      }
+
+      try {
+        const sentence = chunks[idx];
+        const utter = new SpeechSynthesisUtterance(sentence);
+        this.activeUtterance = utter;
+        utter.lang = voice?.lang || 'en-IN';
+        utter.volume = effectiveVol;
+
+        // Expressive human inflection: warm lift on questions, grounded resolve on statements
+        const isQuestion = sentence.endsWith('?');
+        const isExclamation = sentence.endsWith('!');
+        const pitchDelta = isQuestion ? 0.03 : isExclamation ? 0.015 : idx % 2 === 1 ? -0.015 : 0;
+        const rateDelta = isQuestion ? 0.01 : idx === chunks.length - 1 ? -0.02 : 0;
+        utter.pitch = Math.max(0.85, Math.min(1.14, p.pitch + pitchDelta));
+        utter.rate = Math.max(0.84, Math.min(1.06, p.rate + rateDelta));
+        if (voice) utter.voice = voice;
+
+        utter.onend = () => {
+          if (this.speechGen !== gen) return;
+          this.speechChunkTimer = window.setTimeout(() => speakChunk(idx + 1), 155);
+        };
+        utter.onerror = () => {
+          if (this.speechGen !== gen) return;
+          this.stopVoiceBed();
+          this.duckMusic(false);
+          finishOnce();
+        };
+
+        window.speechSynthesis.speak(utter);
+      } catch {
+        this.stopVoiceBed();
+        this.duckMusic(false);
+        finishOnce();
+      }
+    };
+
+    this.speechChunkTimer = window.setTimeout(() => speakChunk(0), 90);
+  }
+
+  /**
+   * Dictate story & character dialogues (TEMI, ECHO, MIRA, SYSTEM) with humanized Indian-accented
+   * neural voice playback (server-cached Gemini 3.8 TTS), automatic seamless fallback to Indian
+   * English (en-IN) browser speech synthesis, subtle comms framing, and automatic BGM ducking.
    * Returns true if voice/comms playback was started (and will invoke onDone upon completion).
    * Strictly used for story dialogues — never called for puzzle questions.
    */
@@ -628,84 +835,93 @@ class SoundEngine {
       if (doneFired || this.speechGen !== gen) return;
       doneFired = true;
       this.activeUtterance = null;
+      this.activeAudio = null;
+      this.activeVoiceAbort = null;
       onDone?.();
     };
 
-    if (this.voiceMode === 'COMMS' || !('speechSynthesis' in window)) {
+    if (this.voiceMode === 'COMMS') {
       this.playSciFiCommsCadence(clean, speaker, gen, finishOnce);
       return true;
     }
-
-    // Split into natural spoken sentences so browser TTS breathes instead of monotone dumping
-    const chunks = clean
-      .split(/(?<=[.!?—])\s+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (chunks.length === 0) return false;
-
-    const voice = this.pickNaturalVoice(speaker);
-
-    // Keep pitch inside natural human bands (0.96–1.03) so every voice sounds smooth and realistic
-    const profile: Record<SpeechSpeaker, { pitch: number; rate: number }> = {
-      TEMI: { pitch: 1.03, rate: 0.99 },
-      ECHO: { pitch: 0.98, rate: 0.98 },
-      MIRA: { pitch: 1.0, rate: 0.96 },
-      SYSTEM: { pitch: 0.97, rate: 0.98 },
-      NARRATOR: { pitch: 0.98, rate: 0.97 },
-    };
-    const p = profile[speaker] || profile.SYSTEM;
 
     this.duckMusic(true);
     this.playCommsFrame(speaker, 'OPEN');
     this.startVoiceBed(speaker);
 
-    const speakChunk = (idx: number) => {
-      if (this.speechGen !== gen) return;
-      if (idx >= chunks.length) {
-        this.stopVoiceBed();
-        this.playCommsFrame(speaker, 'CLOSE');
-        this.duckMusic(false);
-        finishOnce();
-        return;
-      }
+    // Try studio-quality server-cached humanized Indian accent voice first for character dialogue
+    if (this.neuralVoiceAvailable !== false && clean.length <= 420) {
+      const abortCtrl = new AbortController();
+      this.activeVoiceAbort = abortCtrl;
 
-      try {
-        const utter = new SpeechSynthesisUtterance(chunks[idx]);
-        this.activeUtterance = utter;
-        utter.lang = voice?.lang || 'en-US';
-        utter.volume = effectiveVol;
-        // Subtle natural variation across sentences so delivery feels alive
-        utter.pitch = p.pitch + (idx % 2 === 0 ? 0 : -0.015);
-        utter.rate = p.rate;
-        if (voice) utter.voice = voice;
-
-        utter.onend = () => {
+      this.fetchNeuralIndianAudioUrl(clean, speaker, abortCtrl.signal)
+        .then((audioUrl) => {
           if (this.speechGen !== gen) return;
-          this.speechChunkTimer = window.setTimeout(() => speakChunk(idx + 1), 135);
-        };
-        utter.onerror = () => {
+          if (!audioUrl) {
+            this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+            return;
+          }
+
+          const audio = new Audio(audioUrl);
+          audio.volume = effectiveVol;
+          this.activeAudio = audio;
+
+          audio.onended = () => {
+            if (this.speechGen !== gen) return;
+            this.stopVoiceBed();
+            this.playCommsFrame(speaker, 'CLOSE');
+            this.duckMusic(false);
+            finishOnce();
+          };
+          audio.onerror = () => {
+            if (this.speechGen !== gen) return;
+            this.activeAudio = null;
+            this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+          };
+
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (this.speechGen !== gen) return;
+              this.activeAudio = null;
+              this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+            });
+          }
+        })
+        .catch(() => {
           if (this.speechGen !== gen) return;
-          this.stopVoiceBed();
-          this.duckMusic(false);
-          finishOnce();
-        };
+          this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+        });
 
-        window.speechSynthesis.speak(utter);
-      } catch {
-        this.stopVoiceBed();
-        this.duckMusic(false);
-        finishOnce();
-      }
-    };
+      return true;
+    }
 
-    // Tiny delay so the comms-open chime breathes cleanly before the first word
-    this.speechChunkTimer = window.setTimeout(() => speakChunk(0), 90);
+    this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
     return true;
   }
 
   stopSpeech() {
     this.speechGen++;
     this.activeUtterance = null;
+    if (this.activeVoiceAbort) {
+      try {
+        this.activeVoiceAbort.abort();
+      } catch {
+        // ignore
+      }
+      this.activeVoiceAbort = null;
+    }
+    if (this.activeAudio) {
+      try {
+        this.activeAudio.onended = null;
+        this.activeAudio.onerror = null;
+        this.activeAudio.pause();
+        this.activeAudio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.activeAudio = null;
+    }
     if (this.speechChunkTimer !== null) {
       clearTimeout(this.speechChunkTimer);
       this.speechChunkTimer = null;

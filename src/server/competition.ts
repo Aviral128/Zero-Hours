@@ -16,12 +16,22 @@ import {
   sessions,
   students,
 } from '../db/schema.ts';
-import { SERVER_CHALLENGES, toPublicChallenge } from './puzzles/catalog.ts';
+import {
+  applyChallengeOverride,
+  DEFAULT_CHALLENGE_BY_ID,
+  DEFAULT_SERVER_CHALLENGES,
+  toPublicChallenge,
+  type ServerChallengeDef,
+} from './puzzles/catalog.ts';
+import type { ValidationRule } from './puzzles/validators.ts';
 import { CUTSCENES, CUTSCENE_SEQUENCE } from '../shared/cutscenes.ts';
 import {
   TOTAL_CHALLENGES,
   type BatchSnapshot,
+  type ChallengeCategory,
   type ChallengeOutcome,
+  type DifficultyLevel,
+  type EvidenceAsset,
   type StudentProgressSnapshot,
 } from '../shared/types.ts';
 
@@ -34,7 +44,18 @@ export async function ensureChallengesSeeded(): Promise<void> {
   if (!challengesSeededPromise) {
     challengesSeededPromise = (async () => {
       try {
-        const challengeRows = SERVER_CHALLENGES.map((c) => {
+        // Check which challenges currently have admin-created CUSTOM overrides so we never overwrite them on boot
+        const existingCustomVariants = await db
+          .select({
+            challengeId: challengeVariants.challengeId,
+            interactiveConfig: challengeVariants.interactiveConfig,
+            validationRule: challengeVariants.validationRule,
+          })
+          .from(challengeVariants)
+          .where(eq(challengeVariants.variantKey, 'CUSTOM'));
+        const customIdSet = new Set(existingCustomVariants.map((v) => v.challengeId));
+
+        const defaultChallengeRows = DEFAULT_SERVER_CHALLENGES.map((c) => {
           const pub = toPublicChallenge(c);
           return {
             id: pub.id,
@@ -52,27 +73,34 @@ export async function ensureChallengesSeeded(): Promise<void> {
           };
         });
 
-        await db
-          .insert(challenges)
-          .values(challengeRows)
-          .onConflictDoUpdate({
-            target: challenges.id,
-            set: {
-              chapterNumber: sql`excluded.chapter_number`,
-              obstacleNumber: sql`excluded.obstacle_number`,
-              orderIndex: sql`excluded.order_index`,
-              category: sql`excluded.category`,
-              title: sql`excluded.title`,
-              difficulty: sql`excluded.difficulty`,
-              estimatedSeconds: sql`excluded.estimated_seconds`,
-              instructions: sql`excluded.instructions`,
-              evidenceAssets: sql`excluded.evidence_assets`,
-              interactiveConfig: sql`excluded.interactive_config`,
-              accessibilityConfig: sql`excluded.accessibility_config`,
-            },
-          });
+        // Insert missing challenges without touching custom-overridden rows
+        await db.insert(challenges).values(defaultChallengeRows).onConflictDoNothing();
 
-        const variantRows = SERVER_CHALLENGES.map((c) => {
+        // Update non-custom challenges so built-in catalog updates stay fresh
+        const nonCustomRows = defaultChallengeRows.filter((r) => !customIdSet.has(r.id));
+        if (nonCustomRows.length > 0) {
+          await db
+            .insert(challenges)
+            .values(nonCustomRows)
+            .onConflictDoUpdate({
+              target: challenges.id,
+              set: {
+                chapterNumber: sql`excluded.chapter_number`,
+                obstacleNumber: sql`excluded.obstacle_number`,
+                orderIndex: sql`excluded.order_index`,
+                category: sql`excluded.category`,
+                title: sql`excluded.title`,
+                difficulty: sql`excluded.difficulty`,
+                estimatedSeconds: sql`excluded.estimated_seconds`,
+                instructions: sql`excluded.instructions`,
+                evidenceAssets: sql`excluded.evidence_assets`,
+                interactiveConfig: sql`excluded.interactive_config`,
+                accessibilityConfig: sql`excluded.accessibility_config`,
+              },
+            });
+        }
+
+        const variantRows = DEFAULT_SERVER_CHALLENGES.map((c) => {
           const pub = toPublicChallenge(c);
           return {
             challengeId: pub.id,
@@ -94,6 +122,43 @@ export async function ensureChallengesSeeded(): Promise<void> {
               isDefault: sql`excluded.is_default`,
             },
           });
+
+        // Hydrate any persisted CUSTOM question overrides back into live memory
+        if (existingCustomVariants.length > 0) {
+          const customChallengeRows = await db
+            .select()
+            .from(challenges)
+            .where(inArray(challenges.id, Array.from(customIdSet)));
+          const rowById = new Map(customChallengeRows.map((r) => [r.id, r]));
+
+          for (const variant of existingCustomVariants) {
+            const dbRow = rowById.get(variant.challengeId);
+            const baseDef = DEFAULT_CHALLENGE_BY_ID[variant.challengeId];
+            if (!dbRow || !baseDef) continue;
+
+            const merged: ServerChallengeDef = {
+              ...baseDef,
+              category: dbRow.category as ChallengeCategory,
+              title: dbRow.title,
+              difficulty: dbRow.difficulty as DifficultyLevel,
+              estimatedSeconds: dbRow.estimatedSeconds,
+              instructions: dbRow.instructions,
+              evidenceAssets: Array.isArray(dbRow.evidenceAssets)
+                ? (dbRow.evidenceAssets as EvidenceAsset[])
+                : baseDef.evidenceAssets,
+              interactiveConfig:
+                variant.interactiveConfig && typeof variant.interactiveConfig === 'object'
+                  ? (variant.interactiveConfig as Record<string, unknown>)
+                  : (dbRow.interactiveConfig as Record<string, unknown>),
+              accessibilityConfig:
+                dbRow.accessibilityConfig && typeof dbRow.accessibilityConfig === 'object'
+                  ? (dbRow.accessibilityConfig as ServerChallengeDef['accessibilityConfig'])
+                  : baseDef.accessibilityConfig,
+              validationRule: variant.validationRule as ValidationRule,
+            };
+            applyChallengeOverride(merged);
+          }
+        }
       } catch (err) {
         challengesSeededPromise = null;
         throw err;

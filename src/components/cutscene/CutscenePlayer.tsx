@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CUTSCENES } from '../../shared/cutscenes.ts';
+import { CUTSCENES, personalizeDialogue } from '../../shared/cutscenes.ts';
 import type { CutsceneBeat, CutsceneDef } from '../../shared/types.ts';
 import { useGameStore } from '../../store/gameStore.ts';
 import { soundEngine } from '../../audio/soundEngine.ts';
@@ -465,11 +465,12 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     return () => clearInterval(id);
   }, [currentBeatIdx, cutsceneId]);
 
+  const beatText = personalizeDialogue(beat.text, bootstrap?.student.fullName);
   const visibleChars = reducedMotion
-    ? beat.text.length
-    : Math.min(beat.text.length, Math.floor(beatElapsedSec * 44) + 2);
-  const displayedText = beat.text.slice(0, visibleChars);
-  const isTyping = visibleChars < beat.text.length;
+    ? beatText.length
+    : Math.min(beatText.length, Math.floor(beatElapsedSec * 44) + 2);
+  const displayedText = beatText.slice(0, visibleChars);
+  const isTyping = visibleChars < beatText.length;
 
   // Trigger audio cue + voice dictation once per beat, and gate OK button until narration finishes!
   useEffect(() => {
@@ -479,7 +480,8 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
     const timers: number[] = [];
     const shouldDictate = beat.visualCue !== 'CHAPTER_TITLE' && beat.speaker !== 'TITLE';
-    const voiceSpeaker = beat.speaker === 'TITLE' ? 'SYSTEM' : beat.speaker;
+    const voiceSpeaker =
+      beat.speaker === 'TITLE' || beat.speaker === 'SYSTEM' ? 'NARRATOR' : beat.speaker;
 
     const markNarrationDone = () => {
       if (!active) return;
@@ -490,41 +492,53 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     if (beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH') {
       soundEngine.playGlitch();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beat.text, voiceSpeaker, markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, voiceSpeaker, markNarrationDone);
       }
       setGlitchFlash(true);
       timers.push(window.setTimeout(() => { if (active) setGlitchFlash(false); }, 320));
     } else if (beat.speaker === 'TEMI') {
       soundEngine.playTemiCue();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beat.text, 'TEMI', markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, 'TEMI', markNarrationDone);
       }
     } else if (beat.speaker === 'ECHO') {
       soundEngine.playEchoCue();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beat.text, 'ECHO', markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, 'ECHO', markNarrationDone);
       }
     } else if (beat.speaker === 'MIRA') {
       soundEngine.playMiraCue();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beat.text, 'MIRA', markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, 'MIRA', markNarrationDone);
       }
     } else if (shouldDictate) {
-      speechStarted = soundEngine.speakDialogue(beat.text, voiceSpeaker, markNarrationDone);
+      speechStarted = soundEngine.speakDialogue(beatText, voiceSpeaker, markNarrationDone);
+    }
+
+    // Preload the next beat's Indian-accented voice audio slightly after current beat starts
+    const nextBeat = def.beats[currentBeatIdx + 1];
+    if (nextBeat && nextBeat.visualCue !== 'CHAPTER_TITLE' && nextBeat.speaker !== 'TITLE') {
+      const nextSpeaker = nextBeat.speaker === 'SYSTEM' ? 'NARRATOR' : nextBeat.speaker;
+      const nextText = personalizeDialogue(nextBeat.text, bootstrap?.student.fullName);
+      timers.push(
+        window.setTimeout(() => {
+          if (active) soundEngine.prefetchDialogue(nextText, nextSpeaker);
+        }, 1800)
+      );
     }
 
     if (speechStarted) {
       // Minimum natural hold so abnormally fast TTS errors never make the beat instantly skippable
-      const minFloorMs = Math.min(2400, Math.max(1000, Math.round(beat.text.length * 24)));
+      const minFloorMs = Math.min(2400, Math.max(1000, Math.round(beatText.length * 24)));
       timers.push(window.setTimeout(() => { if (active) setMinHoldComplete(true); }, minFloorMs));
 
       // Safety upper-bound fallback in case a browser speech engine hangs without firing onend
-      const maxFallbackMs = Math.max(4800, Math.round(beat.text.length * 115) + 3200);
+      const maxFallbackMs = Math.max(4800, Math.round(beatText.length * 115) + 3200);
       timers.push(window.setTimeout(() => { if (active) setNarrationComplete(true); }, maxFallbackMs));
     } else {
       // Silent title card or Voice OFF / Muted: enforce natural reading duration before OK unlocks
       const readMs = shouldDictate
-        ? Math.max(2200, Math.min(7800, Math.round(Math.max(beat.text.length * 52, (beat.durationSec || 3) * 800))))
+        ? Math.max(2200, Math.min(7800, Math.round(Math.max(beatText.length * 52, (beat.durationSec || 3) * 800))))
         : Math.max(1800, Math.min(3500, Math.round((beat.durationSec || 2.5) * 750)));
       timers.push(
         window.setTimeout(() => {
@@ -540,7 +554,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       timers.forEach((t) => clearTimeout(t));
       soundEngine.stopSpeech();
     };
-  }, [beat.durationSec, beat.speaker, beat.text, beat.visualCue, currentBeatIdx, cutsceneId]);
+  }, [beat.durationSec, beat.speaker, beatText, beat.visualCue, bootstrap?.student.fullName, currentBeatIdx, cutsceneId, def.beats]);
 
   const canProceed = sceneLoaded && !isTyping && narrationComplete && minHoldComplete && !finalizing;
   const isNarrating = !isTyping && (!narrationComplete || !minHoldComplete);

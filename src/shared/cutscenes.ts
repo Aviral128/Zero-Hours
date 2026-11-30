@@ -410,3 +410,24 @@ export function getCutsceneForChapterStart(chapterNumber: number): CutsceneDef['
   };
   return map[chapterNumber] || 'CS01';
 }
+
+/**
+ * Extracts a natural spoken name from the logged-in student's full name
+ * so characters in cutscenes and intercepts address them personally instead of "Operator".
+ */
+export function getStudentSpokenName(fullName?: string | null): string {
+  const cleaned = String(fullName || '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!cleaned) return 'Explorer';
+  const parts = cleaned.split(' ').filter(Boolean);
+  if (parts.length >= 2 && parts[0].replace(/\./g, '').length <= 2) {
+    return `${parts[0].replace(/\./g, '')} ${parts[1]}`;
+  }
+  return parts[0];
+}
+
+export function personalizeDialogue(text: string, fullName?: string | null): string {
+  const spokenName = getStudentSpokenName(fullName);
+  return text.replace(/\bOperator\b/gi, spokenName);
+}

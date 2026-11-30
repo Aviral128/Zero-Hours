@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Search,
   Shield,
+  Sparkles,
   Square,
   Terminal,
   Trash2,
@@ -38,9 +39,10 @@ import { formatDurationMs } from '../student/TitleAndAuthScreens.tsx';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
 import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx';
 import { AdminTeamPanel } from './AdminTeamPanel.tsx';
+import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 
-type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
+type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
 interface AdminProfile {
   id?: number;
@@ -1287,6 +1289,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; count?: number }> = [
     { id: 'OVERVIEW', label: 'Overview', icon: Activity },
     { id: 'ROOT_OPS', label: isSuperAdmin ? 'Root Command' : 'Command Deck', icon: Terminal },
+    { id: 'QUESTION_STUDIO', label: 'Question Studio', icon: Sparkles },
     { id: 'BATCHES', label: 'Batches', icon: Layers, count: batchesList.length },
     { id: 'STUDENTS', label: 'Students & Codes', icon: Users, count: studentsList.length },
     { id: 'MONITOR', label: 'Live Monitor', icon: Unlock, count: monitorList.filter((m) => m.connectionState === 'ONLINE').length },
@@ -1861,6 +1864,14 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 if (isSuperAdmin) setXrayStudentId(id);
               }}
               notify={notify}
+            />
+          )}
+
+          {tab === 'QUESTION_STUDIO' && (
+            <QuestionStudioPanel
+              adminFetch={adminFetch}
+              notify={notify}
+              onMutated={loadAll}
             />
           )}
 

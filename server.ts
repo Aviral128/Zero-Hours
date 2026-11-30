@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { studentRouter } from './src/server/routes/studentRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
+import { voiceRouter } from './src/server/routes/voiceRoutes.ts';
 import { ensureAdminRosterSeeded } from './src/server/adminRoster.ts';
 import { purgeInactiveAdminSessions } from './src/server/auth.ts';
 import { ensureChallengesSeeded } from './src/server/competition.ts';
@@ -27,6 +28,7 @@ async function startServer() {
   const PORT = Number(process.env.PORT || 3000);
 
   app.set('trust proxy', 1);
+  app.use('/api/admin/questions/parse-pdf', express.json({ limit: '14mb' }));
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
 
@@ -59,6 +61,7 @@ async function startServer() {
 
   app.use('/api/student', studentRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/voice', voiceRouter);
 
   // Unknown API route handler
   app.use('/api', (_req, res) => {
