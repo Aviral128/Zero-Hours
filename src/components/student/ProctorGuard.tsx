@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Lock, Maximize2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Lock, Maximize2, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore.ts';
 import { PROCTOR_MAX_WARNINGS, type ProctorViolationReason } from '../../shared/types.ts';
 import { soundEngine } from '../../audio/soundEngine.ts';
@@ -19,24 +19,87 @@ function isDocumentFullscreen(): boolean {
   );
 }
 
+/**
+ * Detects true Fullscreen API mode OR OS/Chrome Kiosk borderless fullscreen
+ * (where URL bar, tabs, and OS taskbar/menu bar are completely hidden).
+ */
+function isBrowserFullscreenOrKiosk(): boolean {
+  if (isDocumentFullscreen()) return true;
+  if (typeof window === 'undefined' || typeof window.screen === 'undefined') return false;
+  try {
+    if (window.top !== window.self) return false;
+    const sw = window.screen.width;
+    const sh = window.screen.height;
+    return (
+      sw >= 800 &&
+      sh >= 600 &&
+      window.innerWidth >= sw - 2 &&
+      window.innerHeight >= sh - 2
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function lockEscapeKeyInFullscreen(): Promise<void> {
+  try {
+    const nav = navigator as Navigator & {
+      keyboard?: {
+        lock?: (keyCodes?: string[]) => Promise<void>;
+        unlock?: () => void;
+      };
+    };
+    if (nav.keyboard && typeof nav.keyboard.lock === 'function') {
+      await nav.keyboard.lock(['Escape']);
+    }
+  } catch {
+    // Supported in Chrome/Edge top-level fullscreen; safely ignored elsewhere
+  }
+}
+
+function unlockEscapeKey(): void {
+  try {
+    const nav = navigator as Navigator & {
+      keyboard?: {
+        unlock?: () => void;
+      };
+    };
+    if (nav.keyboard && typeof nav.keyboard.unlock === 'function') {
+      nav.keyboard.unlock();
+    }
+  } catch {
+    // ignore
+  }
+}
+
 async function requestBrowserFullscreen(): Promise<boolean> {
   if (typeof document === 'undefined') return false;
-  if (isDocumentFullscreen()) return true;
+  if (isBrowserFullscreenOrKiosk()) {
+    void lockEscapeKeyInFullscreen();
+    return true;
+  }
   const el = document.documentElement as HTMLElement & {
     webkitRequestFullscreen?: () => Promise<void> | void;
     msRequestFullscreen?: () => Promise<void> | void;
   };
   try {
     if (typeof el.requestFullscreen === 'function') {
-      await el.requestFullscreen();
+      try {
+        await el.requestFullscreen({ navigationUI: 'hide' });
+      } catch {
+        await el.requestFullscreen();
+      }
+      void lockEscapeKeyInFullscreen();
       return true;
     }
     if (typeof el.webkitRequestFullscreen === 'function') {
       await el.webkitRequestFullscreen();
+      void lockEscapeKeyInFullscreen();
       return true;
     }
     if (typeof el.msRequestFullscreen === 'function') {
       await el.msRequestFullscreen();
+      void lockEscapeKeyInFullscreen();
       return true;
     }
   } catch {
@@ -50,7 +113,11 @@ interface ActiveWarningBanner {
   reasonText: string;
 }
 
-export function ProctorGuard() {
+interface ProctorGuardProps {
+  onOpenAdminLogin?: () => void;
+}
+
+export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
   const screen = useGameStore((s) => s.screen);
   const bootstrap = useGameStore((s) => s.bootstrap);
   const authToken = useGameStore((s) => s.authToken);
@@ -58,7 +125,8 @@ export function ProctorGuard() {
   const closeChallenge = useGameStore((s) => s.closeChallenge);
   const refreshSession = useGameStore((s) => s.refreshSession);
 
-  const isActive =
+  // Strict server-logged proctoring (warnings, live admin alerts, lockout) runs during active competition
+  const isProctoringActive =
     screen === 'PLAYING' &&
     Boolean(bootstrap) &&
     bootstrap?.batch.status === 'RUNNING' &&
@@ -68,30 +136,37 @@ export function ProctorGuard() {
   const warningsCount = bootstrap?.progress.proctorWarningsCount ?? 0;
   const lastViolation = bootstrap?.progress.proctorLastViolation ?? null;
 
-  const [inFullscreen, setInFullscreen] = useState<boolean>(() => isDocumentFullscreen());
+  const [inFullscreen, setInFullscreen] = useState<boolean>(() => isBrowserFullscreenOrKiosk());
   const [fullscreenBlockedByEmbed, setFullscreenBlockedByEmbed] = useState(false);
   const [activeWarning, setActiveWarning] = useState<ActiveWarningBanner | null>(null);
   const [enteringFs, setEnteringFs] = useState(false);
 
-  const wasFullscreenRef = useRef(false);
+  const wasFullscreenRef = useRef(isBrowserFullscreenOrKiosk());
   const lastReportAtRef = useRef(0);
   const blurTimerRef = useRef<number | null>(null);
   const mountedAtRef = useRef(Date.now());
   const prevLockedRef = useRef(proctorLocked);
 
   useEffect(() => {
-    if (isActive) {
+    if (isProctoringActive) {
       mountedAtRef.current = Date.now();
-      const currentlyFs = isDocumentFullscreen();
+      const currentlyFs = isBrowserFullscreenOrKiosk();
       setInFullscreen(currentlyFs);
       if (currentlyFs) {
         wasFullscreenRef.current = true;
+        void lockEscapeKeyInFullscreen();
       }
     } else {
       setActiveWarning(null);
-      wasFullscreenRef.current = false;
     }
-  }, [isActive]);
+  }, [isProctoringActive]);
+
+  // Release Keyboard Lock on unmount
+  useEffect(() => {
+    return () => {
+      unlockEscapeKey();
+    };
+  }, []);
 
   // Close open puzzle modal and stop dialogue the instant the workstation locks
   useEffect(() => {
@@ -106,16 +181,16 @@ export function ProctorGuard() {
 
   // While locked, poll faster (4s) in addition to SSE SYNC so Super Admin unlock takes effect immediately
   useEffect(() => {
-    if (!isActive || !proctorLocked) return;
+    if (!isProctoringActive || !proctorLocked) return;
     const id = window.setInterval(() => {
       void refreshSession();
     }, 4000);
     return () => window.clearInterval(id);
-  }, [isActive, proctorLocked, refreshSession]);
+  }, [isProctoringActive, proctorLocked, refreshSession]);
 
   const reportViolation = useCallback(
     async (reason: ProctorViolationReason, detail?: string) => {
-      if (!isActive || proctorLocked) return;
+      if (!isProctoringActive || proctorLocked) return;
       // 1.5s startup grace right after entering PLAYING so initial focus transition isn't penalized
       if (Date.now() - mountedAtRef.current < 1500) return;
 
@@ -156,22 +231,40 @@ export function ProctorGuard() {
         });
       }
     },
-    [authToken, isActive, proctorLocked, updateProgress, warningsCount]
+    [authToken, isProctoringActive, proctorLocked, updateProgress, warningsCount]
   );
 
-  // Listen to fullscreen exit, tab switch, window minimize/blur, window shrink, and new-tab shortcuts
+  // Track fullscreen state from the very start across ALL student screens (Title, Login, Waiting, Playing, etc.)
   useEffect(() => {
-    if (!isActive || proctorLocked) return;
-
-    const handleFullscreenChange = () => {
-      const nowFs = isDocumentFullscreen();
+    const syncFullscreenState = () => {
+      const nowFs = isBrowserFullscreenOrKiosk();
       setInFullscreen(nowFs);
       if (nowFs) {
         wasFullscreenRef.current = true;
-      } else if (wasFullscreenRef.current) {
-        void reportViolation('FULLSCREEN_EXIT', 'Pressed Esc or exited fullscreen mode');
+        setFullscreenBlockedByEmbed(false);
+        void lockEscapeKeyInFullscreen();
+      } else {
+        unlockEscapeKey();
+        if (wasFullscreenRef.current && isProctoringActive && !proctorLocked) {
+          void reportViolation('FULLSCREEN_EXIT', 'Pressed Esc or exited fullscreen mode');
+        }
       }
     };
+
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState as EventListener);
+    window.addEventListener('resize', syncFullscreenState);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreenState);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreenState as EventListener);
+      window.removeEventListener('resize', syncFullscreenState);
+    };
+  }, [isProctoringActive, proctorLocked, reportViolation]);
+
+  // Active competition proctoring listeners: tab switch, window minimize/blur, shrink, DevTools & new-tab shortcuts
+  useEffect(() => {
+    if (!isProctoringActive || proctorLocked) return;
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -196,8 +289,7 @@ export function ProctorGuard() {
     };
 
     const handleResize = () => {
-      if (isDocumentFullscreen()) return;
-      // Detect user restoring down / shrinking window dramatically below maximized screen dimensions
+      if (isBrowserFullscreenOrKiosk()) return;
       if (
         fullscreenBlockedByEmbed &&
         typeof window.screen !== 'undefined' &&
@@ -247,14 +339,13 @@ export function ProctorGuard() {
       }
     };
 
-    // Detect docked DevTools opened via browser menu (top-level standalone window only; 2 consecutive checks to avoid false positives)
+    // Detect docked DevTools opened via browser menu (top-level standalone window only; 2 consecutive checks)
     let consecutiveDevToolsHits = 0;
     const devToolsInterval = window.setInterval(() => {
       try {
         if (window.top !== window.self) return;
         const widthGap = Math.max(0, window.outerWidth - window.innerWidth);
         const heightGap = Math.max(0, window.outerHeight - window.innerHeight);
-        // Normal browser chrome/tabs are ~80-140px tall and ~0-20px wide; docked DevTools adds >220px
         const looksOpen = widthGap > 220 || heightGap > 240;
         if (looksOpen) {
           consecutiveDevToolsHits += 1;
@@ -270,8 +361,6 @@ export function ProctorGuard() {
       }
     }, 900);
 
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange as EventListener);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
@@ -281,15 +370,13 @@ export function ProctorGuard() {
     return () => {
       if (blurTimerRef.current !== null) clearTimeout(blurTimerRef.current);
       window.clearInterval(devToolsInterval);
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange as EventListener);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleProctorKeydown, { capture: true });
     };
-  }, [fullscreenBlockedByEmbed, isActive, proctorLocked, reportViolation]);
+  }, [fullscreenBlockedByEmbed, isProctoringActive, proctorLocked, reportViolation]);
 
   const handleEnterFullscreen = async () => {
     setEnteringFs(true);
@@ -303,18 +390,16 @@ export function ProctorGuard() {
       setActiveWarning(null);
       soundEngine.playMenuConfirm();
     } else {
-      // Browser/iframe policy prevented Fullscreen API; keep active anti-tab/minimize protection enabled
+      // Embedded iframe preview policy prevented Fullscreen API; keep active anti-tab/minimize protection enabled
       setFullscreenBlockedByEmbed(true);
       setActiveWarning(null);
     }
   };
 
-  if (!isActive || !bootstrap) return null;
-
   /* ============================================================================
    * 1. HARD WORKSTATION LOCK SCREEN (AFTER 2 WARNINGS -> 3RD VIOLATION)
    * ========================================================================== */
-  if (proctorLocked) {
+  if (isProctoringActive && bootstrap && proctorLocked) {
     return (
       <div
         role="alertdialog"
@@ -386,7 +471,7 @@ export function ProctorGuard() {
   /* ============================================================================
    * 2. PROCTORING WARNING MODAL (WARNING 1/2 OR FINAL WARNING 2/2)
    * ========================================================================== */
-  if (activeWarning) {
+  if (isProctoringActive && activeWarning) {
     const isFinalWarning = activeWarning.warningsCount >= PROCTOR_MAX_WARNINGS;
     return (
       <div
@@ -462,15 +547,16 @@ export function ProctorGuard() {
   }
 
   /* ============================================================================
-   * 3. MANDATORY FULLSCREEN / MAXIMIZE GATE
+   * 3. MANDATORY FULLSCREEN GATE (ENFORCED FROM START ACROSS ALL STUDENT SCREENS)
    * ========================================================================== */
   if (!inFullscreen && !fullscreenBlockedByEmbed) {
+    const isPreLogin = screen === 'TITLE' || screen === 'LOGIN';
     return (
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="proctor-fs-title"
-        className="fixed inset-0 z-[85] bg-[#02050D]/92 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 z-[85] bg-[#02050D]/95 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6"
       >
         <div className="w-full max-w-lg rounded-2xl border border-[#00F0FF]/55 bg-[#070D1B] shadow-[0_0_75px_rgba(0,240,255,0.24)] overflow-hidden">
           <div className="px-5 py-3.5 bg-[#00F0FF]/12 border-b border-[#00F0FF]/30 flex items-center justify-between gap-2">
@@ -478,9 +564,15 @@ export function ProctorGuard() {
               <ShieldCheck className="w-4 h-4" />
               <span>MANDATORY FULLSCREEN MODE</span>
             </div>
-            <span className="font-mono text-[11px] text-[#9EB4CE]">
-              Warnings: {warningsCount}/{PROCTOR_MAX_WARNINGS}
-            </span>
+            {isProctoringActive ? (
+              <span className="font-mono text-[11px] text-[#9EB4CE]">
+                Warnings: {warningsCount}/{PROCTOR_MAX_WARNINGS}
+              </span>
+            ) : (
+              <span className="font-mono text-[11px] text-[#00FF9D]">
+                EXAM LOCKDOWN
+              </span>
+            )}
           </div>
 
           <div className="p-6 sm:p-7 space-y-5 text-center">
@@ -490,17 +582,18 @@ export function ProctorGuard() {
 
             <div className="space-y-2">
               <h2 id="proctor-fs-title" className="font-display text-2xl font-bold text-white">
-                Maximize Screen to Enter Mission
+                {isProctoringActive ? 'Return to Fullscreen to Continue' : 'Enter Fullscreen to Launch CHRONOSPHERE'}
               </h2>
               <p className="text-sm text-[#C8D7EA] leading-relaxed">
-                CHRONOSPHERE requires <strong className="text-white">Fullscreen Mode</strong> while the competition is
-                running. Minimizing, exiting fullscreen, or switching/adding tabs triggers an instant admin alert.
+                CHRONOSPHERE runs in <strong className="text-white">Full Borderless Browser Mode</strong> from start to
+                finish — hiding the URL bar, tabs, and toolbar. Minimizing, exiting fullscreen, or switching tabs triggers
+                an instant admin alert.
               </p>
             </div>
 
             <div className="rounded-xl bg-[#040812] border border-white/10 p-3.5 text-left text-xs text-[#BFD0E5] space-y-1.5">
-              <div>• <strong className="text-white">Stay in Fullscreen:</strong> Do not press Esc, minimize, or open new tabs.</div>
-              <div>• <strong className="text-[#FFD166]">2-Warning Limit:</strong> You get 2 warnings; the 3rd violation locks your screen.</div>
+              <div>• <strong className="text-white">Zero Browser Chrome:</strong> Fullscreen hides the address bar, tabs, and OS bar completely.</div>
+              <div>• <strong className="text-[#FFD166]">2-Warning Limit:</strong> During gameplay, 2 violations issue warnings and the 3rd locks your workstation.</div>
               <div>• <strong className="text-[#FF6B8E]">Super Admin Unlock Only:</strong> Locked workstations can only be opened by a Super Admin.</div>
             </div>
 
@@ -511,8 +604,27 @@ export function ProctorGuard() {
               className="w-full py-3.5 px-5 rounded-xl chrono-btn-primary font-display font-bold text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2"
             >
               <Maximize2 className="w-4 h-4" />
-              <span>{enteringFs ? 'Entering Fullscreen...' : 'Enter Fullscreen & Start'}</span>
+              <span>
+                {enteringFs
+                  ? 'Entering Fullscreen...'
+                  : isProctoringActive
+                    ? 'Enter Fullscreen & Resume'
+                    : 'Enter Fullscreen & Continue'}
+              </span>
             </button>
+
+            {isPreLogin && onOpenAdminLogin && (
+              <div className="pt-1 border-t border-white/[0.07]">
+                <button
+                  type="button"
+                  onClick={onOpenAdminLogin}
+                  className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#00FF9D] hover:text-white transition-colors pt-2"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Faculty / Administrator Login</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -332,7 +332,7 @@ export default function App() {
 
       <EvidenceJournalDrawer />
       <UtilityModals />
-      <ProctorGuard />
+      <ProctorGuard onOpenAdminLogin={() => navigateTo('/admin')} />
 
       {adminBroadcast && (() => {
         const sev = adminBroadcast.severity;

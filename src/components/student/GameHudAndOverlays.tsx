@@ -1476,8 +1476,8 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                         <li className="flex items-start gap-2.5">
                           <ShieldAlert className="w-4 h-4 text-[#00F0FF] shrink-0 mt-0.5" />
                           <span>
-                            <strong className="text-white">Mandatory Fullscreen Mode:</strong> Your screen must stay{' '}
-                            <strong className="text-white">maximized / fullscreen</strong> for the entire competition.
+                            <strong className="text-white">Mandatory Fullscreen From Start:</strong> Your screen stays in{' '}
+                            <strong className="text-white">borderless fullscreen</strong> (URL bar &amp; tabs hidden) from launch through the entire competition.
                           </span>
                         </li>
                         <li className="flex items-start gap-2.5">
