@@ -1345,7 +1345,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       <ul className="space-y-3 text-sm text-[#D2DFEE]">
                         <li className="flex items-start gap-2.5">
                           <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5">01.</span>
-                          <span><strong className="text-white">Live Stopwatch:</strong> Runs only while you are logged in to an active batch — pauses automatically on sign-out and resumes when you return until <span className="font-mono text-white">Q100 + CS06</span>.</span>
+                          <span><strong className="text-white">3-Hour Live Stopwatch:</strong> Each batch runs for <strong className="text-white">3 hours (180 mins)</strong>. Your personal clock runs only while signed in to your active batch until <span className="font-mono text-white">Q100 + CS06</span>.</span>
                         </li>
                         <li className="flex items-start gap-2.5">
                           <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5">02.</span>
@@ -1411,7 +1411,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     </div>
                   </div>
 
-                  {/* Page 04: Winning & Top 72 */}
+                  {/* Page 04: Winning & Top 20 (10 Boys + 10 Girls) */}
                   <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,255,157,0.05),transparent_60%)]">
                     <div className="space-y-4">
                       <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase">
@@ -1419,7 +1419,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                         <span>Leaderboard Order</span>
                       </div>
                       <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Ranking &amp; Top 72
+                        Ranking &amp; Top 20
                       </h3>
 
                       <div className="space-y-2">
@@ -1440,16 +1440,18 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                         ))}
                       </div>
 
-                      <div className="rounded-lg bg-[#04120E] border border-[#00FF9D]/35 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#D6F4E7]">
-                        <Award className="w-4 h-4 text-[#00FF9D] shrink-0" />
+                      <div className="rounded-lg bg-[#04120E] border border-[#00FF9D]/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#D6F4E7]">
+                        <Award className="w-4 h-4 text-[#00FF9D] shrink-0 mt-0.5" />
                         <span>
-                          <strong className="text-white">Top 72</strong> valid completions qualify for <strong className="text-[#00FF9D]">Phase Two</strong>!
+                          Out of <strong className="text-white">500 students</strong> across <strong className="text-white">2 batches</strong> (Boys Batch &amp; Girls Batch · 3 hrs each), the{' '}
+                          <strong className="text-white">Top 20</strong> qualify for <strong className="text-[#00FF9D]">Phase Two</strong> —{' '}
+                          <strong className="text-[#00FF9D]">Top 10 from each batch</strong>!
                         </span>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>PHASE TWO QUALIFIERS</span>
+                      <span>TOP 20 (10 BOYS + 10 GIRLS)</span>
                       <span>PAGE {current.rightPageNum}</span>
                     </div>
                   </div>
@@ -1459,35 +1461,52 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
               {/* ===================== SPREAD 3: PAGES 05 & 06 ===================== */}
               {spreadIdx === 2 && (
                 <>
-                  {/* Page 05: Fair Play & Single Login */}
-                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_left,rgba(255,42,95,0.06),transparent_60%)]">
-                    <div className="space-y-4">
+                  {/* Page 05: Fair Play, Fullscreen & Proctoring Rules */}
+                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-4 bg-[radial-gradient(circle_at_top_left,rgba(255,42,95,0.06),transparent_60%)]">
+                    <div className="space-y-3.5">
                       <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#FF5C85] uppercase">
                         <ShieldAlert className="w-3.5 h-3.5" />
-                        <span>Chapter III · Fair Play</span>
+                        <span>Chapter III · Fair Play &amp; Proctoring</span>
                       </div>
-                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Single Login &amp; Safety
+                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[25px] font-bold text-white leading-tight">
+                        Fullscreen &amp; Integrity Rules
                       </h2>
 
-                      <ul className="space-y-3 text-sm text-[#D6E0EE]">
+                      <ul className="space-y-2.5 text-[13px] leading-snug text-[#D6E0EE]">
+                        <li className="flex items-start gap-2.5">
+                          <ShieldAlert className="w-4 h-4 text-[#00F0FF] shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="text-white">Mandatory Fullscreen Mode:</strong> Your screen must stay{' '}
+                            <strong className="text-white">maximized / fullscreen</strong> for the entire competition.
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2.5">
+                          <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="text-white">No Minimizing or Switching / Adding Tabs:</strong> Exiting fullscreen, minimizing the window, switching tabs, or opening a new tab{' '}
+                            <strong className="text-[#FFD166]">immediately alerts administrators</strong> in real time.
+                          </span>
+                        </li>
                         <li className="flex items-start gap-2.5">
                           <AlertTriangle className="w-4 h-4 text-[#FF5C85] shrink-0 mt-0.5" />
-                          <span><strong className="text-white">Strictly No Dual Login:</strong> Your Competition ID can only be active on <strong className="text-white">one device at a time</strong>. Second logins are blocked automatically.</span>
+                          <span>
+                            <strong className="text-white">2 Warnings → Automatic Lockout:</strong> You receive{' '}
+                            <strong className="text-white">2 warnings (1/2 &amp; 2/2)</strong>. On the{' '}
+                            <strong className="text-[#FF85A1]">3rd violation</strong>, your workstation locks automatically until unlocked exclusively from the{' '}
+                            <strong className="text-white">Super Admin Panel</strong>.
+                          </span>
                         </li>
                         <li className="flex items-start gap-2.5">
                           <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0 mt-0.5" />
-                          <span><strong className="text-white">Auto-Save &amp; Crash Recovery:</strong> Everything saves live. If your PC freezes, ask an invigilator to click <span className="font-mono text-[#00F0FF]">Recover Session</span>.</span>
-                        </li>
-                        <li className="flex items-start gap-2.5">
-                          <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
-                          <span><strong className="text-white">Integrity Lock:</strong> No external devices, AI tools, or DevTools. All activity is audited by the server.</span>
+                          <span>
+                            <strong className="text-white">Single Login &amp; Live Auto-Save:</strong> One active device per Competition ID. No DevTools or external tools; all progress saves live.
+                          </span>
                         </li>
                       </ul>
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>STRICT FAIR PLAY</span>
+                      <span>STRICT PROCTORING ACTIVE</span>
                       <span>PAGE {current.leftPageNum}</span>
                     </div>
                   </div>

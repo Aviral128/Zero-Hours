@@ -205,20 +205,55 @@ describe('CHRONOSPHERE: ZERO HOUR — 100-Challenge Catalog, 15 Python Trials & 
     expect(total).toBe(290);
   });
 
-  it('ranks completions by Correct Count DESC, then Official Elapsed Time ASC, then Wrong Attempts ASC', () => {
-    const summary = computeOfficialRankings([
-      { studentId: 1, batchId: 1, correctChallenges: 95, officialElapsedMs: 1_800_000, incorrectSubmissions: 2, isValidCompletion: true, completedBeforeDeadline: true },
-      { studentId: 2, batchId: 1, correctChallenges: 98, officialElapsedMs: 2_100_000, incorrectSubmissions: 4, isValidCompletion: true, completedBeforeDeadline: true },
-      { studentId: 3, batchId: 1, correctChallenges: 98, officialElapsedMs: 2_100_000, incorrectSubmissions: 1, isValidCompletion: true, completedBeforeDeadline: true },
-      { studentId: 4, batchId: 1, correctChallenges: 100, officialElapsedMs: 2_500_000, incorrectSubmissions: 0, isValidCompletion: true, completedBeforeDeadline: true },
-      { studentId: 5, batchId: 1, correctChallenges: 100, officialElapsedMs: 1_200_000, incorrectSubmissions: 0, isValidCompletion: false, completedBeforeDeadline: true },
-    ]);
+  it('ranks completions by Correct Count DESC, Official Elapsed Time ASC, Wrong Attempts ASC, and selects Top 10 per batch (20 total)', () => {
+    const boysBatch = Array.from({ length: 12 }, (_, idx) => ({
+      studentId: 100 + idx,
+      batchId: 1,
+      correctChallenges: 100 - Math.floor(idx / 3),
+      officialElapsedMs: 1_500_000 + idx * 10_000,
+      incorrectSubmissions: idx % 3,
+      isValidCompletion: true,
+      completedBeforeDeadline: true,
+    }));
+    const girlsBatch = Array.from({ length: 11 }, (_, idx) => ({
+      studentId: 200 + idx,
+      batchId: 2,
+      correctChallenges: 94 - Math.floor(idx / 3),
+      officialElapsedMs: 1_800_000 + idx * 10_000,
+      incorrectSubmissions: idx % 2,
+      isValidCompletion: true,
+      completedBeforeDeadline: true,
+    }));
+    const invalidEntry = {
+      studentId: 999,
+      batchId: 1,
+      correctChallenges: 100,
+      officialElapsedMs: 900_000,
+      incorrectSubmissions: 0,
+      isValidCompletion: false,
+      completedBeforeDeadline: true,
+    };
 
-    expect(summary.totalValidCompletions).toBe(4);
-    expect(summary.shortageCount).toBe(68);
-    expect(summary.ranked.map((r) => r.studentId)).toEqual([4, 3, 2, 1]);
-    expect(summary.ranked[0].rankPosition).toBe(1);
-    expect(summary.ranked[0].qualified).toBe(true);
+    const summary = computeOfficialRankings([...girlsBatch, invalidEntry, ...boysBatch]);
+
+    expect(summary.totalValidCompletions).toBe(23);
+    expect(summary.qualifierTarget).toBe(20);
+    expect(summary.qualifiersPerBatch).toBe(10);
+    expect(summary.qualifiedCount).toBe(20);
+    expect(summary.shortageCount).toBe(0);
+
+    const qualifiedBoys = summary.ranked.filter((r) => r.batchId === 1 && r.qualified);
+    const qualifiedGirls = summary.ranked.filter((r) => r.batchId === 2 && r.qualified);
+    expect(qualifiedBoys).toHaveLength(10);
+    expect(qualifiedGirls).toHaveLength(10);
+    // Boys #11 and #12 must NOT qualify even though their score beats Girls #10
+    const boy11 = summary.ranked.find((r) => r.batchId === 1 && r.batchRank === 11);
+    expect(boy11?.qualified).toBe(false);
+    // Girls #10 MUST qualify
+    const girl10 = summary.ranked.find((r) => r.batchId === 2 && r.batchRank === 10);
+    expect(girl10?.qualified).toBe(true);
+    const girl11 = summary.ranked.find((r) => r.batchId === 2 && r.batchRank === 11);
+    expect(girl11?.qualified).toBe(false);
   });
 
   it('never leaks CRITICAL/NOMINAL/WARNING spoiler flags in TECHNICAL_DIAGNOSIS telemetry', () => {

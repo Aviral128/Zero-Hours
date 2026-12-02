@@ -80,7 +80,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Charter Comparison',
         type: 'RECORD',
         content:
-          'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 72  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Phase Two Qualifiers: 72  |  Ring Frequency: 0.48 kHz',
+          'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 0.48 kHz',
       },
     ],
     interactiveConfig: {
@@ -652,7 +652,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         title: 'Director’s Final Folder — MVA Chronosphere',
         type: 'RECORD',
         content:
-          'PROJECT ZERO FINAL NOTE:\n• Both TEMI (Helper Android) and ECHO (Test Android) were built by Dr. Mira Sen.\n• Real Goal: Find the 72 sharpest logical thinkers in Macro Vision Academy without any hints.\n• Protocol Fragment III (Final Digit): 6',
+          'PROJECT ZERO FINAL NOTE:\n• Both TEMI (Helper Android) and ECHO (Test Android) were built by Dr. Mira Sen.\n• Real Goal: Find the top 20 sharpest logical thinkers (10 from each batch) in Macro Vision Academy without any hints.\n• Protocol Fragment III (Final Digit): 6',
       },
     ],
     interactiveConfig: {
@@ -660,7 +660,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       question: 'According to Dr. Sen’s final folder, what is the real goal of Project Zero?',
       options: [
         { id: 'TIME_TRAVEL', label: 'Reversing a catastrophic explosion in Engineering Wing' },
-        { id: 'EVALUATION', label: 'Testing and selecting the 72 sharpest logical operators for Phase Two' },
+        { id: 'EVALUATION', label: 'Testing and selecting the top 20 sharpest logical operators (10 per batch) for Phase Two' },
         { id: 'SHUTDOWN', label: 'Permanently decommissioning TEMI and ECHO' },
         { id: 'MINING', label: 'Extracting geothermal power beneath Burhanpur' },
       ],

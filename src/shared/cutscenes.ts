@@ -309,7 +309,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 26,
         durationSec: 7,
         speaker: 'MIRA',
-        text: '[Live Video — Control Room] We are picking the 72 sharpest thinkers who are ready for Phase Two.',
+        text: '[Live Video — Control Room] We are picking the top 20 sharpest thinkers — 10 from each batch — who are ready for Phase Two.',
         visualCue: 'MIRA_TRANSMISSION',
       },
       {

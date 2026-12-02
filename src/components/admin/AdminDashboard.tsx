@@ -24,6 +24,7 @@ import {
   RotateCcw,
   Search,
   Shield,
+  ShieldAlert,
   Sparkles,
   Square,
   Terminal,
@@ -36,11 +37,20 @@ import {
 } from 'lucide-react';
 import { auth, googleAuthProvider } from '../../lib/firebase.ts';
 import { formatDurationMs } from '../student/TitleAndAuthScreens.tsx';
-import { TOTAL_CHALLENGES } from '../../shared/types.ts';
+import {
+  DEFAULT_BATCH_DURATION_MINUTES,
+  MAX_COMPETITION_BATCHES,
+  MAX_TOTAL_STUDENTS,
+  PROCTOR_MAX_WARNINGS,
+  QUALIFIERS_PER_BATCH,
+  TOTAL_CHALLENGES,
+  TOTAL_QUALIFIER_TARGET,
+} from '../../shared/types.ts';
 import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx';
 import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
+import { soundEngine } from '../../audio/soundEngine.ts';
 
 type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
@@ -95,6 +105,10 @@ interface MonitorRow {
   correctChallenges: number;
   incorrectChallenges: number;
   totalChallenges: number;
+  proctorWarningsCount: number;
+  proctorLocked: boolean;
+  proctorLockedAt: string | null;
+  proctorLastViolation: string | null;
 }
 
 interface ResultRow {
@@ -111,6 +125,7 @@ interface ResultRow {
   officialElapsedMs: number;
   incorrectSubmissions: number;
   rankPosition: number | null;
+  batchRank?: number | null;
   qualified: boolean;
   isValidCompletion: boolean;
 }
@@ -180,6 +195,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [resultsData, setResultsData] = useState<{
     results: ResultRow[];
     qualifierTarget: number;
+    qualifiersPerBatch?: number;
+    qualifiedCount?: number;
     totalValidCompletions: number;
     shortageCount: number;
   } | null>(null);
@@ -198,9 +215,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
   // Batch controls & confirmation state
   const [showCreateBatch, setShowCreateBatch] = useState(false);
-  const [newBatchCode, setNewBatchCode] = useState('BATCH-04');
-  const [newBatchName, setNewBatchName] = useState('Afternoon Batch 04 — Classes 9–11');
-  const [newBatchDuration, setNewBatchDuration] = useState(55);
+  const [newBatchCode, setNewBatchCode] = useState('BATCH-GIRLS');
+  const [newBatchName, setNewBatchName] = useState('Girls Batch — 3 Hours (Classes 9–11)');
+  const [newBatchDuration, setNewBatchDuration] = useState(DEFAULT_BATCH_DURATION_MINUTES);
   const [confirmCloseBatchId, setConfirmCloseBatchId] = useState<number | null>(null);
   const [busyBatchId, setBusyBatchId] = useState<number | null>(null);
 
@@ -212,13 +229,14 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     message: string;
   } | null>(null);
   const [recoveringId, setRecoveringId] = useState<number | null>(null);
+  const [unlockingProctorId, setUnlockingProctorId] = useState<number | null>(null);
   const [quickRecoverySearch, setQuickRecoverySearch] = useState('');
 
   // Filters
   const [studentSearch, setStudentSearch] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [batchFilter, setBatchFilter] = useState('');
-  const [monitorFilter, setMonitorFilter] = useState<'ALL' | 'ONLINE' | 'NEEDS_RECOVERY' | 'COMPLETED'>('ALL');
+  const [monitorFilter, setMonitorFilter] = useState<'ALL' | 'ONLINE' | 'LOCKED' | 'NEEDS_RECOVERY' | 'COMPLETED'>('ALL');
   const [monitorSearch, setMonitorSearch] = useState('');
 
   // CSV Import & CSV Remove collapsibles
@@ -455,6 +473,114 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       pollAbortRef.current?.abort();
     };
   }, [isAuthenticated, loadAll]);
+
+  // Global real-time SSE listener for instant Proctoring Alerts (fullscreen exit / minimize / tab switch)
+  useEffect(() => {
+    if (!isAuthenticated || !adminProfile) return;
+    let cancelled = false;
+    let controller: AbortController | null = null;
+    let retryTimer: number | null = null;
+
+    const connectAdminAlerts = async () => {
+      if (cancelled) return;
+      const bearer = await getBearerToken();
+      if (!bearer || cancelled) return;
+      controller = new AbortController();
+
+      try {
+        const res = await fetch('/api/admin/events', {
+          method: 'GET',
+          headers: {
+            Accept: 'text/event-stream',
+            Authorization: `Bearer ${bearer}`,
+          },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) {
+          if (!cancelled) retryTimer = window.setTimeout(connectAdminAlerts, 5000);
+          return;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (!cancelled) {
+          const { done, value } = await reader.read();
+          if (done || cancelled) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() ?? '';
+
+          for (const frame of frames) {
+            if (!frame.trim()) continue;
+            let eventName = 'message';
+            const dataLines: string[] = [];
+            for (const line of frame.split(/\r?\n/)) {
+              if (!line || line.startsWith(':')) continue;
+              if (line.startsWith('event:')) eventName = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+            }
+            if (eventName === 'student:proctor_alert' && dataLines.length > 0) {
+              try {
+                const p = JSON.parse(dataLines.join('\n')) as {
+                  fullName?: string;
+                  competitionId?: string;
+                  warningsCount?: number;
+                  locked?: boolean;
+                  summary?: string;
+                  reasonLabel?: string;
+                  reason?: string;
+                };
+                soundEngine.playReject();
+                const who = `${p.fullName || 'Student'} (${p.competitionId || ''})`;
+                const why = p.summary || p.reasonLabel || p.reason || 'Focus / Fullscreen violation';
+                if (p.locked) {
+                  notify(
+                    'ERROR',
+                    `WORKSTATION LOCKED: ${who} — ${why}. Super Admin unlock required!`
+                  );
+                } else {
+                  notify(
+                    'ERROR',
+                    `PROCTORING WARNING ${p.warningsCount ?? 1}/${PROCTOR_MAX_WARNINGS}: ${who} — ${why}`
+                  );
+                }
+                void loadAll(true);
+              } catch {
+                // ignore malformed alert
+              }
+            } else if (eventName === 'student:proctor_unlocked' && dataLines.length > 0) {
+              try {
+                const p = JSON.parse(dataLines.join('\n')) as {
+                  fullName?: string;
+                  competitionId?: string;
+                  unlockedBy?: string;
+                };
+                notify(
+                  'INFO',
+                  `Workstation unlocked for ${p.fullName || p.competitionId || 'operator'} by ${p.unlockedBy || 'Super Admin'}.`
+                );
+                void loadAll(true);
+              } catch {
+                // ignore
+              }
+            }
+          }
+        }
+        if (!cancelled) retryTimer = window.setTimeout(connectAdminAlerts, 4000);
+      } catch {
+        if (!cancelled) retryTimer = window.setTimeout(connectAdminAlerts, 5000);
+      }
+    };
+
+    void connectAdminAlerts();
+    return () => {
+      cancelled = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      controller?.abort();
+    };
+  }, [adminProfile, getBearerToken, isAuthenticated, loadAll, notify]);
 
   const handleCopy = async (key: string, text: string) => {
     try {
@@ -941,6 +1067,27 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     }
   };
 
+  const handleUnlockProctor = async (studentId: number) => {
+    setUnlockingProctorId(studentId);
+    try {
+      const res = await adminFetch(`/api/admin/students/${studentId}/god-action`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'UNLOCK_PROCTOR' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Only a Super Administrator can unlock a locked workstation.');
+        return;
+      }
+      notify('SUCCESS', data.message || 'Workstation unlocked and warnings reset.');
+      await loadAll();
+    } catch {
+      notify('ERROR', 'Network error while unlocking workstation.');
+    } finally {
+      setUnlockingProctorId(null);
+    }
+  };
+
   const handleApproveQualifiers = async () => {
     const res = await adminFetch('/api/admin/results/approve', { method: 'POST' });
     const data = await res.json();
@@ -998,6 +1145,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         return false;
       }
       if (monitorFilter === 'ONLINE') return m.connectionState === 'ONLINE';
+      if (monitorFilter === 'LOCKED') return m.proctorLocked || m.proctorWarningsCount > 0;
       if (monitorFilter === 'COMPLETED') return m.sessionStatus === 'COMPLETED';
       if (monitorFilter === 'NEEDS_RECOVERY') {
         return m.sessionStatus !== 'COMPLETED' && m.connectionState !== 'ONLINE';
@@ -1005,6 +1153,22 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       return true;
     });
   }, [monitorFilter, monitorList, monitorSearch]);
+
+  const proctorAlertRows = useMemo(
+    () =>
+      monitorList
+        .filter((m) => m.proctorLocked || (m.proctorWarningsCount ?? 0) > 0)
+        .sort((a, b) => {
+          if (a.proctorLocked !== b.proctorLocked) return a.proctorLocked ? -1 : 1;
+          return (b.proctorWarningsCount ?? 0) - (a.proctorWarningsCount ?? 0);
+        }),
+    [monitorList]
+  );
+
+  const lockedMonitorRows = useMemo(
+    () => proctorAlertRows.filter((m) => m.proctorLocked),
+    [proctorAlertRows]
+  );
 
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -1664,6 +1828,67 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </div>
           )}
 
+          {/* Persistent Proctoring Lockout Alert Banner (Visible across all Admin tabs) */}
+          {lockedMonitorRows.length > 0 && (
+            <div className="rounded-xl bg-[#18040B] border border-[#FF2A5F]/80 p-4 space-y-3 shadow-[0_14px_45px_rgba(255,42,95,0.28)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/65 flex items-center justify-center shrink-0 animate-pulse">
+                    <ShieldAlert className="w-4 h-4 text-[#FF5C85]" />
+                  </div>
+                  <div>
+                    <div className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#FF85A1]">
+                      PROCTORING SECURITY LOCKOUT · {lockedMonitorRows.length} WORKSTATION{lockedMonitorRows.length > 1 ? 'S' : ''} LOCKED
+                    </div>
+                    <p className="text-xs text-[#F0D6DE]">
+                      Exceeded {PROCTOR_MAX_WARNINGS} fullscreen / minimize / tab-switch warnings. Unlock requires Super Administrator authority.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMonitorFilter('LOCKED');
+                    setTab(isSuperAdmin ? 'ROOT_OPS' : 'MONITOR');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FFD5E0] hover:bg-[#FF2A5F]/35 font-mono text-xs font-bold whitespace-nowrap"
+                >
+                  {isSuperAdmin ? 'Open Super Admin Panel' : 'View in Live Monitor'}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {lockedMonitorRows.map((row) => (
+                  <div
+                    key={row.studentId}
+                    className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#0B0205] border border-[#FF2A5F]/50 text-xs"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-[#FF5C85] shrink-0" />
+                    <span className="font-semibold text-white">{row.fullName}</span>
+                    <span className="font-mono text-[#00F0FF]">{row.competitionId}</span>
+                    <span className="text-[#C8B0B8] hidden sm:inline max-w-[200px] truncate">
+                      ({row.proctorLastViolation || 'Tab / Fullscreen exit'})
+                    </span>
+                    {isSuperAdmin ? (
+                      <button
+                        type="button"
+                        disabled={unlockingProctorId === row.studentId}
+                        onClick={() => void handleUnlockProctor(row.studentId)}
+                        className="ml-1 px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <Unlock className="w-3 h-3" />
+                        <span>{unlockingProctorId === row.studentId ? 'Unlocking...' : 'Unlock'}</span>
+                      </button>
+                    ) : (
+                      <span className="ml-1 px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.12] font-mono text-[10px] text-[#C8B0B8]">
+                        Super Admin Required
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Recovered Session Ready Card (Shows exact ID & Access Code for instant re-login) */}
           {recoveredCard && (
             <div className="rounded-xl bg-[#06070A] border border-[#00F0FF]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1859,6 +2084,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               students={studentsList}
               isSuperAdmin={isSuperAdmin}
               adminUsername={adminProfile.username}
+              proctorAlerts={proctorAlertRows}
+              onUnlockProctor={handleUnlockProctor}
+              unlockingProctorId={unlockingProctorId}
               onMutated={loadAll}
               onInspectStudent={(id) => {
                 if (isSuperAdmin) setXrayStudentId(id);
@@ -1888,26 +2116,35 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
            * ================================================================= */}
           {tab === 'BATCHES' && (
             <div className="space-y-5">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="font-display text-lg font-semibold">Batch Lifecycle Control</h2>
+                  <h2 className="font-display text-lg font-semibold">Batch Lifecycle Control (Boys &amp; Girls)</h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Batches run on a live stopwatch with no automatic cutoff — only Administrator Start and Close commands control when a batch runs.
+                    Configured for <strong className="text-[#E5F1FF]">{MAX_COMPETITION_BATCHES} batches</strong> (Boys Batch &amp; Girls Batch ·{' '}
+                    <strong className="text-[#00F0FF]">{DEFAULT_BATCH_DURATION_MINUTES / 60} hours / {DEFAULT_BATCH_DURATION_MINUTES} min</strong> each ·{' '}
+                    <strong className="text-[#E5F1FF]">{MAX_TOTAL_STUDENTS} total students</strong> ·{' '}
+                    <strong className="text-[#00FF9D]">Top {TOTAL_QUALIFIER_TARGET} qualifiers ({QUALIFIERS_PER_BATCH} per batch)</strong>).
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateBatch((v) => !v)}
-                  className="px-4 py-2 rounded-md bg-[#00F0FF] text-[#000000] text-sm font-semibold hover:bg-[#5ce2ff] flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-4 h-4" /> New Batch
-                </button>
+                {batchesList.length < MAX_COMPETITION_BATCHES ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateBatch((v) => !v)}
+                    className="px-4 py-2 rounded-md bg-[#00F0FF] text-[#000000] text-sm font-semibold hover:bg-[#5ce2ff] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-4 h-4" /> New Batch
+                  </button>
+                ) : (
+                  <span className="px-3 py-1.5 rounded-md bg-[#00FF9D]/12 border border-[#00FF9D]/40 font-mono text-xs font-semibold text-[#00FF9D] whitespace-nowrap shrink-0">
+                    {batchesList.length} / {MAX_COMPETITION_BATCHES} Batches Configured
+                  </span>
+                )}
               </div>
 
-              {showCreateBatch && (
+              {showCreateBatch && batchesList.length < MAX_COMPETITION_BATCHES && (
                 <form
                   onSubmit={handleCreateBatch}
-                  className="bg-[#06070A] border border-[#00F0FF]/40 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                  className="bg-[#06070A] border border-[#00F0FF]/40 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
                 >
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Batch Code</label>
@@ -1915,7 +2152,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       required
                       value={newBatchCode}
                       onChange={(e) => setNewBatchCode(e.target.value)}
-                      placeholder="BATCH-04"
+                      placeholder="BATCH-GIRLS"
                       className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase"
                     />
                   </div>
@@ -1925,8 +2162,20 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       required
                       value={newBatchName}
                       onChange={(e) => setNewBatchName(e.target.value)}
-                      placeholder="Afternoon Batch — Classes 9–11"
+                      placeholder="Girls Batch — 3 Hours (Classes 9–11)"
                       className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">Duration (mins)</label>
+                    <input
+                      type="number"
+                      min={15}
+                      max={360}
+                      required
+                      value={newBatchDuration}
+                      onChange={(e) => setNewBatchDuration(Number(e.target.value) || DEFAULT_BATCH_DURATION_MINUTES)}
+                      className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -1946,7 +2195,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     <tr>
                       <th className="text-left px-4 py-3 font-medium">Batch</th>
                       <th className="text-right px-4 py-3 font-medium">Students</th>
-                      <th className="text-left px-4 py-3 font-medium">Timing Mode</th>
+                      <th className="text-left px-4 py-3 font-medium">Window &amp; Mode</th>
                       <th className="text-left px-4 py-3 font-medium">Live Stopwatch</th>
                       <th className="text-right px-4 py-3 font-medium">Admin Commands</th>
                     </tr>
@@ -1961,6 +2210,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     ) : (
                       batchesList.map((b) => {
                         const isConfirmingClose = confirmCloseBatchId === b.id;
+                        const hrs = (b.durationMinutes / 60).toFixed(b.durationMinutes % 60 === 0 ? 0 : 1);
 
                         return (
                           <tr key={b.id} className="hover:bg-[#0D1017]">
@@ -1970,7 +2220,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                             </td>
                             <td className="px-4 py-3.5 text-right font-mono tabular-nums">{b.studentCount ?? 0}</td>
                             <td className="px-4 py-3.5 font-mono text-xs text-slate-300">
-                              Stopwatch · Admin Stop
+                              <span className="text-[#00FF9D] font-semibold">{hrs}h ({b.durationMinutes} min)</span> · Top {QUALIFIERS_PER_BATCH} qualify
                             </td>
                             <td className="px-4 py-3.5">{renderBatchStatus(b)}</td>
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -2095,6 +2345,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       </option>
                     ))}
                   </select>
+                  <span className="px-2.5 py-2 rounded-md bg-[#06070A] border border-[#1E2430] font-mono text-xs text-[#9FB0C8] tabular-nums whitespace-nowrap">
+                    Roster: <strong className="text-[#00F0FF]">{studentsList.length}</strong> / {MAX_TOTAL_STUDENTS}
+                  </span>
                   <span className="text-xs font-mono text-slate-400 whitespace-nowrap">
                     {filteredStudents.length} / {studentsList.length} shown
                   </span>
@@ -2517,6 +2770,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     [
                       ['ALL', 'All'],
                       ['ONLINE', 'Online'],
+                      ['LOCKED', `Proctor Alerts (${proctorAlertRows.length})`],
                       ['NEEDS_RECOVERY', 'Needs Recovery / Offline'],
                       ['COMPLETED', 'Completed'],
                     ] as const
@@ -2527,8 +2781,12 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       onClick={() => setMonitorFilter(val)}
                       className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
                         monitorFilter === val
-                          ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                          : 'bg-[#06070A] border-[#1E2430] text-slate-400 hover:text-[#E5F1FF]'
+                          ? val === 'LOCKED'
+                            ? 'bg-[#FF2A5F]/20 border-[#FF2A5F] text-[#FF85A1] font-semibold'
+                            : 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
+                          : val === 'LOCKED' && lockedMonitorRows.length > 0
+                            ? 'bg-[#FF2A5F]/10 border-[#FF2A5F]/60 text-[#FF85A1] hover:bg-[#FF2A5F]/20'
+                            : 'bg-[#06070A] border-[#1E2430] text-slate-400 hover:text-[#E5F1FF]'
                       }`}
                     >
                       {label}
@@ -2625,22 +2883,65 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               </div>
                             </td>
                             <td className="px-4 py-3 text-xs">
-                              <div
-                                className={
-                                  m.sessionStatus === 'COMPLETED'
-                                    ? 'text-[#00F0FF] font-semibold'
-                                    : m.connectionState === 'ONLINE'
-                                      ? 'text-emerald-400 font-semibold'
-                                      : 'text-amber-300'
-                                }
-                              >
-                                {m.sessionStatus === 'COMPLETED' ? 'Completed' : m.connectionState}
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={
+                                    m.sessionStatus === 'COMPLETED'
+                                      ? 'text-[#00F0FF] font-semibold'
+                                      : m.connectionState === 'ONLINE'
+                                        ? 'text-emerald-400 font-semibold'
+                                        : 'text-amber-300'
+                                  }
+                                >
+                                  {m.sessionStatus === 'COMPLETED' ? 'Completed' : m.connectionState}
+                                </span>
+                                {m.proctorLocked ? (
+                                  <span
+                                    title={m.proctorLastViolation || 'Locked due to proctoring violations'}
+                                    className="px-1.5 py-0.5 rounded bg-[#FF2A5F]/25 border border-[#FF2A5F]/75 font-mono text-[10px] font-bold text-[#FFD5E0]"
+                                  >
+                                    LOCKED ({m.proctorWarningsCount})
+                                  </span>
+                                ) : (m.proctorWarningsCount ?? 0) > 0 ? (
+                                  <span
+                                    title={m.proctorLastViolation || 'Proctoring warning issued'}
+                                    className="px-1.5 py-0.5 rounded bg-[#FFB800]/20 border border-[#FFB800]/60 font-mono text-[10px] font-bold text-[#FFE599]"
+                                  >
+                                    WARN {m.proctorWarningsCount}/{PROCTOR_MAX_WARNINGS}
+                                  </span>
+                                ) : null}
                               </div>
                               <div className="text-[11px] text-slate-500 font-mono tabular-nums">
                                 {formatHeartbeatAge(m.lastHeartbeatAt, nowMs)}
+                                {m.proctorLastViolation ? ` · ${m.proctorLastViolation.slice(0, 32)}` : ''}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                              {(m.proctorLocked || (m.proctorWarningsCount ?? 0) > 0) &&
+                                (isSuperAdmin ? (
+                                  <button
+                                    type="button"
+                                    disabled={unlockingProctorId === m.studentId}
+                                    onClick={() => void handleUnlockProctor(m.studentId)}
+                                    className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/18 border border-[#00FF9D]/65 text-[#00FF9D] hover:bg-[#00FF9D] hover:text-[#020509] text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                                    title="Super Admin: Unlock student workstation and clear proctoring warnings"
+                                  >
+                                    <Unlock className="w-3.5 h-3.5" />
+                                    {unlockingProctorId === m.studentId
+                                      ? 'Unlocking...'
+                                      : m.proctorLocked
+                                        ? 'Unlock Screen'
+                                        : 'Clear Strikes'}
+                                  </button>
+                                ) : (
+                                  <span
+                                    className="px-2 py-1 rounded bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 font-mono text-[10px] text-[#FF85A1] inline-flex items-center gap-1"
+                                    title="Only a Super Administrator can unlock a proctor-locked workstation"
+                                  >
+                                    <Lock className="w-3 h-3" />
+                                    Super Admin Only
+                                  </span>
+                                ))}
                               {isSuperAdmin && (
                                 <button
                                   type="button"
@@ -2682,10 +2983,13 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <div className="text-sm text-[#B8C4D4]">
                   Ranked by <strong className="text-[#00FF9D]">Correct Stations (highest first)</strong>, then{' '}
-                  <strong className="text-[#00F0FF]">Official Time (fastest first)</strong>.
+                  <strong className="text-[#00F0FF]">Official Time (fastest first)</strong>.{' '}
+                  <strong className="text-white">
+                    Top {resultsData?.qualifierTarget ?? TOTAL_QUALIFIER_TARGET} qualify ({resultsData?.qualifiersPerBatch ?? QUALIFIERS_PER_BATCH} per batch)
+                  </strong>.
                   {resultsData && (
                     <span className="ml-3 font-mono text-xs text-[#8B97AB] tabular-nums">
-                      Valid Completions: {resultsData.totalValidCompletions} / Target {resultsData.qualifierTarget}
+                      Valid Completions: {resultsData.totalValidCompletions} · Target: {resultsData.qualifierTarget} ({resultsData.qualifiersPerBatch ?? QUALIFIERS_PER_BATCH}/batch)
                     </span>
                   )}
                 </div>
@@ -2696,7 +3000,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     onClick={handleApproveQualifiers}
                     className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#000000] text-xs font-bold hover:bg-[#5CF6FF] flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <CheckCircle2 className="w-4 h-4" /> Approve Top 72 Qualifiers
+                    <CheckCircle2 className="w-4 h-4" /> Approve Top {TOTAL_QUALIFIER_TARGET} Qualifiers ({QUALIFIERS_PER_BATCH}/Batch)
                   </button>
                   <button
                     type="button"
@@ -2713,6 +3017,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   <thead className="bg-[#000000] border-b border-[#1E2430] text-xs text-[#8B97AB]">
                     <tr>
                       <th className="text-left px-4 py-3 font-medium">Rank</th>
+                      <th className="text-left px-4 py-3 font-medium">Batch Rank</th>
                       <th className="text-left px-4 py-3 font-medium">Student</th>
                       <th className="text-left px-4 py-3 font-medium">Class</th>
                       <th className="text-right px-4 py-3 font-medium">Correct</th>
@@ -2724,7 +3029,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   <tbody className="divide-y divide-[#161B24]">
                     {!resultsData || resultsData.results.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                        <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                           No completed competition runs recorded yet.
                         </td>
                       </tr>
@@ -2733,6 +3038,20 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                         <tr key={r.studentId} className="hover:bg-[#0D1017]">
                           <td className="px-4 py-3 font-mono font-bold text-[#00F0FF] tabular-nums">
                             {r.rankPosition ? `#${r.rankPosition}` : '—'}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                            <span className="text-slate-300">{r.batchCode || `B${r.batchId}`}</span>
+                            {r.batchRank ? (
+                              <span
+                                className={`ml-1.5 px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+                                  r.batchRank <= QUALIFIERS_PER_BATCH
+                                    ? 'bg-[#00FF9D]/14 border-[#00FF9D]/45 text-[#00FF9D]'
+                                    : 'bg-white/[0.04] border-white/[0.1] text-slate-400'
+                                }`}
+                              >
+                                #{r.batchRank}
+                              </span>
+                            ) : null}
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-medium text-[#E5F1FF]">{r.fullName}</div>

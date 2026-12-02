@@ -46,7 +46,7 @@ export const batches = pgTable('batches', {
   batchCode: text('batch_code').notNull().unique(),
   name: text('name').notNull(),
   status: text('status').notNull().default('DRAFT'), // DRAFT | LOGIN_OPEN | LOCKED | RUNNING | CLOSED
-  durationMinutes: integer('duration_minutes').notNull().default(55),
+  durationMinutes: integer('duration_minutes').notNull().default(180),
   loginOpenedAt: timestamp('login_opened_at'),
   startedAt: timestamp('started_at'),
   deadlineAt: timestamp('deadline_at'),
@@ -156,6 +156,10 @@ export const playerProgress = pgTable(
     accumulatedElapsedMs: integer('accumulated_elapsed_ms').notNull().default(0),
     activeTimerStartedAt: timestamp('active_timer_started_at'),
     completedGameAt: timestamp('completed_game_at'),
+    proctorWarningsCount: integer('proctor_warnings_count').notNull().default(0),
+    proctorLocked: boolean('proctor_locked').notNull().default(false),
+    proctorLockedAt: timestamp('proctor_locked_at'),
+    proctorLastViolation: text('proctor_last_violation'),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [index('player_progress_batch_idx').on(table.batchId)]

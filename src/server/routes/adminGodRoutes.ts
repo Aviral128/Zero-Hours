@@ -14,6 +14,7 @@ import {
   playerProgress,
   sessions,
   students,
+  technicalIncidents,
 } from '../../db/schema.ts';
 import { decryptAccessCode, requireSuperAdmin, type AdminAuthRequest } from '../auth.ts';
 import {
@@ -48,6 +49,7 @@ const SUPER_ADMIN_ONLY_CLI_COMMANDS = new Set([
   'kick',
   'teleport',
   'reset-progress',
+  'unlock',
 ]);
 
 /* ============================================================================
@@ -774,6 +776,10 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
             incorrectSubmissions: prog.incorrectSubmissionsCount,
             startedPlayingAt: prog.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
             completedGameAt: prog.completedGameAt ? prog.completedGameAt.toISOString() : null,
+            proctorWarningsCount: prog.proctorWarningsCount ?? 0,
+            proctorLocked: Boolean(prog.proctorLocked),
+            proctorLockedAt: prog.proctorLockedAt ? prog.proctorLockedAt.toISOString() : null,
+            proctorLastViolation: prog.proctorLastViolation ?? null,
           }
         : null,
       stationMatrix,
@@ -887,6 +893,64 @@ adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: A
       return res.json({
         ok: true,
         message: `Sent live SSE resync pulse to ${st.competitionId} (${pushed} active socket${pushed === 1 ? '' : 's'}).`,
+      });
+    }
+
+    if (action === 'UNLOCK_PROCTOR') {
+      const now = new Date();
+      if (st.batchId) {
+        await getOrCreateProgress(id, st.batchId);
+      }
+      await db
+        .update(playerProgress)
+        .set({
+          proctorLocked: false,
+          proctorLockedAt: null,
+          proctorWarningsCount: 0,
+          proctorLastViolation: null,
+          updatedAt: now,
+        })
+        .where(eq(playerProgress.studentId, id));
+
+      await db
+        .update(technicalIncidents)
+        .set({
+          status: 'RESOLVED',
+          resolution: `Unlocked by Super Admin (${req.adminUser!.username || req.adminUser!.email})`,
+          resolvedAt: now,
+        })
+        .where(
+          and(
+            eq(technicalIncidents.studentId, id),
+            eq(technicalIncidents.category, 'PROCTORING'),
+            eq(technicalIncidents.status, 'OPEN')
+          )
+        );
+
+      const pushed = realtimeHub.sendSessionCommand(id, {
+        action: 'SYNC',
+        reason: 'Workstation unlocked by Super Administrator. Return to Fullscreen to continue.',
+      });
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'GOD_UNLOCK_PROCTOR',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+        details: { pushedSockets: pushed },
+      });
+
+      realtimeHub.broadcastAdminEvent('student:proctor_unlocked', {
+        studentId: id,
+        competitionId: st.competitionId,
+        fullName: st.fullName,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+
+      return res.json({
+        ok: true,
+        message: `Unlocked workstation for ${st.fullName} (${st.competitionId}) and reset proctoring strikes to 0.`,
       });
     }
 
@@ -1305,6 +1369,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           { tone: 'info', text: '  cutscenes <ID>                       Unlock mandatory cutscenes CS01–CS05' },
           { tone: 'info', text: '  finish <ID>                          Instant valid completion (100/100 + CS06)' },
           { tone: 'info', text: '  freeze <ID> | unfreeze <ID>          Block or re-enable student login immediately' },
+          { tone: 'info', text: '  unlock <ID>                          Unlock proctoring-locked student workstation & reset strikes' },
           { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp operator live to Chapter 1–5' },
           { tone: 'info', text: '  reset-progress <ID>                  Wipe student run back to clean Chapter 01 start' }
         );
@@ -1692,6 +1757,69 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       lines.push({
         tone: nextActive ? 'ok' : 'warn',
         text: `${nextActive ? 'UNFROZEN' : 'FROZEN & KICKED'}: ${st.competitionId} (${st.fullName})`,
+      });
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'unlock') {
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: unlock <COMPETITION_ID>' }] });
+      }
+      const st = await findStudentByCompId(args[0]);
+      if (!st) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+      }
+      const now = new Date();
+      if (st.batchId) {
+        await getOrCreateProgress(st.id, st.batchId);
+      }
+      await db
+        .update(playerProgress)
+        .set({
+          proctorLocked: false,
+          proctorLockedAt: null,
+          proctorWarningsCount: 0,
+          proctorLastViolation: null,
+          updatedAt: now,
+        })
+        .where(eq(playerProgress.studentId, st.id));
+
+      await db
+        .update(technicalIncidents)
+        .set({
+          status: 'RESOLVED',
+          resolution: `Unlocked via Root CLI by Super Admin (${req.adminUser!.username || req.adminUser!.email})`,
+          resolvedAt: now,
+        })
+        .where(
+          and(
+            eq(technicalIncidents.studentId, st.id),
+            eq(technicalIncidents.category, 'PROCTORING'),
+            eq(technicalIncidents.status, 'OPEN')
+          )
+        );
+
+      const pushed = realtimeHub.sendSessionCommand(st.id, {
+        action: 'SYNC',
+        reason: 'Workstation unlocked by Super Administrator. Return to Fullscreen to continue.',
+      });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'CLI_UNLOCK_PROCTOR',
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+        details: { pushedSockets: pushed },
+      });
+      realtimeHub.broadcastAdminEvent('student:proctor_unlocked', {
+        studentId: st.id,
+        competitionId: st.competitionId,
+        fullName: st.fullName,
+        admin: req.adminUser!.username || req.adminUser!.email,
+      });
+      lines.push({
+        tone: 'ok',
+        text: `UNLOCKED WORKSTATION: ${st.competitionId} (${st.fullName}) · Proctoring strikes reset to 0/2.`,
       });
       return res.json({ ok: true, lines });
     }

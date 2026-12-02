@@ -1097,59 +1097,52 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
   drawSectionHeader(
     doc,
     '06 / BATCH TIMETABLE',
-    'Competition Batches & Schedule',
-    'Three Dedicated Competition Days at the Chronosphere Tech Lab, Macro Vision Academy',
+    'Competition Batches & Qualification',
+    '2 Dedicated 3-Hour Batches (Boys & Girls) · 500 Total Students · Top 20 Qualifiers (10 From Each Batch)',
     false
   );
 
-  // 3-Day Big Batch Cards (Exact timings from user sample brochure)
+  // 2-Batch Big Cards: Boys Batch & Girls Batch (3 Hours each, Top 10 from each -> Top 20 total)
   const cardY = 122;
-  const gap = 20;
-  const cardW = (PAGE_W - 84 - gap * 2) / 3;
+  const gap = 24;
+  const cardW = (PAGE_W - 84 - gap) / 2;
   const cardH = 222;
 
-  const days = [
+  const batchCards = [
     {
-      day: 'DAY 1',
+      day: 'BATCH 01 · BOYS',
       accent: C.blue,
       bgBadge: '#DBEAFE',
-      batchTitle: 'Main Competition Batch',
-      time: '3:00 PM to 6:00 PM',
-      duration: '3 Hours Dedicated Lab Window',
-      notes: 'Reporting & Seating: 2:45 PM\nOperator Check-In & Briefing: 2:55 PM\nLive Synchronized Launch: 3:00 PM',
+      batchTitle: 'Boys Competition Batch (Up to 250 Students)',
+      time: '3 Hours Dedicated Window',
+      duration: '180 Minutes · Top 10 Qualify for Phase Two',
+      notes:
+        'Dedicated Boys Batch at Chronosphere Tech Lab\nReporting & Check-In: 15 mins prior to batch launch\nTop 10 valid completions advance to Phase Two',
     },
     {
-      day: 'DAY 2',
+      day: 'BATCH 02 · GIRLS',
       accent: C.violet,
       bgBadge: '#EDE9FE',
-      batchTitle: 'Main Competition Batch',
-      time: '3:00 PM to 6:00 PM',
-      duration: '3 Hours Dedicated Lab Window',
-      notes: 'Reporting & Seating: 2:45 PM\nOperator Check-In & Briefing: 2:55 PM\nLive Synchronized Launch: 3:00 PM',
-    },
-    {
-      day: 'DAY 3',
-      accent: C.emerald,
-      bgBadge: '#D1FAE5',
-      batchTitle: 'Main Competition Batch',
-      time: '3:00 PM to 6:00 PM',
-      duration: '3 Hours Dedicated Lab Window',
-      notes: 'Reporting & Seating: 2:45 PM\nOperator Check-In & Briefing: 2:55 PM\nFinal Batch Closure & Official Audit',
+      batchTitle: 'Girls Competition Batch (Up to 250 Students)',
+      time: '3 Hours Dedicated Window',
+      duration: '180 Minutes · Top 10 Qualify for Phase Two',
+      notes:
+        'Dedicated Girls Batch at Chronosphere Tech Lab\nReporting & Check-In: 15 mins prior to batch launch\nTop 10 valid completions advance to Phase Two',
     },
   ];
 
-  days.forEach((d, idx) => {
+  batchCards.forEach((d, idx) => {
     const x = 42 + idx * (cardW + gap);
     doc.save();
     doc.roundedRect(x, cardY, cardW, cardH, 12).fill(C.white).strokeColor(C.borderLight).lineWidth(1).stroke();
     doc.rect(x, cardY, cardW, 6).fill(d.accent);
 
-    doc.roundedRect(x + 18, cardY + 20, 74, 24, 6).fill(d.bgBadge);
+    doc.roundedRect(x + 18, cardY + 20, 128, 24, 6).fill(d.bgBadge);
     doc
       .font('Helvetica-Bold')
-      .fontSize(11)
+      .fontSize(10.5)
       .fillColor(d.accent)
-      .text(d.day, x + 18, cardY + 27, { width: 74, align: 'center', lineBreak: false });
+      .text(d.day, x + 18, cardY + 27, { width: 128, align: 'center', lineBreak: false });
 
     doc
       .font('Helvetica-Bold')
@@ -1163,7 +1156,7 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
       .font('Helvetica-Bold')
       .fontSize(8)
       .fillColor(C.cyanSoft)
-      .text('BATCH TIMING', x + 28, cardY + 90, { lineBreak: false });
+      .text('BATCH DURATION', x + 28, cardY + 90, { lineBreak: false });
     doc
       .font('Helvetica-Bold')
       .fontSize(15.5)
@@ -1172,13 +1165,13 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
 
     doc
       .font('Helvetica-Bold')
-      .fontSize(8.5)
+      .fontSize(8.8)
       .fillColor(d.accent)
       .text(d.duration, x + 18, cardY + 144, { lineBreak: false });
 
     doc
       .font('Helvetica')
-      .fontSize(8.8)
+      .fontSize(9)
       .fillColor(C.inkMuted)
       .text(d.notes, x + 18, cardY + 162, { width: cardW - 36, lineGap: 4 });
     doc.restore();

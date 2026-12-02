@@ -33,7 +33,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { TOTAL_CHALLENGES } from '../../shared/types.ts';
+import { PROCTOR_MAX_WARNINGS, TOTAL_CHALLENGES } from '../../shared/types.ts';
 
 export interface GodBatchRef {
   id: number;
@@ -50,6 +50,19 @@ export interface GodStudentRef {
   section: string;
   batchId: number | null;
   batchCode?: string | null;
+}
+
+export interface GodProctorAlertRef {
+  studentId: number;
+  competitionId: string;
+  fullName: string;
+  className: string;
+  section: string;
+  batchCode?: string | null;
+  proctorWarningsCount: number;
+  proctorLocked: boolean;
+  proctorLockedAt: string | null;
+  proctorLastViolation: string | null;
 }
 
 interface TelemetryPayload {
@@ -145,6 +158,10 @@ interface OperatorDossier {
     incorrectSubmissions: number;
     startedPlayingAt: string | null;
     completedGameAt: string | null;
+    proctorWarningsCount?: number;
+    proctorLocked?: boolean;
+    proctorLockedAt?: string | null;
+    proctorLastViolation?: string | null;
   } | null;
   stationMatrix: Array<{
     id: string;
@@ -203,6 +220,20 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
         tag: 'LOCKED',
         color: 'text-[#FF5C85]',
         summary: `Dual login blocked for ${String(p.competitionId || p.studentId || '')}`,
+      };
+    case 'student:proctor_alert':
+      return {
+        tag: p.locked ? 'LOCKED' : 'PROCTOR',
+        color: p.locked ? 'text-[#FF5C85]' : 'text-[#FFB800]',
+        summary: `${String(p.competitionId || p.fullName || 'Operator')} · ${
+          p.locked ? 'WORKSTATION LOCKED' : `Warning ${String(p.warningsCount ?? 1)}/${PROCTOR_MAX_WARNINGS}`
+        } (${String(p.summary || p.reasonLabel || p.reason || 'Focus violation')})`,
+      };
+    case 'student:proctor_unlocked':
+      return {
+        tag: 'UNLOCK',
+        color: 'text-[#00FF9D]',
+        summary: `Super Admin unlocked workstation for ${String(p.competitionId || p.studentId || '')}`,
       };
     case 'admin:broadcast':
       return {
@@ -516,6 +547,67 @@ export function OperatorXRayModal({
                   </button>
                 </div>
               </div>
+
+              {/* Proctoring Security Status Banner (Locked / Warnings) */}
+              {(dossier.progress?.proctorLocked || (dossier.progress?.proctorWarningsCount ?? 0) > 0) && (
+                <div
+                  className={`rounded-xl p-4 border flex flex-wrap items-center justify-between gap-3 ${
+                    dossier.progress?.proctorLocked
+                      ? 'bg-[#FF2A5F]/14 border-[#FF2A5F]/75'
+                      : 'bg-[#FFB800]/12 border-[#FFB800]/55'
+                  }`}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                        dossier.progress?.proctorLocked
+                          ? 'bg-[#FF2A5F]/20 border-[#FF2A5F]/60 text-[#FF5C85]'
+                          : 'bg-[#FFB800]/18 border-[#FFB800]/50 text-[#FFD166]'
+                      }`}
+                    >
+                      {dossier.progress?.proctorLocked ? (
+                        <Lock className="w-4 h-4" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div
+                        className={`font-mono text-xs font-bold uppercase tracking-wider ${
+                          dossier.progress?.proctorLocked ? 'text-[#FF85A1]' : 'text-[#FFD166]'
+                        }`}
+                      >
+                        {dossier.progress?.proctorLocked
+                          ? `WORKSTATION LOCKED (${dossier.progress?.proctorWarningsCount ?? 3} VIOLATIONS)`
+                          : `PROCTORING WARNINGS: ${dossier.progress?.proctorWarningsCount ?? 0}/${PROCTOR_MAX_WARNINGS}`}
+                      </div>
+                      <div className="text-xs text-[#E4ECF7] mt-0.5">
+                        Last violation: {dossier.progress?.proctorLastViolation || 'Fullscreen exit / tab switch'}
+                        {dossier.progress?.proctorLockedAt && (
+                          <span className="font-mono text-[11px] text-[#9FB0C8] ml-2">
+                            · Locked at {new Date(dossier.progress.proctorLockedAt).toLocaleTimeString()}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => runGodAction('UNLOCK_PROCTOR')}
+                    className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shadow-[0_0_20px_rgba(0,255,157,0.28)]"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>
+                      {busyAction === 'UNLOCK_PROCTOR'
+                        ? 'Unlocking...'
+                        : dossier.progress?.proctorLocked
+                          ? 'Unlock Workstation & Reset Strikes'
+                          : 'Clear Proctoring Warnings'}
+                    </span>
+                  </button>
+                </div>
+              )}
 
               {/* God-Mode Intervention Strip */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -977,6 +1069,9 @@ export function GodModeCommandDeck({
   getBearerToken,
   batches,
   students,
+  proctorAlerts = [],
+  onUnlockProctor,
+  unlockingProctorId = null,
   isSuperAdmin,
   adminUsername,
   onMutated,
@@ -987,6 +1082,9 @@ export function GodModeCommandDeck({
   getBearerToken: () => Promise<string | null>;
   batches: GodBatchRef[];
   students: GodStudentRef[];
+  proctorAlerts?: GodProctorAlertRef[];
+  onUnlockProctor?: (studentId: number) => Promise<void> | void;
+  unlockingProctorId?: number | null;
   isSuperAdmin: boolean;
   adminUsername?: string | null;
   onMutated: () => void;
@@ -1304,6 +1402,7 @@ export function GodModeCommandDeck({
           'finish',
           'freeze',
           'unfreeze',
+          'unlock',
           'reset-progress',
           'start-batch',
           'close-batch',
@@ -1469,6 +1568,94 @@ export function GodModeCommandDeck({
           </div>
         </div>
       </div>
+
+      {/* Super Admin Proctoring Lockout & Strike Control Panel */}
+      {proctorAlerts.length > 0 && (
+        <section className="rounded-2xl bg-[#120409] border border-[#FF2A5F]/65 p-5 space-y-3.5 shadow-[0_18px_50px_rgba(255,42,95,0.2)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-4 h-4 text-[#FF5C85]" />
+              </div>
+              <div>
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FF85A1]">
+                  SUPER ADMIN PROCTORING LOCKOUT CONTROL
+                </div>
+                <p className="text-xs text-[#E4ECF7] mt-0.5">
+                  Students who minimize, exit fullscreen, or switch/add tabs receive {PROCTOR_MAX_WARNINGS} warnings and lock on the 3rd violation. Only a Super Admin can unlock them.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 font-mono text-xs">
+              <span className="px-2.5 py-1 rounded-md bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF85A1] font-bold">
+                {proctorAlerts.filter((a) => a.proctorLocked).length} LOCKED
+              </span>
+              <span className="px-2.5 py-1 rounded-md bg-[#FFB800]/16 border border-[#FFB800]/50 text-[#FFD166] font-bold">
+                {proctorAlerts.filter((a) => !a.proctorLocked).length} WARNED
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {proctorAlerts.map((item) => (
+              <div
+                key={item.studentId}
+                className={`rounded-xl p-3.5 border flex items-center justify-between gap-3 ${
+                  item.proctorLocked
+                    ? 'bg-[#1D060D] border-[#FF2A5F]/60'
+                    : 'bg-[#141005] border-[#FFB800]/45'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-sm text-white truncate">{item.fullName}</span>
+                    <span className="font-mono text-xs text-[#00F0FF]">{item.competitionId}</span>
+                    <span
+                      className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${
+                        item.proctorLocked
+                          ? 'bg-[#FF2A5F]/25 border-[#FF2A5F]/75 text-[#FFD5E0]'
+                          : 'bg-[#FFB800]/20 border-[#FFB800]/60 text-[#FFE599]'
+                      }`}
+                    >
+                      {item.proctorLocked
+                        ? `LOCKED (${item.proctorWarningsCount})`
+                        : `WARN ${item.proctorWarningsCount}/${PROCTOR_MAX_WARNINGS}`}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#C8D4E3] truncate mt-1">
+                    {item.proctorLastViolation || 'Fullscreen / focus violation'}
+                    {item.batchCode ? ` · ${item.batchCode}` : ''}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {isSuperAdmin ? (
+                    <button
+                      type="button"
+                      disabled={unlockingProctorId === item.studentId}
+                      onClick={() => onUnlockProctor && void onUnlockProctor(item.studentId)}
+                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                    >
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>
+                        {unlockingProctorId === item.studentId
+                          ? 'Unlocking...'
+                          : item.proctorLocked
+                            ? 'Unlock'
+                            : 'Reset'}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded bg-white/[0.06] border border-white/[0.12] text-[#A8B8CE]">
+                      Super Admin Only
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Row 2: ROOT://TERMINAL CLI + LIVE FACILITY WIRETAP */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">

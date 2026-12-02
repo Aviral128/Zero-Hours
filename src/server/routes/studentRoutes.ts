@@ -13,6 +13,7 @@ import {
   playerProgress,
   sessions,
   students,
+  technicalIncidents,
 } from '../../db/schema.ts';
 import {
   checkSubmissionRateLimit,
@@ -44,14 +45,40 @@ import { CUTSCENES, getCutsceneForChapterStart } from '../../shared/cutscenes.ts
 import {
   CHALLENGES_PER_CHAPTER,
   CHALLENGES_PER_OBSTACLE,
+  PROCTOR_MAX_WARNINGS,
   TOTAL_CHALLENGES,
   type ChallengeOutcome,
+  type ProctorViolationReason,
   type StudentProgressSnapshot,
 } from '../../shared/types.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { realtimeHub } from '../realtime.ts';
 
 export const studentRouter = Router();
+
+const ALLOWED_PROCTOR_REASONS = new Set<ProctorViolationReason>([
+  'TAB_SWITCH',
+  'WINDOW_MINIMIZE',
+  'FULLSCREEN_EXIT',
+  'NEW_TAB_SHORTCUT',
+  'WINDOW_BLUR',
+  'DEVTOOLS_ATTEMPT',
+]);
+
+const PROCTOR_REASON_LABELS: Record<ProctorViolationReason, string> = {
+  TAB_SWITCH: 'Switched browser tab',
+  WINDOW_MINIMIZE: 'Minimized or left competition window',
+  FULLSCREEN_EXIT: 'Exited mandatory fullscreen mode',
+  NEW_TAB_SHORTCUT: 'Attempted to open a new browser tab/window',
+  WINDOW_BLUR: 'Switched focus away from competition window',
+  DEVTOOLS_ATTEMPT: 'Attempted to open Browser Inspect / DevTools or View Source',
+};
+
+const PROCTOR_LOCK_MESSAGE =
+  'Workstation locked after exceeding 2 proctoring warnings. A Super Administrator must unlock your session from the Super Admin Panel.';
+
+// 3-second server-side debounce prevents simultaneous blur + visibilitychange + fullscreenchange from double-counting
+const lastProctorViolationAt = new Map<number, number>();
 
 function setSessionCookie(
   res: Parameters<typeof studentRouter.post>[1] extends (req: never, res: infer R, ...args: never[]) => unknown ? R : never,
@@ -541,6 +568,9 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
     }
 
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (progress.proctorLocked) {
+      return res.status(423).json({ error: PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+    }
 
     if (def.chapterNumber > progress.currentChapter) {
       return res.status(403).json({ error: 'Sector not yet unlocked.' });
@@ -600,6 +630,9 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
     }
 
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (progress.proctorLocked) {
+      return res.status(423).json({ error: PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+    }
     if (def.chapterNumber > progress.currentChapter) {
       return res.status(403).json({ error: 'Unauthorized chapter progression.' });
     }
@@ -713,6 +746,9 @@ studentRouter.post('/challenges/:id/bypass', requireStudent, async (req: Student
     }
 
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (progress.proctorLocked) {
+      return res.status(423).json({ error: PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+    }
     if (def.chapterNumber > progress.currentChapter) {
       return res.status(403).json({ error: 'Unauthorized chapter progression.' });
     }
@@ -826,6 +862,9 @@ studentRouter.post('/advance-chapter', requireStudent, async (req: StudentAuthRe
     }
 
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (progress.proctorLocked) {
+      return res.status(423).json({ error: PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+    }
 
     if (targetChapter > 1 && !progress.completedChapters.includes(targetChapter - 1)) {
       return res.status(403).json({ error: 'Previous chapter must be fully resolved before advancing.' });
@@ -920,6 +959,14 @@ studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuth
       return res.status(400).json({ error: 'Unknown cutscene identifier.' });
     }
 
+    const progCheck = await getOrCreateProgress(s.studentId, s.batchId);
+    if (progCheck.proctorLocked) {
+      return res.status(423).json({
+        error: 'Your workstation is locked due to proctoring violations. A Super Administrator must unlock it.',
+        code: 'PROCTOR_LOCKED',
+      });
+    }
+
     const rows = await db
       .select()
       .from(cutsceneCheckpoints)
@@ -978,5 +1025,151 @@ studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuth
   } catch (err) {
     console.error('Cutscene complete error:', err);
     return res.status(500).json({ error: 'Failed to finalize cutscene checkpoint.' });
+  }
+});
+
+/* ============================================================================
+ * PROCTORING ANTI-CHEAT: FULLSCREEN / MINIMIZE / TAB-SWITCH STRIKE HANDLER
+ * 2 warnings allowed; 3rd violation locks workstation until Super Admin unlocks.
+ * ========================================================================== */
+studentRouter.post('/proctor/violation', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    if (s.batchStatus !== 'RUNNING') {
+      return res.json({ ok: true, ignored: true, reason: 'Batch not active' });
+    }
+
+    const rawReason = String(req.body?.reason ?? 'TAB_SWITCH').trim().toUpperCase() as ProctorViolationReason;
+    const reason: ProctorViolationReason = ALLOWED_PROCTOR_REASONS.has(rawReason) ? rawReason : 'TAB_SWITCH';
+    const rawDetail = typeof req.body?.detail === 'string' ? req.body.detail : '';
+    const detail = rawDetail.replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const reasonLabel = PROCTOR_REASON_LABELS[reason];
+    const summaryText = detail ? `${reasonLabel} (${detail})` : reasonLabel;
+
+    const existingProgress = await getOrCreateProgress(s.studentId, s.batchId);
+    if (existingProgress.completedGameAt) {
+      return res.json({ ok: true, ignored: true, reason: 'Mission already completed' });
+    }
+
+    if (existingProgress.proctorLocked) {
+      const snap = await buildProgressSnapshot(s.studentId, s.batchId);
+      return res.json({
+        ok: true,
+        deduped: true,
+        warningsCount: snap.proctorWarningsCount,
+        maxWarnings: PROCTOR_MAX_WARNINGS,
+        locked: true,
+        lastViolation: snap.proctorLastViolation,
+        progress: snap,
+      });
+    }
+
+    const nowMs = Date.now();
+    const lastMs = lastProctorViolationAt.get(s.studentId) ?? 0;
+    if (nowMs - lastMs < 3000) {
+      const snap = await buildProgressSnapshot(s.studentId, s.batchId);
+      return res.json({
+        ok: true,
+        deduped: true,
+        warningsCount: snap.proctorWarningsCount,
+        maxWarnings: PROCTOR_MAX_WARNINGS,
+        locked: snap.proctorLocked,
+        lastViolation: snap.proctorLastViolation,
+        progress: snap,
+      });
+    }
+    lastProctorViolationAt.set(s.studentId, nowMs);
+
+    const now = new Date(nowMs);
+    const result = await db.transaction(async (tx) => {
+      // Lock per student to prevent concurrent violation bursts from racing
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${s.studentId + 9000000})`);
+      const rows = await tx
+        .select()
+        .from(playerProgress)
+        .where(eq(playerProgress.studentId, s.studentId))
+        .limit(1);
+
+      const prog = rows[0];
+      if (!prog || prog.completedGameAt) {
+        return { warningsCount: prog?.proctorWarningsCount ?? 0, locked: Boolean(prog?.proctorLocked), changed: false };
+      }
+      if (prog.proctorLocked) {
+        return { warningsCount: prog.proctorWarningsCount, locked: true, changed: false };
+      }
+
+      const nextWarnings = (prog.proctorWarningsCount ?? 0) + 1;
+      const nowLocked = nextWarnings > PROCTOR_MAX_WARNINGS;
+
+      await tx
+        .update(playerProgress)
+        .set({
+          proctorWarningsCount: nextWarnings,
+          proctorLocked: nowLocked,
+          proctorLockedAt: nowLocked ? now : prog.proctorLockedAt,
+          proctorLastViolation: summaryText,
+          updatedAt: now,
+        })
+        .where(eq(playerProgress.studentId, s.studentId));
+
+      if (nowLocked) {
+        await tx.insert(technicalIncidents).values({
+          studentId: s.studentId,
+          batchId: s.batchId,
+          category: 'PROCTORING',
+          description: `LOCKED (${s.competitionId} · ${s.fullName}): Exceeded ${PROCTOR_MAX_WARNINGS} warnings — ${summaryText}`,
+          status: 'OPEN',
+        });
+      }
+
+      return { warningsCount: nextWarnings, locked: nowLocked, changed: true };
+    });
+
+    if (result.changed) {
+      await logAudit({
+        actorType: 'STUDENT',
+        actorId: s.competitionId,
+        action: result.locked ? 'PROCTOR_WORKSTATION_LOCKED' : 'PROCTOR_WARNING_ISSUED',
+        targetType: 'STUDENT',
+        targetId: String(s.studentId),
+        details: {
+          reason,
+          reasonLabel,
+          detail: detail || null,
+          warningsCount: result.warningsCount,
+          maxWarnings: PROCTOR_MAX_WARNINGS,
+          locked: result.locked,
+        },
+      });
+
+      realtimeHub.broadcastAdminEvent('student:proctor_alert', {
+        studentId: s.studentId,
+        competitionId: s.competitionId,
+        fullName: s.fullName,
+        className: s.className,
+        section: s.section,
+        batchId: s.batchId,
+        reason,
+        reasonLabel,
+        summary: summaryText,
+        warningsCount: result.warningsCount,
+        maxWarnings: PROCTOR_MAX_WARNINGS,
+        locked: result.locked,
+        ts: now.toISOString(),
+      });
+    }
+
+    const updatedProgress = await buildProgressSnapshot(s.studentId, s.batchId);
+    return res.json({
+      ok: true,
+      warningsCount: result.warningsCount,
+      maxWarnings: PROCTOR_MAX_WARNINGS,
+      locked: result.locked,
+      lastViolation: summaryText,
+      progress: updatedProgress,
+    });
+  } catch (err) {
+    console.error('Proctor violation error:', err);
+    return res.status(500).json({ error: 'Failed to record proctoring alert.' });
   }
 });

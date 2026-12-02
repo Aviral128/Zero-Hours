@@ -48,6 +48,13 @@ import {
 import { realtimeHub } from '../realtime.ts';
 import { adminGodRouter } from './adminGodRoutes.ts';
 import { questionStudioRouter } from './questionStudioRoutes.ts';
+import {
+  DEFAULT_BATCH_DURATION_MINUTES,
+  MAX_COMPETITION_BATCHES,
+  MAX_TOTAL_STUDENTS,
+  QUALIFIERS_PER_BATCH,
+  TOTAL_QUALIFIER_TARGET,
+} from '../../shared/types.ts';
 
 export const adminRouter = Router();
 
@@ -294,9 +301,20 @@ adminRouter.get('/batches', async (_req: AdminAuthRequest, res) => {
 
 adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
   try {
+    const existingBatches = await db.select({ id: batches.id }).from(batches);
+    if (existingBatches.length >= MAX_COMPETITION_BATCHES) {
+      return res.status(400).json({
+        error: `This competition is configured for ${MAX_COMPETITION_BATCHES} batches only (Boys Batch & Girls Batch). Edit an existing batch instead of creating a third one.`,
+      });
+    }
+
     const batchCode = String(req.body?.batchCode ?? '').trim().toUpperCase();
     const name = String(req.body?.name ?? '').trim();
-    const durationMinutes = Math.max(5, Math.min(180, Number(req.body?.durationMinutes ?? 55)));
+    const rawDuration = Number(req.body?.durationMinutes ?? DEFAULT_BATCH_DURATION_MINUTES);
+    const durationMinutes = Math.max(
+      15,
+      Math.min(360, Number.isFinite(rawDuration) ? Math.round(rawDuration) : DEFAULT_BATCH_DURATION_MINUTES)
+    );
 
     if (!batchCode || !name) {
       return res.status(400).json({ error: 'Batch code and name are required.' });
@@ -329,6 +347,54 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
     }
     console.error('Create batch error:', err);
     return res.status(500).json({ error: 'Failed to create batch.' });
+  }
+});
+
+adminRouter.patch('/batches/:id', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = Number(req.params.id);
+    if (!Number.isInteger(batchId)) {
+      return res.status(400).json({ error: 'Invalid batch ID.' });
+    }
+    const existing = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
+    if (!existing.length) {
+      return res.status(404).json({ error: 'Batch not found.' });
+    }
+
+    const updates: Partial<typeof batches.$inferInsert> = {};
+    if (req.body?.name !== undefined) {
+      const name = String(req.body.name).trim();
+      if (!name) return res.status(400).json({ error: 'Batch name cannot be empty.' });
+      updates.name = name.slice(0, 120);
+    }
+    if (req.body?.durationMinutes !== undefined) {
+      const dur = Number(req.body.durationMinutes);
+      if (!Number.isFinite(dur) || dur < 15 || dur > 360) {
+        return res.status(400).json({ error: 'Batch duration must be between 15 and 360 minutes.' });
+      }
+      updates.durationMinutes = Math.round(dur);
+    }
+
+    const updatedRows = await db
+      .update(batches)
+      .set(updates)
+      .where(eq(batches.id, batchId))
+      .returning();
+
+    const updated = updatedRows[0];
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'BATCH_UPDATED',
+      targetType: 'BATCH',
+      targetId: updated.batchCode,
+      details: updates,
+    });
+
+    return res.json({ batch: serializeBatch(updated) });
+  } catch (err) {
+    console.error('Update batch error:', err);
+    return res.status(500).json({ error: 'Failed to update batch.' });
   }
 });
 
@@ -528,6 +594,13 @@ adminRouter.post('/students', async (req: AdminAuthRequest, res) => {
     }
     if (batchId !== null && !Number.isInteger(batchId)) {
       return res.status(400).json({ error: 'Invalid batch assignment.' });
+    }
+
+    const currentStudents = await db.select({ id: students.id }).from(students);
+    if (currentStudents.length >= MAX_TOTAL_STUDENTS) {
+      return res.status(400).json({
+        error: `Maximum competition capacity of ${MAX_TOTAL_STUDENTS} total students has been reached.`,
+      });
     }
 
     const plainCode = customCode || generateReadableAccessCode();
@@ -873,6 +946,18 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
       return res.status(400).json({ error: 'No valid student rows found. Format: competition_id,full_name,class,section' });
     }
 
+    const existingRoster = await db.select({ competitionId: students.competitionId }).from(students);
+    const existingCompIds = new Set(existingRoster.map((r) => r.competitionId.toUpperCase()));
+    const incomingNewIds = new Set(
+      parsed.map((r) => r.competitionId.toUpperCase()).filter((cid) => !existingCompIds.has(cid))
+    );
+    if (existingRoster.length + incomingNewIds.size > MAX_TOTAL_STUDENTS) {
+      const remaining = Math.max(0, MAX_TOTAL_STUDENTS - existingRoster.length);
+      return res.status(400).json({
+        error: `Import exceeds the ${MAX_TOTAL_STUDENTS} total student limit (${existingRoster.length} registered, ${remaining} slot${remaining === 1 ? '' : 's'} remaining, ${incomingNewIds.size} new students in CSV).`,
+      });
+    }
+
     const issuedCredentials: Array<{
       competitionId: string;
       fullName: string;
@@ -1088,6 +1173,10 @@ adminRouter.get('/monitor', async (req: AdminAuthRequest, res) => {
           lastHeartbeatAt: sess?.lastHeartbeatAt ? sess.lastHeartbeatAt.toISOString() : null,
           heartbeatAgeSec,
           elapsedMs,
+          proctorWarningsCount: prog?.proctorWarningsCount ?? 0,
+          proctorLocked: Boolean(prog?.proctorLocked),
+          proctorLockedAt: prog?.proctorLockedAt ? prog.proctorLockedAt.toISOString() : null,
+          proctorLastViolation: prog?.proctorLastViolation ?? null,
         };
       });
 
@@ -1119,7 +1208,9 @@ adminRouter.get('/results', async (req: AdminAuthRequest, res) => {
 
     return res.json({
       results,
-      qualifierTarget: 72,
+      qualifierTarget: TOTAL_QUALIFIER_TARGET,
+      qualifiersPerBatch: QUALIFIERS_PER_BATCH,
+      qualifiedCount: rankingSummary.qualifiedCount,
       totalValidCompletions: rankingSummary.totalValidCompletions,
       shortageCount: rankingSummary.shortageCount,
     });
@@ -1307,7 +1398,8 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
 
     const csv = buildCsv(
       [
-        'Rank',
+        'Overall Rank',
+        'Batch Rank',
         'Competition ID',
         'Student Name',
         'Class',
@@ -1321,7 +1413,7 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
         'Valid Completion',
         'Before Deadline',
         'Status',
-        'Phase Two Qualifier',
+        'Phase Two Qualifier (Top 10/Batch)',
       ],
       rows.map((r, idx) => {
         const secs = Math.floor(r.officialElapsedMs / 1000);
@@ -1329,6 +1421,7 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
         const ss = String(secs % 60).padStart(2, '0');
         return [
           r.rankPosition ?? idx + 1,
+          r.batchRank ?? '—',
           r.competitionId,
           r.fullName,
           r.className,

@@ -14,6 +14,7 @@ import {
   UtilityModals,
 } from './components/student/GameHudAndOverlays.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
+import { ProctorGuard } from './components/student/ProctorGuard.tsx';
 
 export default function App() {
   const [pathname, setPathname] = useState(() =>
@@ -58,11 +59,13 @@ export default function App() {
     };
 
     const blockContextMenu = (e: MouseEvent) => {
+      if (isAdminRoute) return;
       e.preventDefault();
       e.stopPropagation();
     };
 
     const blockSecondaryMouse = (e: MouseEvent) => {
+      if (isAdminRoute) return;
       if (e.button === 2 || e.button === 1) {
         e.preventDefault();
         e.stopPropagation();
@@ -77,37 +80,63 @@ export default function App() {
     };
 
     const blockShortcuts = (e: KeyboardEvent) => {
+      if (isAdminRoute) return;
+
       const key = e.key.toLowerCase();
+      const code = e.code;
       const ctrlOrMeta = e.ctrlKey || e.metaKey;
 
-      // Always block DevTools / Inspect / View Source / Reload / Function shortcuts
+      // Block all Function keys F1-F12 (Inspect F12, Help F1, Find F3, Reload F5, Address F6, Caret F7, Fullscreen F11, etc.) and PrintScreen
       if (
-        e.key === 'F12' ||
-        e.key === 'F1' ||
-        e.key === 'F3' ||
-        e.key === 'F5' ||
-        e.key === 'F6' ||
-        e.key === 'F7'
+        /^F([1-9]|1[0-2])$/.test(e.key) ||
+        /^F([1-9]|1[0-2])$/.test(code) ||
+        e.key === 'PrintScreen' ||
+        code === 'PrintScreen' ||
+        e.key === 'ContextMenu' ||
+        code === 'ContextMenu'
       ) {
         e.preventDefault();
         e.stopPropagation();
         return;
       }
 
+      // Block Alt/Option browser navigation (Back / Forward / Home)
+      if (e.altKey && ['ArrowLeft', 'ArrowRight', 'Home', 'F4'].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       if (ctrlOrMeta) {
-        // DevTools & Inspector shortcuts (Windows, Linux, macOS)
+        // Match physical key codes too so macOS Cmd+Option+I/J/C/U/K (which alters e.key) are always caught
+        const devToolsShiftCodes = new Set([
+          'KeyI', 'KeyJ', 'KeyC', 'KeyK', 'KeyE', 'KeyM', 'KeyS', 'KeyR', 'KeyP', 'KeyU', 'KeyF', 'KeyG', 'KeyT', 'KeyN', 'KeyQ', 'KeyB', 'Delete', 'Backspace',
+        ]);
+        const devToolsAltCodes = new Set([
+          'KeyI', 'KeyJ', 'KeyC', 'KeyK', 'KeyE', 'KeyU', 'KeyS', 'KeyF',
+        ]);
+        const blockedSingleCodes = new Set([
+          'KeyU', 'KeyS', 'KeyP', 'KeyR', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyO', 'KeyE', 'KeyT', 'KeyN', 'KeyW', 'KeyD', 'KeyB', 'KeyQ',
+          'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9',
+          'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract',
+        ]);
+
         if (
-          (e.shiftKey && ['i', 'j', 'c', 'k', 'e', 'm', 's', 'r', 'p', 'u', 'f', 'g'].includes(key)) ||
-          (e.altKey && ['i', 'j', 'c', 'k', 'e', 'u'].includes(key)) ||
-          ['u', 's', 'p', 'r', 'f', 'g', 'h', 'j', 'k', 'l', 'o', 'e'].includes(key)
+          (e.shiftKey && (devToolsShiftCodes.has(code) || ['i', 'j', 'c', 'k', 'e', 'm', 's', 'r', 'p', 'u', 'f', 'g', 't', 'n', 'q', 'b'].includes(key))) ||
+          (e.altKey && (devToolsAltCodes.has(code) || ['i', 'j', 'c', 'k', 'e', 'u', 's', 'f'].includes(key))) ||
+          blockedSingleCodes.has(code) ||
+          ['u', 's', 'p', 'r', 'f', 'g', 'h', 'j', 'k', 'l', 'o', 'e', 't', 'n', 'w', 'd', 'b', 'q'].includes(key)
         ) {
           e.preventDefault();
           e.stopPropagation();
           return;
         }
 
-        // On student screens, also block copy/cut/paste/select-all outside inputs
-        if (!isAdminRoute && ['c', 'x', 'v', 'a'].includes(key) && !isEditableTarget(e.target)) {
+        // Block copy/cut/paste/select-all outside inputs and textareas
+        if (
+          (['c', 'x', 'v', 'a'].includes(key) || ['KeyC', 'KeyX', 'KeyV', 'KeyA'].includes(code)) &&
+          !isEditableTarget(e.target)
+        ) {
           e.preventDefault();
           e.stopPropagation();
           return;
@@ -121,6 +150,8 @@ export default function App() {
     window.addEventListener('keydown', blockShortcuts, { capture: true });
     document.addEventListener('copy', blockClipboardOrDrag, { capture: true });
     document.addEventListener('cut', blockClipboardOrDrag, { capture: true });
+    document.addEventListener('paste', blockClipboardOrDrag, { capture: true });
+    document.addEventListener('selectstart', blockClipboardOrDrag, { capture: true });
     document.addEventListener('dragstart', blockClipboardOrDrag, { capture: true });
 
     return () => {
@@ -130,6 +161,8 @@ export default function App() {
       window.removeEventListener('keydown', blockShortcuts, { capture: true });
       document.removeEventListener('copy', blockClipboardOrDrag, { capture: true });
       document.removeEventListener('cut', blockClipboardOrDrag, { capture: true });
+      document.removeEventListener('paste', blockClipboardOrDrag, { capture: true });
+      document.removeEventListener('selectstart', blockClipboardOrDrag, { capture: true });
       document.removeEventListener('dragstart', blockClipboardOrDrag, { capture: true });
     };
   }, [isAdminRoute]);
@@ -299,6 +332,7 @@ export default function App() {
 
       <EvidenceJournalDrawer />
       <UtilityModals />
+      <ProctorGuard />
 
       {adminBroadcast && (() => {
         const sev = adminBroadcast.severity;

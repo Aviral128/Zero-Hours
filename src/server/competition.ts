@@ -26,7 +26,9 @@ import {
 import type { ValidationRule } from './puzzles/validators.ts';
 import { CUTSCENES, CUTSCENE_SEQUENCE } from '../shared/cutscenes.ts';
 import {
+  QUALIFIERS_PER_BATCH,
   TOTAL_CHALLENGES,
+  TOTAL_QUALIFIER_TARGET,
   type BatchSnapshot,
   type ChallengeCategory,
   type ChallengeOutcome,
@@ -287,6 +289,10 @@ export async function buildProgressSnapshot(studentId: number, batchId: number):
     completedGameAt: prog.completedGameAt ? prog.completedGameAt.toISOString() : null,
     activeCutsceneId,
     activeCutsceneStartedAt,
+    proctorWarningsCount: prog.proctorWarningsCount ?? 0,
+    proctorLocked: Boolean(prog.proctorLocked),
+    proctorLockedAt: prog.proctorLockedAt ? prog.proctorLockedAt.toISOString() : null,
+    proctorLastViolation: prog.proctorLastViolation ?? null,
   };
 }
 
@@ -471,23 +477,47 @@ export function computeOfficialRankings(records: RankableCompletion[]) {
     return a.incorrectSubmissions - b.incorrectSubmissions; // Fewest wrong submissions third
   });
 
+  // Track rank within each batch so Top 10 from each batch (20 total across Boys & Girls batches) qualify
+  const batchRankCounters = new Map<number, number>();
+  const lastInBatch = new Map<number, RankableCompletion>();
+
   const ranked = valid.map((item, idx) => {
-    const prev = idx > 0 ? valid[idx - 1] : null;
+    const batchRank = (batchRankCounters.get(item.batchId) ?? 0) + 1;
+    batchRankCounters.set(item.batchId, batchRank);
+
+    const prevOverall = idx > 0 ? valid[idx - 1] : null;
+    const prevBatch = lastInBatch.get(item.batchId) ?? null;
+    lastInBatch.set(item.batchId, item);
+
     const isTiedWithPrev =
-      prev !== null &&
-      prev.correctChallenges === item.correctChallenges &&
-      prev.officialElapsedMs === item.officialElapsedMs &&
-      prev.incorrectSubmissions === item.incorrectSubmissions;
+      (prevOverall !== null &&
+        prevOverall.correctChallenges === item.correctChallenges &&
+        prevOverall.officialElapsedMs === item.officialElapsedMs &&
+        prevOverall.incorrectSubmissions === item.incorrectSubmissions) ||
+      (prevBatch !== null &&
+        prevBatch.correctChallenges === item.correctChallenges &&
+        prevBatch.officialElapsedMs === item.officialElapsedMs &&
+        prevBatch.incorrectSubmissions === item.incorrectSubmissions);
+
     return {
       ...item,
       rankPosition: idx + 1,
-      qualified: idx < 72,
+      batchRank,
+      qualified: batchRank <= QUALIFIERS_PER_BATCH,
       tieFlag: isTiedWithPrev,
     };
   });
 
-  const shortageCount = Math.max(0, 72 - ranked.length);
-  return { ranked, shortageCount, totalValidCompletions: ranked.length };
+  const qualifiedCount = ranked.filter((r) => r.qualified).length;
+  const shortageCount = Math.max(0, TOTAL_QUALIFIER_TARGET - qualifiedCount);
+  return {
+    ranked,
+    qualifiedCount,
+    shortageCount,
+    totalValidCompletions: ranked.length,
+    qualifierTarget: TOTAL_QUALIFIER_TARGET,
+    qualifiersPerBatch: QUALIFIERS_PER_BATCH,
+  };
 }
 
 export async function recordOfficialCompletion(studentId: number, batchId: number) {
@@ -602,7 +632,7 @@ export async function logAudit(params: {
 
 export async function approveCompetitionQualifiers(adminId: number) {
   const allResults = await db.select().from(competitionResults);
-  const { ranked, shortageCount } = computeOfficialRankings(
+  const { ranked, qualifiedCount, shortageCount } = computeOfficialRankings(
     allResults.map((r) => ({
       studentId: r.studentId,
       batchId: r.batchId,
@@ -644,7 +674,13 @@ export async function approveCompetitionQualifiers(adminId: number) {
       });
   }
 
-  return { approvedCount: ranked.length, qualifiedCount: Math.min(72, ranked.length), shortageCount };
+  return {
+    approvedCount: ranked.length,
+    qualifiedCount,
+    shortageCount,
+    qualifierTarget: TOTAL_QUALIFIER_TARGET,
+    qualifiersPerBatch: QUALIFIERS_PER_BATCH,
+  };
 }
 
 export function buildCsv(headers: string[], rows: Array<Array<string | number | boolean | null | undefined>>): string {
@@ -696,10 +732,19 @@ export async function fetchEnrichedResults(filters?: { batchId?: number; classNa
   const qualRows = await db.select().from(qualificationRecords);
   const qualMap = new Map(qualRows.map((q) => [q.studentId, q]));
 
+  // Compute live per-batch rank across all valid completions (10 qualifiers per batch)
+  const batchRankCounters = new Map<number, number>();
   let filtered = rows.map((r) => {
     const q = qualMap.get(r.studentId);
+    let batchRank: number | null = null;
+    if (r.isValidCompletion && r.completedBeforeDeadline) {
+      const next = (batchRankCounters.get(r.batchId) ?? 0) + 1;
+      batchRankCounters.set(r.batchId, next);
+      batchRank = next;
+    }
     return {
       ...r,
+      batchRank,
       qualified: q?.qualified ?? false,
       tieBreakerNote: q?.tieBreakerNote ?? null,
     };

@@ -1,4 +1,4 @@
-import type { StudentSessionBootstrap } from '../../shared/types.ts';
+import { DEFAULT_BATCH_DURATION_MINUTES, type StudentSessionBootstrap } from '../../shared/types.ts';
 import { formatDurationMs } from './TitleAndAuthScreens.tsx';
 
 export type BatteryLevel = 'NOMINAL' | 'CAUTION' | 'LOW' | 'CRITICAL';
@@ -25,8 +25,8 @@ export function computePersonalTimerTelemetry(
   if (!bootstrap) {
     return {
       elapsedMs: 0,
-      remainingMs: 55 * 60_000,
-      windowMs: 55 * 60_000,
+      remainingMs: DEFAULT_BATCH_DURATION_MINUTES * 60_000,
+      windowMs: DEFAULT_BATCH_DURATION_MINUTES * 60_000,
       batteryPct: 100,
       level: 'NOMINAL',
       isLowWarning: false,
@@ -37,7 +37,7 @@ export function computePersonalTimerTelemetry(
   const durationMinutes =
     bootstrap.batch.durationMinutes && bootstrap.batch.durationMinutes > 0
       ? bootstrap.batch.durationMinutes
-      : 55;
+      : DEFAULT_BATCH_DURATION_MINUTES;
 
   const hasSegmentedTimer =
     bootstrap.progress.accumulatedElapsedMs !== undefined ||

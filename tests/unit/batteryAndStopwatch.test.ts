@@ -56,6 +56,10 @@ function makeBootstrap(overrides?: {
       completedGameAt: overrides?.completedGameAt ?? null,
       activeCutsceneId: null,
       activeCutsceneStartedAt: null,
+      proctorWarningsCount: 0,
+      proctorLocked: false,
+      proctorLockedAt: null,
+      proctorLastViolation: null,
     },
     completionRecord: null,
   };

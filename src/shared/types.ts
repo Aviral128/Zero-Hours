@@ -31,6 +31,12 @@ export const TOTAL_CHALLENGES = 100;
 export const CHALLENGES_PER_OBSTACLE = 5;
 export const CHALLENGES_PER_CHAPTER = 20;
 
+export const MAX_TOTAL_STUDENTS = 500;
+export const MAX_COMPETITION_BATCHES = 2;
+export const QUALIFIERS_PER_BATCH = 10;
+export const TOTAL_QUALIFIER_TARGET = MAX_COMPETITION_BATCHES * QUALIFIERS_PER_BATCH; // 20 (10 Boys + 10 Girls)
+export const DEFAULT_BATCH_DURATION_MINUTES = 180; // 3 hours per batch
+
 export type VoiceMode = 'NATURAL' | 'COMMS' | 'OFF';
 
 export interface AccessibilitySettings {
@@ -155,7 +161,21 @@ export interface StudentProgressSnapshot {
   completedGameAt: string | null;
   activeCutsceneId: CutsceneDef['id'] | null;
   activeCutsceneStartedAt: string | null;
+  proctorWarningsCount: number;
+  proctorLocked: boolean;
+  proctorLockedAt: string | null;
+  proctorLastViolation: string | null;
 }
+
+export const PROCTOR_MAX_WARNINGS = 2;
+
+export type ProctorViolationReason =
+  | 'TAB_SWITCH'
+  | 'WINDOW_MINIMIZE'
+  | 'FULLSCREEN_EXIT'
+  | 'NEW_TAB_SHORTCUT'
+  | 'WINDOW_BLUR'
+  | 'DEVTOOLS_ATTEMPT';
 
 export interface StudentSessionBootstrap {
   student: {
