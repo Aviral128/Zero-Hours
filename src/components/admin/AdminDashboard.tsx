@@ -50,6 +50,7 @@ import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx'
 import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
+import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
 import { soundEngine } from '../../audio/soundEngine.ts';
 
 type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
@@ -1285,7 +1286,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
    * ========================================================================== */
   if (!adminProfile) {
     return (
-      <div className="min-h-screen bg-[#000000] obsidian-grid flex items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+      <div className="min-h-screen bg-[#000000] obsidian-grid flex flex-col justify-between relative overflow-hidden">
         <div className="absolute inset-0">
           <img
             src="/src/assets/images/temporal_sector_chamber_1795774814711.jpg"
@@ -1296,7 +1297,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           <div className="absolute inset-0 bg-gradient-to-br from-[#000000]/95 via-[#050608]/90 to-[#000000]/98" />
         </div>
 
-        <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-xl overflow-hidden border border-[#242C3B] bg-[#06070A] shadow-[0_30px_90px_rgba(0,0,0,0.95)]">
+        <div className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-xl overflow-hidden border border-[#242C3B] bg-[#06070A] shadow-[0_30px_90px_rgba(0,0,0,0.95)]">
           {/* Left Command Overview */}
           <div className="lg:col-span-5 relative p-7 sm:p-9 bg-[#000000] border-b lg:border-b-0 lg:border-r border-[#1E2430] flex flex-col justify-between overflow-hidden">
             <img
@@ -1441,6 +1443,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </div>
           </div>
         </div>
+        </div>
+
+        <DeveloperFooter subtitle="MVA Chronosphere · Competition Command Center" />
       </div>
     );
   }
@@ -3247,6 +3252,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </div>
           )}
         </main>
+        <DeveloperFooter subtitle="MVA Chronosphere · Competition Command Center" />
       </div>
 
       {/* =====================================================================

@@ -28,6 +28,7 @@ import { soundEngine } from '../../audio/soundEngine.ts';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
 import { ECHO_PORTRAIT_SRC, TEMI_EXPRESSIONS } from '../../shared/temiExpressions.ts';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
+import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
 
 const TITLE_BG = '/src/assets/images/sector_lab_environment_1795774813947.jpg';
 const CHAMBER_BG = '/src/assets/images/temporal_sector_chamber_1795774814711.jpg';
@@ -448,9 +449,9 @@ export function TitleScreen({ onOpenAdminLogin }: { onOpenAdminLogin: () => void
         </div>
       </main>
 
-      <footer className="relative z-10 px-6 py-4 border-t border-white/[0.08] bg-[#000000] text-center text-xs sm:text-sm font-mono text-[#8E9FB6]">
-        Five Sectors · {TOTAL_CHALLENGES} Interactive Challenges · Python, Logic &amp; Physics Trials · Server-Synchronized
-      </footer>
+      <DeveloperFooter
+        subtitle={`Five Sectors · ${TOTAL_CHALLENGES} Interactive Challenges · Python, Logic & Physics Trials · Server-Synchronized`}
+      />
     </div>
   );
 }
@@ -498,7 +499,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
   };
 
   return (
-    <div className="min-h-screen bg-[#020408] obsidian-grid flex items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+    <div className="min-h-screen bg-[#020408] obsidian-grid flex flex-col justify-between relative overflow-hidden">
       {/* Ambient Chamber Backdrop */}
       <div className="absolute inset-0">
         <img
@@ -511,7 +512,8 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
       </div>
 
       {/* Full-Presence Split Authentication Shell */}
-      <div className="relative z-10 w-full max-w-5xl rounded-2xl overflow-hidden chrono-glass modal-pop-in">
+      <div className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-5xl rounded-2xl overflow-hidden chrono-glass modal-pop-in">
         {/* Top Luminous Hairline Accent */}
         <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/70 to-transparent" />
 
@@ -689,6 +691,9 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
           </div>
         </div>
       </div>
+      </div>
+
+      <DeveloperFooter />
     </div>
   );
 }
@@ -704,7 +709,7 @@ export function WaitingRoomScreen() {
   if (!bootstrap) return null;
 
   return (
-    <div className="min-h-screen bg-[#020408] obsidian-grid flex items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+    <div className="min-h-screen bg-[#020408] obsidian-grid flex flex-col justify-between relative overflow-hidden">
       <div className="absolute inset-0">
         <img
           src={CHAMBER_BG}
@@ -715,7 +720,8 @@ export function WaitingRoomScreen() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#020408]/92 via-[#020408]/86 to-[#020408]/96" />
       </div>
 
-      <div className="relative z-10 w-full max-w-3xl chrono-glass rounded-2xl overflow-hidden modal-pop-in">
+      <div className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-3xl chrono-glass rounded-2xl overflow-hidden modal-pop-in">
         {/* Animated Standby Readiness Sweep */}
         <div className="relative h-1 w-full bg-[#111826] overflow-hidden">
           <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-[#00F0FF] to-transparent standby-bar-sweep" />
@@ -822,6 +828,9 @@ export function WaitingRoomScreen() {
           </div>
         </div>
       </div>
+      </div>
+
+      <DeveloperFooter />
     </div>
   );
 }
@@ -842,7 +851,7 @@ export function CompletionScreen() {
   const accuracy = resolved > 0 ? Math.round((correct / resolved) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[#020408] obsidian-grid flex items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+    <div className="min-h-screen bg-[#020408] obsidian-grid flex flex-col justify-between relative overflow-hidden">
       <div className="absolute inset-0">
         <img
           src={CHAMBER_BG}
@@ -853,7 +862,8 @@ export function CompletionScreen() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,255,157,0.14)_0%,rgba(2,4,8,0.94)_65%)]" />
       </div>
 
-      <div className="relative z-10 w-full max-w-3xl chrono-glass border-[#00FF9D]/45 rounded-2xl overflow-hidden text-center modal-pop-in">
+      <div className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-3xl chrono-glass border-[#00FF9D]/45 rounded-2xl overflow-hidden text-center modal-pop-in">
         <div className="h-[3px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D] to-[#00F0FF]" />
 
         <div className="p-8 sm:p-11 space-y-8">
@@ -953,6 +963,9 @@ export function CompletionScreen() {
           </button>
         </div>
       </div>
+      </div>
+
+      <DeveloperFooter />
     </div>
   );
 }
@@ -969,7 +982,8 @@ export function ExpiredScreen() {
   const resolved = bootstrap?.progress.completedChallenges.length ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#020408] obsidian-grid flex items-center justify-center p-4 sm:p-8">
+    <div className="min-h-screen bg-[#020408] obsidian-grid flex flex-col justify-between">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
       <div className="w-full max-w-xl chrono-glass border-[#FF2A5F]/55 rounded-2xl overflow-hidden text-center modal-pop-in">
         <div className="h-[3px] w-full bg-gradient-to-r from-transparent via-[#FF2A5F] to-transparent" />
         <div className="p-8 sm:p-10 space-y-6">
@@ -1008,6 +1022,9 @@ export function ExpiredScreen() {
           </button>
         </div>
       </div>
+      </div>
+
+      <DeveloperFooter />
     </div>
   );
 }
