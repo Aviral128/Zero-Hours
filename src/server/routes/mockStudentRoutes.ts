@@ -38,6 +38,7 @@ import {
 import { toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.ts';
 import { getShuffledMockChallengeForStudent } from '../puzzles/mockCatalog.ts';
 import { validateChallengeSubmission } from '../puzzles/validators.ts';
+import { getChallengeMaxAttempts } from '../../shared/challengeRules.ts';
 import { ensureMockSeeded, getActiveGameMode } from '../systemMode.ts';
 import {
   CUTSCENES,
@@ -580,6 +581,7 @@ mockStudentRouter.get('/challenges/:id', requireMockStudent, async (req: MockStu
       alreadySolved: progress.completedChallenges.includes(def.id),
       outcome: progress.challengeOutcomes[def.id] || null,
       attemptsOnChallenge: priorAttempts.filter((a) => !a.isCorrect).length,
+      maxAttempts: getChallengeMaxAttempts(def),
     });
   } catch (err) {
     console.error('Mock get challenge error:', err);
@@ -625,10 +627,12 @@ mockStudentRouter.post('/challenges/:id/submit', requireMockStudent, async (req:
     }
 
     if (progress.completedChallenges.includes(def.id)) {
+      const existingOutcome = progress.challengeOutcomes[def.id] || 'CORRECT';
       return res.json({
-        accepted: true,
+        accepted: existingOutcome === 'CORRECT',
         alreadySolved: true,
-        outcome: progress.challengeOutcomes[def.id] || 'CORRECT',
+        lockedIncorrect: existingOutcome === 'INCORRECT',
+        outcome: existingOutcome,
         environmentEffect: def.environmentEffect,
         progress,
       });
@@ -666,9 +670,39 @@ mockStudentRouter.post('/challenges/:id/submit', requireMockStudent, async (req:
           )
         );
 
+      const maxAttempts = getChallengeMaxAttempts(def);
+      if (maxAttempts !== null && wrongAttempts.length >= maxAttempts) {
+        const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+          await resolveMockChallengeCompletion({
+            studentId: s.studentId,
+            mockId: s.mockId,
+            batchId: s.batchId,
+            def,
+            outcome: 'INCORRECT',
+            progress,
+            now,
+          });
+
+        return res.json({
+          accepted: false,
+          lockedIncorrect: true,
+          outcome: 'INCORRECT',
+          attemptsOnChallenge: wrongAttempts.length,
+          maxAttempts,
+          environmentEffect: def.environmentEffect,
+          obstacleCleared,
+          chapterCleared,
+          triggeredCutscene,
+          evidenceAdded: def.evidenceReward || null,
+          progress: updatedProgress,
+          message: 'Incorrect choice — single-attempt station locked as Incorrect. Proceed to the next console.',
+        });
+      }
+
       return res.json({
         accepted: false,
         attemptsOnChallenge: wrongAttempts.length,
+        maxAttempts,
         canMarkIncorrect: true,
         message: 'Incorrect sequence. Retry, or choose "Mark Incorrect & Continue" to move forward.',
       });

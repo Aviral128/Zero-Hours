@@ -41,6 +41,7 @@ import {
 import { toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.ts';
 import { getShuffledChallengeForStudent } from '../puzzles/shuffle.ts';
 import { validateChallengeSubmission } from '../puzzles/validators.ts';
+import { getChallengeMaxAttempts } from '../../shared/challengeRules.ts';
 import { CUTSCENES, getCutsceneForChapterStart, getMidCutsceneForObstacle } from '../../shared/cutscenes.ts';
 import {
   GATE_REWARD_CONFIG,
@@ -640,6 +641,7 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
       alreadySolved,
       outcome,
       attemptsOnChallenge: priorAttempts.filter((a) => !a.isCorrect).length,
+      maxAttempts: getChallengeMaxAttempts(def),
     });
   } catch (err) {
     console.error('Get challenge error:', err);
@@ -694,10 +696,12 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
     }
 
     if (progress.completedChallenges.includes(def.id)) {
+      const existingOutcome = progress.challengeOutcomes[def.id] || 'CORRECT';
       return res.json({
-        accepted: true,
+        accepted: existingOutcome === 'CORRECT',
         alreadySolved: true,
-        outcome: progress.challengeOutcomes[def.id] || 'CORRECT',
+        lockedIncorrect: existingOutcome === 'INCORRECT',
+        outcome: existingOutcome,
         environmentEffect: def.environmentEffect,
         progress,
       });
@@ -734,9 +738,48 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
           )
         );
 
+      const maxAttempts = getChallengeMaxAttempts(def);
+      if (maxAttempts !== null && wrongAttempts.length >= maxAttempts) {
+        const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+          await resolveChallengeCompletion({
+            studentId: s.studentId,
+            competitionId: s.competitionId,
+            batchId: s.batchId,
+            def,
+            outcome: 'INCORRECT',
+            progress,
+            now,
+          });
+
+        await logAudit({
+          actorType: 'STUDENT',
+          actorId: s.competitionId,
+          action: 'CHALLENGE_LOCKED_INCORRECT',
+          targetType: 'CHALLENGE',
+          targetId: def.id,
+          details: { attempts: wrongAttempts.length, maxAttempts },
+        });
+
+        return res.json({
+          accepted: false,
+          lockedIncorrect: true,
+          outcome: 'INCORRECT',
+          attemptsOnChallenge: wrongAttempts.length,
+          maxAttempts,
+          environmentEffect: def.environmentEffect,
+          obstacleCleared,
+          chapterCleared,
+          triggeredCutscene,
+          evidenceAdded: def.evidenceReward || null,
+          progress: updatedProgress,
+          message: 'Incorrect choice — single-attempt station locked as Incorrect. Proceed to the next console.',
+        });
+      }
+
       return res.json({
         accepted: false,
         attemptsOnChallenge: wrongAttempts.length,
+        maxAttempts,
         canMarkIncorrect: true,
         message: 'Incorrect sequence. Retry, or choose "Mark Incorrect & Continue" to move forward.',
       });

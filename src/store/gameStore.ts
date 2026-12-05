@@ -360,6 +360,66 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
       if (!data.accepted) {
         soundEngine.playReject();
+        if (data.lockedIncorrect) {
+          if (data.obstacleCleared) {
+            soundEngine.playDoorSlide();
+          }
+          if (data.progress) {
+            get().updateProgress(data.progress);
+          }
+
+          const clearedObstacleNumber = data.obstacleCleared
+            ? (get().activeChallenge?.obstacleNumber ?? null)
+            : null;
+          const isMockMode = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK';
+
+          const lockMsg = data.chapterCleared
+            ? 'Incorrect choice — single-attempt station locked. Breach the Exit Elevator gate to advance.'
+            : data.obstacleCleared && isMockMode && clearedObstacleNumber !== null && clearedObstacleNumber <= 3
+              ? 'Incorrect choice — single-attempt station locked. Gate-Breaker minigame unlocked at the bulkhead!'
+              : data.obstacleCleared
+                ? 'Incorrect choice — single-attempt station locked. Sealed bulkhead has opened.'
+                : data.message || 'Incorrect choice — single-attempt station locked as Incorrect.';
+
+          set((s) => ({
+            activeChallengeAttempts: Math.max(s.activeChallengeAttempts + 1, Number(data.attemptsOnChallenge ?? 1)),
+            activeChallengeAlreadySolved: true,
+            activeChallengeOutcome: 'INCORRECT',
+            currentStreak: 0,
+            overdriveActive: false,
+            lastVfxEvent: {
+              type: data.obstacleCleared ? 'DOOR_UNLOCK' : 'INCORRECT',
+              challengeId,
+              ts: Date.now(),
+            },
+            challengeFeedback: {
+              type: 'NEUTRAL_REJECT',
+              message: lockMsg,
+            },
+            ...(data.obstacleCleared
+              ? {
+                  worldAnomalyPulse: {
+                    id: `door_surge_${clearedObstacleNumber ?? Date.now()}`,
+                    type: 'DOOR_SURGE' as const,
+                    ts: Date.now(),
+                  },
+                }
+              : {}),
+          }));
+          get().showToast(lockMsg);
+
+          setTimeout(() => {
+            if (get().activeChallenge?.id === challengeId) {
+              set({
+                activeChallenge: null,
+                challengeFeedback: null,
+              });
+            }
+          }, 1350);
+
+          return false;
+        }
+
         set((s) => ({
           activeChallengeAttempts: Math.max(s.activeChallengeAttempts + 1, Number(data.attemptsOnChallenge ?? 0)),
           currentStreak: 0,

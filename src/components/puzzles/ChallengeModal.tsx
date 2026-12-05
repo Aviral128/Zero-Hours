@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore.ts';
 import { condenseChallengePrompt } from '../../shared/promptFormatter.ts';
+import { isSingleAttemptChoiceChallenge } from '../../shared/challengeRules.ts';
 import {
   HiddenObjectEngine,
   LockAndKeyEngine,
@@ -95,6 +96,7 @@ export function ChallengeModal() {
 
   const progressPct = Math.round((completedCount / Math.max(1, totalChallenges)) * 100);
   const crispPrompt = condenseChallengePrompt(challenge.instructions);
+  const isSingleAttempt = isSingleAttemptChoiceChallenge(challenge);
   const handleSubmit = (payload: Record<string, unknown>) => submitChallenge(challenge.id, payload);
 
   const handleConfirmBypass = async () => {
@@ -282,6 +284,17 @@ export function ChallengeModal() {
           <p className="text-base sm:text-[17px] leading-snug text-[#F5F9FF] font-semibold">
             {crispPrompt}
           </p>
+
+          {/* Single-Attempt Anti-Guessing Notice for Option-Based Stations */}
+          {!alreadySolved && isSingleAttempt && (
+            <div className="rounded-xl px-4 py-2.5 border border-[#FFB800]/45 bg-[#FFB800]/[0.09] flex items-center gap-2.5 text-xs sm:text-sm text-[#FDE68A]">
+              <AlertTriangle className="w-4 h-4 text-[#FFB800] shrink-0" />
+              <span>
+                <strong className="font-mono uppercase tracking-wider text-[#FFD166]">Single Attempt Only:</strong>{' '}
+                Review all clues carefully before submitting — a wrong selection immediately locks this station as Incorrect.
+              </span>
+            </div>
+          )}
 
           {/* Reference Evidence Assets */}
           {challenge.evidenceAssets.length > 0 && (
