@@ -7,6 +7,7 @@ export interface PersonalTimerTelemetry {
   elapsedMs: number;
   remainingMs: number;
   windowMs: number;
+  batteryBonusMs: number;
   batteryPct: number;
   level: BatteryLevel;
   isLowWarning: boolean;
@@ -14,19 +15,22 @@ export interface PersonalTimerTelemetry {
 
 /**
  * Computes an operator's individual stopwatch and System Battery charge.
- * The stopwatch only accumulates time while the operator is actively logged in
- * to a RUNNING batch (`accumulatedElapsedMs` + live segment from `activeTimerStartedAt`).
+ * - Stopwatch strictly accumulates active logged-in play time while batch is RUNNING.
+ * - System Battery guarantees every student a full personal 3-hour (180-min) reserve
+ *   from their own active play start, plus any Battery Recharge earned from Gate-Breaker minigames.
  */
 export function computePersonalTimerTelemetry(
   bootstrap: StudentSessionBootstrap | null,
   serverTimeOffsetMs: number,
   clientNowMs: number = Date.now()
 ): PersonalTimerTelemetry {
+  const defaultWindowMs = DEFAULT_BATCH_DURATION_MINUTES * 60_000;
   if (!bootstrap) {
     return {
       elapsedMs: 0,
-      remainingMs: DEFAULT_BATCH_DURATION_MINUTES * 60_000,
-      windowMs: DEFAULT_BATCH_DURATION_MINUTES * 60_000,
+      remainingMs: defaultWindowMs,
+      windowMs: defaultWindowMs,
+      batteryBonusMs: 0,
       batteryPct: 100,
       level: 'NOMINAL',
       isLowWarning: false,
@@ -34,17 +38,20 @@ export function computePersonalTimerTelemetry(
   }
 
   const approxServerNow = clientNowMs + serverTimeOffsetMs;
-  const durationMinutes =
+  const configuredMinutes =
     bootstrap.batch.durationMinutes && bootstrap.batch.durationMinutes > 0
       ? bootstrap.batch.durationMinutes
       : DEFAULT_BATCH_DURATION_MINUTES;
+  // Guarantee at least a full 3-hour (180 min) personal battery window unless explicitly configured higher
+  const durationMinutes = Math.max(DEFAULT_BATCH_DURATION_MINUTES, configuredMinutes);
+  const batteryBonusMs = Math.max(0, Number(bootstrap.progress.batteryBonusMs ?? 0));
 
   const hasSegmentedTimer =
     bootstrap.progress.accumulatedElapsedMs !== undefined ||
     bootstrap.progress.activeTimerStartedAt !== undefined;
 
   let elapsedMs = 0;
-  let windowMs = Math.max(60_000, durationMinutes * 60_000);
+  const windowMs = Math.max(60_000, durationMinutes * 60_000);
   let remainingMs = windowMs;
 
   if (hasSegmentedTimer) {
@@ -65,20 +72,8 @@ export function computePersonalTimerTelemetry(
       elapsedMs = baseMs;
     }
 
-    remainingMs = Math.max(0, windowMs - elapsedMs);
-
-    if (!isCompleted && bootstrap.batch.deadlineAt) {
-      const deadlineMs = Date.parse(bootstrap.batch.deadlineAt);
-      if (Number.isFinite(deadlineMs)) {
-        remainingMs = Math.min(remainingMs, Math.max(0, deadlineMs - approxServerNow));
-      }
-    }
-    if (!isCompleted && bootstrap.sessionExpiresAt) {
-      const sessExpMs = Date.parse(bootstrap.sessionExpiresAt);
-      if (Number.isFinite(sessExpMs)) {
-        remainingMs = Math.min(remainingMs, Math.max(0, sessExpMs - approxServerNow));
-      }
-    }
+    // Personal 3-hour reserve + Gate-Breaker recharge boost (capped at full window)
+    remainingMs = Math.max(0, Math.min(windowMs, windowMs - elapsedMs + batteryBonusMs));
   } else {
     const personalStartIso = bootstrap.progress.startedPlayingAt || bootstrap.batch.startedAt;
     const parsedStart = personalStartIso ? Date.parse(personalStartIso) : NaN;
@@ -90,24 +85,7 @@ export function computePersonalTimerTelemetry(
     const currentEndMs = Number.isFinite(parsedCompleted) ? parsedCompleted : approxServerNow;
 
     elapsedMs = Math.max(0, currentEndMs - startMs);
-    const personalDurationEndMs = startMs + durationMinutes * 60_000;
-
-    let effectiveExpiryMs = personalDurationEndMs;
-    if (bootstrap.batch.deadlineAt) {
-      const deadlineMs = Date.parse(bootstrap.batch.deadlineAt);
-      if (Number.isFinite(deadlineMs) && deadlineMs > startMs) {
-        effectiveExpiryMs = Math.min(effectiveExpiryMs, deadlineMs);
-      }
-    }
-    if (bootstrap.sessionExpiresAt) {
-      const sessExpMs = Date.parse(bootstrap.sessionExpiresAt);
-      if (Number.isFinite(sessExpMs) && sessExpMs > startMs) {
-        effectiveExpiryMs = Math.min(effectiveExpiryMs, sessExpMs);
-      }
-    }
-
-    windowMs = Math.max(60_000, effectiveExpiryMs - startMs);
-    remainingMs = Math.max(0, effectiveExpiryMs - currentEndMs);
+    remainingMs = Math.max(0, Math.min(windowMs, windowMs - elapsedMs + batteryBonusMs));
   }
 
   if (bootstrap.sessionStatus === 'EXPIRED' || bootstrap.batch.status === 'CLOSED') {
@@ -115,6 +93,7 @@ export function computePersonalTimerTelemetry(
       elapsedMs,
       remainingMs: 0,
       windowMs,
+      batteryBonusMs,
       batteryPct: 0,
       level: 'CRITICAL',
       isLowWarning: true,
@@ -138,6 +117,7 @@ export function computePersonalTimerTelemetry(
     elapsedMs,
     remainingMs,
     windowMs,
+    batteryBonusMs,
     batteryPct,
     level,
     isLowWarning: level === 'LOW' || level === 'CRITICAL',
@@ -147,9 +127,10 @@ export function computePersonalTimerTelemetry(
 interface Props {
   telemetry: PersonalTimerTelemetry;
   compact?: boolean;
+  rechargeNotice?: string | null;
 }
 
-export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
+export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNotice = null }: Props) {
   const { batteryPct, remainingMs, level, isLowWarning } = telemetry;
 
   const filledCells =
@@ -192,7 +173,8 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
               pulseClass: '',
             };
 
-  const tooltip = `System Battery ${batteryPct}% (${level}) · Session reserve remaining: ${formatDurationMs(remainingMs)}`;
+  const isRecharging = Boolean(rechargeNotice);
+  const tooltip = `System Battery ${batteryPct}% (${level}) · Personal 3-hour reserve remaining: ${formatDurationMs(remainingMs)}`;
 
   if (compact) {
     return (
@@ -201,12 +183,16 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
         aria-label={tooltip}
         data-battery-level={level}
         data-battery-warning={isLowWarning ? 'true' : 'false'}
-        className={`inline-flex items-center gap-2 font-mono text-xs font-bold tabular-nums whitespace-nowrap shrink-0 ${palette.text} ${palette.pulseClass}`}
+        className={`inline-flex items-center gap-2 font-mono text-xs font-bold tabular-nums whitespace-nowrap shrink-0 ${
+          isRecharging ? 'text-[#00FF9D]' : palette.text
+        } ${palette.pulseClass}`}
       >
         <span>SYS BAT</span>
         <span className="inline-flex items-center">
           <span
-            className={`inline-flex items-center gap-[2px] px-[3px] py-[2px] rounded-[4px] border ${palette.border} bg-[#05070B]`}
+            className={`inline-flex items-center gap-[2px] px-[3px] py-[2px] rounded-[4px] border ${
+              isRecharging ? 'border-[#00FF9D]' : palette.border
+            } bg-[#05070B]`}
           >
             {[0, 1, 2, 3, 4].map((idx) => {
               const showCriticalFlashCell = batteryPct === 0 && idx === 0;
@@ -215,7 +201,9 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
                   key={idx}
                   className={`w-[5px] h-[9px] rounded-[1px] transition-colors ${
                     idx < filledCells
-                      ? palette.cellFill
+                      ? isRecharging
+                        ? 'bg-[#00FF9D]'
+                        : palette.cellFill
                       : showCriticalFlashCell
                         ? 'bg-[#FF2A5F]/65'
                         : 'bg-[#1D2430]'
@@ -224,10 +212,11 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
               );
             })}
           </span>
-          <span className={`w-[2.5px] h-[6px] rounded-r-[1.5px] ml-[1px] ${palette.cellFill} opacity-85`} />
+          <span className={`w-[2.5px] h-[6px] rounded-r-[1.5px] ml-[1px] ${isRecharging ? 'bg-[#00FF9D]' : palette.cellFill} opacity-85`} />
         </span>
         <span className="text-[#FFFFFF]">{batteryPct}%</span>
-        {isLowWarning && <span className="tracking-wider">{palette.label}</span>}
+        {isRecharging && <span className="text-[#00FF9D] tracking-wide">{rechargeNotice}</span>}
+        {!isRecharging && isLowWarning && <span className="tracking-wider">{palette.label}</span>}
       </div>
     );
   }
@@ -240,22 +229,30 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
       data-battery-level={level}
       data-battery-warning={isLowWarning ? 'true' : 'false'}
       className={`relative flex flex-col items-center justify-center px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-        isLowWarning ? `bg-[#240610]/95 border ${palette.border} ${palette.glow}` : ''
+        isRecharging
+          ? 'bg-[#041D14]/90 border border-[#00FF9D]/80 shadow-[0_0_20px_rgba(0,255,157,0.38)]'
+          : isLowWarning
+            ? `bg-[#240610]/95 border ${palette.border} ${palette.glow}`
+            : ''
       } ${palette.pulseClass}`}
     >
       <div
-        className={`font-mono text-[10px] font-bold tracking-[0.15em] flex items-center gap-1.5 leading-none ${palette.text}`}
+        className={`font-mono text-[10px] font-bold tracking-[0.15em] flex items-center gap-1.5 leading-none ${
+          isRecharging ? 'text-[#00FF9D]' : palette.text
+        }`}
       >
         <span>SYS BATTERY</span>
         <span className="text-[#4B5568]" aria-hidden="true">·</span>
-        <span>{palette.label}</span>
+        <span>{isRecharging ? rechargeNotice : palette.label}</span>
       </div>
 
       <div className="mt-1.5 flex items-center gap-2">
         {/* Precision 5-cell sci-fi battery casing */}
         <div className="flex items-center" aria-hidden="true">
           <div
-            className={`flex items-center gap-[2.5px] px-[3.5px] py-[3px] rounded-[5px] border ${palette.border} bg-[#05070C]`}
+            className={`flex items-center gap-[2.5px] px-[3.5px] py-[3px] rounded-[5px] border ${
+              isRecharging ? 'border-[#00FF9D]' : palette.border
+            } bg-[#05070C]`}
           >
             {[0, 1, 2, 3, 4].map((idx) => {
               const active = idx < filledCells;
@@ -265,7 +262,9 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
                   key={idx}
                   className={`w-[6px] h-[11px] rounded-[1.5px] transition-colors ${
                     active
-                      ? palette.cellFill
+                      ? isRecharging
+                        ? 'bg-[#00FF9D]'
+                        : palette.cellFill
                       : showCriticalFlashCell
                         ? 'bg-[#FF2A5F]/65'
                         : 'bg-[#1A212D]'
@@ -274,12 +273,12 @@ export function SystemBatteryIndicator({ telemetry, compact = false }: Props) {
               );
             })}
           </div>
-          <span className={`w-[3px] h-[7px] rounded-r-[2px] ml-[1.5px] ${palette.cellFill} opacity-85`} />
+          <span className={`w-[3px] h-[7px] rounded-r-[2px] ml-[1.5px] ${isRecharging ? 'bg-[#00FF9D]' : palette.cellFill} opacity-85`} />
         </div>
 
         <span
           className={`font-mono text-sm font-extrabold tabular-nums leading-none ${
-            isLowWarning ? palette.text : 'text-[#FFFFFF]'
+            isRecharging ? 'text-[#00FF9D]' : isLowWarning ? palette.text : 'text-[#FFFFFF]'
           }`}
         >
           {batteryPct}%

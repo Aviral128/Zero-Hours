@@ -4,21 +4,29 @@ import cookieParser from 'cookie-parser';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { studentRouter } from './src/server/routes/studentRoutes.ts';
+import { mockStudentRouter } from './src/server/routes/mockStudentRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
 import { voiceRouter } from './src/server/routes/voiceRoutes.ts';
 import { ensureAdminRosterSeeded } from './src/server/adminRoster.ts';
 import { purgeInactiveAdminSessions } from './src/server/auth.ts';
 import { ensureChallengesSeeded } from './src/server/competition.ts';
+import { ensureMockSeeded, getActiveGameMode } from './src/server/systemMode.ts';
+import { withDbRetry } from './src/db/index.ts';
+import { MOCK_TOTAL_CHALLENGES, TOTAL_CHALLENGES } from './src/shared/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
-  ensureAdminRosterSeeded().catch((err) => {
+  const bootRetryOpts = { maxAttempts: 6, initialDelayMs: 500, maxDelayMs: 3000 };
+  withDbRetry(() => ensureAdminRosterSeeded(), bootRetryOpts).catch((err) => {
     console.error('Admin roster bootstrap warning:', err);
   });
-  ensureChallengesSeeded().catch((err) => {
+  withDbRetry(() => ensureChallengesSeeded(), bootRetryOpts).catch((err) => {
     console.error('Challenges seed bootstrap warning:', err);
+  });
+  withDbRetry(() => ensureMockSeeded(), bootRetryOpts).catch((err) => {
+    console.error('Mock seed bootstrap warning:', err);
   });
   const idleSweeper = setInterval(() => {
     purgeInactiveAdminSessions().catch(() => {});
@@ -59,7 +67,22 @@ async function startServer() {
     });
   });
 
+  app.get('/api/system/mode', async (_req, res) => {
+    try {
+      const snap = await getActiveGameMode();
+      return res.json(snap);
+    } catch {
+      return res.json({
+        mode: 'REAL',
+        updatedAt: null,
+        realChallengeCount: TOTAL_CHALLENGES,
+        mockChallengeCount: MOCK_TOTAL_CHALLENGES,
+      });
+    }
+  });
+
   app.use('/api/student', studentRouter);
+  app.use('/api/mock', mockStudentRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/voice', voiceRouter);
 

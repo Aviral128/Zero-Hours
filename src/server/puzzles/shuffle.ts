@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { CHALLENGE_BY_ID, SERVER_CHALLENGES, type ServerChallengeDef } from './catalog.ts';
+import { getChallengeByIdForSet, normalizeQuestionSet } from './questionSets.ts';
 
 const SHUFFLE_SALT = 'chronosphere-zero-hour-shuffle-v1';
 
@@ -70,19 +71,21 @@ export function getStudentSlotMapping(studentId: number): Map<string, string> {
  * Returns the effective ServerChallengeDef for a student interacting with a physical station slot (`slotId`).
  * Preserves the physical slot's spatial identity (`id`, `chapterNumber`, `obstacleNumber`, `obstacleTitle`,
  * `orderIndex`, `environmentEffect`) while substituting the student's deterministically shuffled question
- * content, interactive config, evidence reward, and server-side validation rule.
+ * content from the batch's assigned Question Set (Set 1..5).
  */
 export function getShuffledChallengeForStudent(
   studentId: number,
-  slotId: string
-): { effectiveDef: ServerChallengeDef; sourceChallengeId: string } | null {
+  slotId: string,
+  questionSet: number = 1
+): { effectiveDef: ServerChallengeDef; sourceChallengeId: string; questionSet: number } | null {
   const normalizedSlot = slotId.trim().toUpperCase();
   const slotDef = CHALLENGE_BY_ID[normalizedSlot];
   if (!slotDef) return null;
 
+  const setNum = normalizeQuestionSet(questionSet);
   const mapping = getStudentSlotMapping(studentId);
   const sourceId = mapping.get(normalizedSlot) || normalizedSlot;
-  const contentDef = CHALLENGE_BY_ID[sourceId] || slotDef;
+  const contentDef = getChallengeByIdForSet(setNum, sourceId) || CHALLENGE_BY_ID[sourceId] || slotDef;
 
   const effectiveDef: ServerChallengeDef = {
     ...contentDef,
@@ -94,5 +97,5 @@ export function getShuffledChallengeForStudent(
     environmentEffect: slotDef.environmentEffect,
   };
 
-  return { effectiveDef, sourceChallengeId: contentDef.id };
+  return { effectiveDef, sourceChallengeId: contentDef.id, questionSet: setNum };
 }

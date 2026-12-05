@@ -177,6 +177,7 @@ export function serializeBatch(batch: typeof batches.$inferSelect): BatchSnapsho
     name: batch.name,
     status: batch.status as BatchSnapshot['status'],
     durationMinutes: batch.durationMinutes,
+    questionSet: batch.questionSet ?? 1,
     loginOpenedAt: batch.loginOpenedAt ? batch.loginOpenedAt.toISOString() : null,
     startedAt: batch.startedAt ? batch.startedAt.toISOString() : null,
     deadlineAt: batch.deadlineAt ? batch.deadlineAt.toISOString() : null,
@@ -286,6 +287,11 @@ export async function buildProgressSnapshot(studentId: number, batchId: number):
     startedPlayingAt: prog.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
     accumulatedElapsedMs: prog.accumulatedElapsedMs ?? 0,
     activeTimerStartedAt: prog.activeTimerStartedAt ? prog.activeTimerStartedAt.toISOString() : null,
+    completedGateMinigames: Array.isArray(prog.completedGateMinigames)
+      ? (prog.completedGateMinigames as StudentProgressSnapshot['completedGateMinigames'])
+      : [],
+    minigameBonusPoints: prog.minigameBonusPoints ?? 0,
+    batteryBonusMs: prog.batteryBonusMs ?? 0,
     completedGameAt: prog.completedGameAt ? prog.completedGameAt.toISOString() : null,
     activeCutsceneId,
     activeCutsceneStartedAt,
@@ -536,7 +542,8 @@ export async function recordOfficialCompletion(studentId: number, batchId: numbe
   const now = new Date();
 
   const completedCutscenes = csRows.filter((c) => c.status === 'COMPLETED').length;
-  const allCutscenesDone = CUTSCENE_SEQUENCE.every((csId) =>
+  const CORE_REAL_CUTSCENES = ['CS01', 'CS02', 'CS03', 'CS04', 'CS05', 'CS06'];
+  const allCutscenesDone = CORE_REAL_CUTSCENES.every((csId) =>
     csRows.some((r) => r.cutsceneId === csId && r.status === 'COMPLETED')
   );
 
@@ -582,6 +589,7 @@ export async function recordOfficialCompletion(studentId: number, batchId: numbe
       completedObstacles: oRows.length,
       completedChapters: chRows.length,
       completedCutscenes,
+      minigameBonusPoints: prog.minigameBonusPoints ?? 0,
       incorrectSubmissions: prog.incorrectSubmissionsCount,
       officialElapsedMs,
       isValidCompletion,
@@ -597,6 +605,7 @@ export async function recordOfficialCompletion(studentId: number, batchId: numbe
         completedObstacles: oRows.length,
         completedChapters: chRows.length,
         completedCutscenes,
+        minigameBonusPoints: prog.minigameBonusPoints ?? 0,
         incorrectSubmissions: prog.incorrectSubmissionsCount,
         officialElapsedMs,
         isValidCompletion,

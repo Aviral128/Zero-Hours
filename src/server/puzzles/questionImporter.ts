@@ -1070,29 +1070,28 @@ function generatePythonTraceStation(slotId: string, difficulty: DifficultyLevel)
   const variant = difficulty === 'EASY' ? 0 : difficulty === 'MEDIUM' ? randInt(0, 1) : randInt(1, 2);
 
   if (variant === 0) {
-    // Filtered loop sum
-    const nums = Array.from({ length: 6 }, () => randInt(2, 19));
-    const mod = pick([2, 3]);
-    const expected = nums.filter((n) => n % mod === 0).reduce((a, b) => a + b, 0);
-    const code = `readings = [${nums.join(', ')}]\ntotal = 0\nfor val in readings:\n    if val % ${mod} == 0:\n        total += val\nprint(total)`;
+    // Basic two-variable addition
+    const a = randInt(3, 12);
+    const b = randInt(2, 11);
+    const expected = a + b;
+    const code = `a = ${a}\nb = ${b}\nprint(a + b)`;
     const rule: ValidationRule = { type: 'EXACT_NUMBER', expected };
     return {
       tempId: `auto_py_${slotId}_${crypto.randomBytes(3).toString('hex')}`,
       slotId,
-      title: 'Telemetry Filter Script Trace',
+      title: 'Basic Python Variable Addition',
       category: 'PYTHON_DEBUG',
-      difficulty,
-      estimatedSeconds: 85,
-      instructions:
-        'Trace the Python telemetry filter script line by line and enter the exact integer printed to stdout.',
+      difficulty: 'EASY',
+      estimatedSeconds: 30,
+      instructions: 'Read the three basic Python lines below and enter the exact number printed.',
       correctAnswer: String(expected),
       codeSnippet: code,
       customInteractiveConfig: {
         mode: 'OUTPUT',
         initialCode: code,
-        objective: 'Determine the exact number printed by the loop filter.',
+        objective: 'Enter the exact number printed by print(a + b).',
         inputLabel: 'Exact Printed Output',
-        placeholder: 'e.g. 24',
+        placeholder: 'e.g. 14',
       },
       customValidationRule: rule,
       source: 'AUTO',
@@ -1102,34 +1101,27 @@ function generatePythonTraceStation(slotId: string, difficulty: DifficultyLevel)
   }
 
   if (variant === 1) {
-    // Accumulator with alternating add/subtract on range
-    const start = randInt(2, 5);
-    const stop = start + randInt(5, 7);
-    let acc = randInt(4, 12);
-    const initAcc = acc;
-    for (let i = start; i < stop; i++) {
-      if (i % 2 === 0) acc += i * 2;
-      else acc -= i;
-    }
-    const code = `score = ${initAcc}\nfor k in range(${start}, ${stop}):\n    if k % 2 == 0:\n        score += k * 2\n    else:\n        score -= k\nprint(score)`;
-    const rule: ValidationRule = { type: 'EXACT_NUMBER', expected: acc };
+    // Basic 3-item list sum()
+    const nums = [randInt(2, 8), randInt(2, 8), randInt(2, 8)];
+    const expected = nums.reduce((a, b) => a + b, 0);
+    const code = `nums = [${nums.join(', ')}]\nprint(sum(nums))`;
+    const rule: ValidationRule = { type: 'EXACT_NUMBER', expected };
     return {
       tempId: `auto_py_${slotId}_${crypto.randomBytes(3).toString('hex')}`,
       slotId,
-      title: 'Parity Loop Accumulator Trace',
+      title: 'Basic Python List Sum',
       category: 'PYTHON_DEBUG',
-      difficulty,
-      estimatedSeconds: 100,
-      instructions:
-        'Carefully trace each iteration of the range loop—noting even vs. odd branches—and submit the final printed integer.',
-      correctAnswer: String(acc),
+      difficulty: 'EASY',
+      estimatedSeconds: 35,
+      instructions: 'Read the basic Python list script below and enter the sum printed at the end.',
+      correctAnswer: String(expected),
       codeSnippet: code,
       customInteractiveConfig: {
         mode: 'OUTPUT',
         initialCode: code,
-        objective: 'Compute the final value of score printed to console.',
+        objective: 'Compute the sum printed by sum(nums).',
         inputLabel: 'Exact Printed Output',
-        placeholder: 'Enter final integer',
+        placeholder: 'Enter integer sum',
       },
       customValidationRule: rule,
       source: 'AUTO',
@@ -1138,33 +1130,27 @@ function generatePythonTraceStation(slotId: string, difficulty: DifficultyLevel)
     };
   }
 
-  // Variant 2 (HARD): String slicing + step reversal + length
-  const words = ['CHRONOSPHERE', 'TEMPORALCORE', 'CONTAINMENT', 'CALIBRATION', 'TRANSMITTER'];
-  const word = pick(words);
-  const start = randInt(1, 3);
-  const step = pick([2, 3]);
-  let sliced = '';
-  for (let i = start; i < word.length; i += step) sliced += word[i];
-  const output = `${sliced}-${sliced.length}`;
-  const code = `tag = "${word}"\npart = tag[${start}::${step}]\nprint(f"{part}-{len(part)}")`;
-  const rule: ValidationRule = { type: 'EXACT_STRING', expected: output, caseInsensitive: false };
+  // Variant 2: Simple 3-number for-loop sum
+  const nums = [randInt(2, 7), randInt(2, 7), randInt(2, 7)];
+  const expected = nums.reduce((a, b) => a + b, 0);
+  const code = `total = 0\nfor n in [${nums.join(', ')}]:\n    total = total + n\nprint(total)`;
+  const rule: ValidationRule = { type: 'EXACT_NUMBER', expected };
   return {
     tempId: `auto_py_${slotId}_${crypto.randomBytes(3).toString('hex')}`,
     slotId,
-    title: 'Beacon Slice Formatter Trace',
+    title: 'Basic Python Loop Total',
     category: 'PYTHON_DEBUG',
-    difficulty: 'HARD',
-    estimatedSeconds: 110,
-    instructions:
-      'Trace the Python string slice with start index and step stride, then enter the exact formatted string printed to stdout (case-sensitive).',
-    correctAnswer: output,
+    difficulty: 'EASY',
+    estimatedSeconds: 40,
+    instructions: 'Trace the simple Python loop below and enter the final number printed.',
+    correctAnswer: String(expected),
     codeSnippet: code,
     customInteractiveConfig: {
       mode: 'OUTPUT',
       initialCode: code,
-      objective: 'Enter the exact string printed by the f-string statement.',
+      objective: 'Enter the exact integer printed at the end of the loop.',
       inputLabel: 'Exact Printed Output',
-      placeholder: 'e.g. RNH-3',
+      placeholder: 'Enter integer total',
     },
     customValidationRule: rule,
     source: 'AUTO',

@@ -47,6 +47,7 @@ export const batches = pgTable('batches', {
   name: text('name').notNull(),
   status: text('status').notNull().default('DRAFT'), // DRAFT | LOGIN_OPEN | LOCKED | RUNNING | CLOSED
   durationMinutes: integer('duration_minutes').notNull().default(180),
+  questionSet: integer('question_set').notNull().default(1), // 1..5 official question bank set
   loginOpenedAt: timestamp('login_opened_at'),
   startedAt: timestamp('started_at'),
   deadlineAt: timestamp('deadline_at'),
@@ -155,6 +156,9 @@ export const playerProgress = pgTable(
     startedPlayingAt: timestamp('started_playing_at'),
     accumulatedElapsedMs: integer('accumulated_elapsed_ms').notNull().default(0),
     activeTimerStartedAt: timestamp('active_timer_started_at'),
+    completedGateMinigames: jsonb('completed_gate_minigames').notNull().default([]),
+    minigameBonusPoints: integer('minigame_bonus_points').notNull().default(0),
+    batteryBonusMs: integer('battery_bonus_ms').notNull().default(0),
     completedGameAt: timestamp('completed_game_at'),
     proctorWarningsCount: integer('proctor_warnings_count').notNull().default(0),
     proctorLocked: boolean('proctor_locked').notNull().default(false),
@@ -301,6 +305,7 @@ export const competitionResults = pgTable(
     completedObstacles: integer('completed_obstacles').notNull().default(0),
     completedChapters: integer('completed_chapters').notNull().default(0),
     completedCutscenes: integer('completed_cutscenes').notNull().default(0),
+    minigameBonusPoints: integer('minigame_bonus_points').notNull().default(0),
     incorrectSubmissions: integer('incorrect_submissions').notNull().default(0),
     officialElapsedMs: integer('official_elapsed_ms').notNull(),
     isValidCompletion: boolean('is_valid_completion').notNull().default(false),
@@ -365,6 +370,221 @@ export const auditLogs = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [index('audit_logs_created_idx').on(table.createdAt)]
+);
+
+// ============================================================================
+// SYSTEM MODE & ISOLATED MOCK EDITION TABLES (100% SEPARATED FROM REAL DATA)
+// ============================================================================
+
+export const systemSettings = pgTable('system_settings', {
+  key: text('key').primaryKey(), // e.g. 'ACTIVE_GAME_MODE'
+  value: text('value').notNull(), // 'REAL' | 'MOCK'
+  updatedByAdminId: integer('updated_by_admin_id').references(() => administrators.id, {
+    onDelete: 'set null',
+  }),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const mockBatches = pgTable('mock_batches', {
+  id: serial('id').primaryKey(),
+  batchCode: text('batch_code').notNull().unique(),
+  name: text('name').notNull(),
+  status: text('status').notNull().default('DRAFT'), // DRAFT | LOGIN_OPEN | LOCKED | RUNNING | CLOSED
+  durationMinutes: integer('duration_minutes').notNull().default(180),
+  loginOpenedAt: timestamp('login_opened_at'),
+  startedAt: timestamp('started_at'),
+  deadlineAt: timestamp('deadline_at'),
+  closedAt: timestamp('closed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const mockStudents = pgTable(
+  'mock_students',
+  {
+    id: serial('id').primaryKey(),
+    mockId: text('mock_id').notNull().unique(), // e.g. 'MOCK-101'
+    fullName: text('full_name').notNull(),
+    className: text('class_name').notNull().default('10'),
+    section: text('section').notNull().default('MOCK'),
+    batchId: integer('batch_id').references(() => mockBatches.id, { onDelete: 'set null' }),
+    accessCodeHash: text('access_code_hash').notNull(),
+    accessCodeEnc: text('access_code_enc'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('mock_students_batch_idx').on(table.batchId)]
+);
+
+export const mockSessions = pgTable(
+  'mock_sessions',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull(),
+    batchId: integer('batch_id')
+      .references(() => mockBatches.id, { onDelete: 'cascade' })
+      .notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    status: text('status').notNull().default('WAITING'), // WAITING | ACTIVE | COMPLETED | EXPIRED | REVOKED
+    connected: boolean('connected').notNull().default(true),
+    lastHeartbeatAt: timestamp('last_heartbeat_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+    clientMeta: jsonb('client_meta'),
+  },
+  (table) => [
+    index('mock_sessions_student_idx').on(table.studentId),
+    index('mock_sessions_batch_idx').on(table.batchId),
+  ]
+);
+
+export const mockPlayerProgress = pgTable(
+  'mock_player_progress',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull()
+      .unique(),
+    batchId: integer('batch_id')
+      .references(() => mockBatches.id, { onDelete: 'cascade' })
+      .notNull(),
+    currentChapter: integer('current_chapter').notNull().default(1),
+    currentObstacle: integer('current_obstacle').notNull().default(1),
+    currentSector: text('current_sector').notNull().default('MOCK_TRAINING_SECTOR'),
+    posX: integer('pos_x').notNull().default(170),
+    posY: integer('pos_y').notNull().default(310),
+    discoveredRooms: jsonb('discovered_rooms').notNull().default(['mock_orientation_bay']),
+    repairedMachinery: jsonb('repaired_machinery').notNull().default([]),
+    unlockedPathways: jsonb('unlocked_pathways').notNull().default([]),
+    completedChallengesCount: integer('completed_challenges_count').notNull().default(0),
+    correctChallengesCount: integer('correct_challenges_count').notNull().default(0),
+    incorrectChallengesCount: integer('incorrect_challenges_count').notNull().default(0),
+    incorrectSubmissionsCount: integer('incorrect_submissions_count').notNull().default(0),
+    startedPlayingAt: timestamp('started_playing_at'),
+    accumulatedElapsedMs: integer('accumulated_elapsed_ms').notNull().default(0),
+    activeTimerStartedAt: timestamp('active_timer_started_at'),
+    completedGateMinigames: jsonb('completed_gate_minigames').notNull().default([]),
+    minigameBonusPoints: integer('minigame_bonus_points').notNull().default(0),
+    batteryBonusMs: integer('battery_bonus_ms').notNull().default(0),
+    completedGameAt: timestamp('completed_game_at'),
+    proctorWarningsCount: integer('proctor_warnings_count').notNull().default(0),
+    proctorLocked: boolean('proctor_locked').notNull().default(false),
+    proctorLockedAt: timestamp('proctor_locked_at'),
+    proctorLastViolation: text('proctor_last_violation'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('mock_player_progress_batch_idx').on(table.batchId)]
+);
+
+export const mockAttempts = pgTable(
+  'mock_attempts',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull(),
+    sessionId: integer('session_id').references(() => mockSessions.id, { onDelete: 'set null' }),
+    challengeId: text('challenge_id').notNull(), // 'M01' .. 'M15'
+    submittedPayload: jsonb('submitted_payload').notNull(),
+    isCorrect: boolean('is_correct').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('mock_attempts_student_challenge_idx').on(table.studentId, table.challengeId)]
+);
+
+export const mockChallengeCompletions = pgTable(
+  'mock_challenge_completions',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull(),
+    challengeId: text('challenge_id').notNull(), // 'M01' .. 'M15'
+    outcome: text('outcome').notNull().default('CORRECT'), // CORRECT | INCORRECT
+    attemptsCount: integer('attempts_count').notNull().default(1),
+    completedAt: timestamp('completed_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('mock_challenge_completions_student_ch_uq').on(table.studentId, table.challengeId),
+  ]
+);
+
+export const mockObstacleCompletions = pgTable(
+  'mock_obstacle_completions',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull(),
+    obstacleNumber: integer('obstacle_number').notNull(), // 1 | 2 | 3
+    completedAt: timestamp('completed_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('mock_obstacle_completions_student_obs_uq').on(table.studentId, table.obstacleNumber),
+  ]
+);
+
+export const mockCutsceneCheckpoints = pgTable(
+  'mock_cutscene_checkpoints',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull(),
+    cutsceneId: text('cutscene_id').notNull(), // 'MCS01' | 'MCS02'
+    requiredDurationSec: integer('required_duration_sec').notNull(),
+    status: text('status').notNull().default('STARTED'), // STARTED | COMPLETED
+    startedAt: timestamp('started_at').defaultNow().notNull(),
+    completedAt: timestamp('completed_at'),
+  },
+  (table) => [
+    uniqueIndex('mock_cutscene_checkpoints_student_cs_uq').on(table.studentId, table.cutsceneId),
+  ]
+);
+
+export const mockEvidenceInventory = pgTable(
+  'mock_evidence_inventory',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull(),
+    itemKey: text('item_key').notNull(),
+    title: text('title').notNull(),
+    category: text('category').notNull(),
+    content: text('content').notNull(),
+    chapterNumber: integer('chapter_number').notNull().default(1),
+    collectedAt: timestamp('collected_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('mock_evidence_inventory_student_item_uq').on(table.studentId, table.itemKey),
+  ]
+);
+
+export const mockResults = pgTable(
+  'mock_results',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .references(() => mockStudents.id, { onDelete: 'cascade' })
+      .notNull()
+      .unique(),
+    batchId: integer('batch_id')
+      .references(() => mockBatches.id, { onDelete: 'cascade' })
+      .notNull(),
+    completedChallenges: integer('completed_challenges').notNull().default(0),
+    correctChallenges: integer('correct_challenges').notNull().default(0),
+    incorrectChallenges: integer('incorrect_challenges').notNull().default(0),
+    completedObstacles: integer('completed_obstacles').notNull().default(0),
+    minigameBonusPoints: integer('minigame_bonus_points').notNull().default(0),
+    incorrectSubmissions: integer('incorrect_submissions').notNull().default(0),
+    officialElapsedMs: integer('official_elapsed_ms').notNull(),
+    isValidCompletion: boolean('is_valid_completion').notNull().default(false),
+    recordedAt: timestamp('recorded_at').defaultNow().notNull(),
+  },
+  (table) => [index('mock_results_batch_idx').on(table.batchId)]
 );
 
 // Relations

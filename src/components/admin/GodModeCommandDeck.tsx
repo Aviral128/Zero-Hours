@@ -137,6 +137,7 @@ interface OperatorDossier {
     batchId: number | null;
     batchCode: string | null;
     batchName: string | null;
+    questionSet?: number;
     isActive: boolean;
     accessCode: string | null;
   };
@@ -233,7 +234,7 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
       return {
         tag: 'UNLOCK',
         color: 'text-[#00FF9D]',
-        summary: `Super Admin unlocked workstation for ${String(p.competitionId || p.studentId || '')}`,
+        summary: `Admin unlocked workstation for ${String(p.competitionId || p.studentId || '')}`,
       };
     case 'admin:broadcast':
       return {
@@ -268,12 +269,14 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
 export function OperatorXRayModal({
   studentId,
   adminFetch,
+  specialOps = false,
   onClose,
   onMutated,
   notify,
 }: {
   studentId: number;
   adminFetch: (url: string, options?: RequestInit) => Promise<Response>;
+  specialOps?: boolean;
   onClose: () => void;
   onMutated: () => void;
   notify: (kind: 'INFO' | 'SUCCESS' | 'ERROR', text: string) => void;
@@ -327,6 +330,26 @@ export function OperatorXRayModal({
       notify('SUCCESS', data.message || 'Root intervention executed.');
       setConfirmReset(false);
       setConfirmFinish(false);
+      await loadDossier();
+      onMutated();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const runBlessAction = async (mode: 'BOOST' | 'CHAPTER' | 'NEXT_5' | 'VICTORY') => {
+    setBusyAction(`BLESS_${mode}`);
+    try {
+      const res = await adminFetch(`/api/admin/students/${studentId}/bless`, {
+        method: 'POST',
+        body: JSON.stringify({ mode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Operation failed.');
+        return;
+      }
+      notify('SUCCESS', data.message || 'Bless applied.');
       await loadDossier();
       onMutated();
     } finally {
@@ -517,9 +540,9 @@ export function OperatorXRayModal({
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Location</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Location &amp; Set</div>
                   <div className="font-mono text-sm font-bold text-[#00F0FF] mt-1 tabular-nums">
-                    CH 0{dossier.progress?.currentChapter ?? 1} · ({dossier.progress?.posX ?? 0}, {dossier.progress?.posY ?? 0})
+                    CH 0{dossier.progress?.currentChapter ?? 1} · SET {dossier.student.questionSet ?? 1}
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
@@ -606,6 +629,55 @@ export function OperatorXRayModal({
                           : 'Clear Proctoring Warnings'}
                     </span>
                   </button>
+                </div>
+              )}
+
+              {/* Silent Extra Bless Strip (visible only when authorized) */}
+              {specialOps && (
+                <div className="rounded-xl p-4 border border-[#FFD166]/40 bg-[#FFD166]/[0.06] flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFD166] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>BLESS PROTOCOL</span>
+                    </div>
+                    <div className="text-xs text-[#C6D3E3]">
+                      Instant recharge, unlock, bonus points, or chapter/run progression boost.
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void runBlessAction('BOOST')}
+                      className="px-3 py-1.5 rounded-lg bg-[#FFD166]/18 border border-[#FFD166]/60 text-[#FFE599] hover:bg-[#FFD166]/30 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                    >
+                      {busyAction === 'BLESS_BOOST' ? 'Blessing...' : 'Bless Boost (+60m · +50)'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void runBlessAction('NEXT_5')}
+                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#8EFFD1] hover:bg-[#00FF9D]/26 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                    >
+                      {busyAction === 'BLESS_NEXT_5' ? 'Blessing...' : 'Bless Next 5'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void runBlessAction('CHAPTER')}
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/26 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                    >
+                      {busyAction === 'BLESS_CHAPTER' ? 'Blessing...' : 'Bless Chapter'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void runBlessAction('VICTORY')}
+                      className="px-3 py-1.5 rounded-lg bg-[#C4B5FD]/18 border border-[#C4B5FD]/60 text-[#E4DCFF] hover:bg-[#C4B5FD]/30 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                    >
+                      {busyAction === 'BLESS_VICTORY' ? 'Blessing...' : 'Bless Victory'}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1073,7 +1145,7 @@ export function GodModeCommandDeck({
   onUnlockProctor,
   unlockingProctorId = null,
   isSuperAdmin,
-  adminUsername,
+  specialOps = false,
   onMutated,
   onInspectStudent,
   notify,
@@ -1086,13 +1158,12 @@ export function GodModeCommandDeck({
   onUnlockProctor?: (studentId: number) => Promise<void> | void;
   unlockingProctorId?: number | null;
   isSuperAdmin: boolean;
-  adminUsername?: string | null;
+  specialOps?: boolean;
   onMutated: () => void;
   onInspectStudent: (studentId: number) => void;
   notify: (kind: 'INFO' | 'SUCCESS' | 'ERROR', text: string) => void;
 }) {
-  const isAviralSuperAdmin =
-    isSuperAdmin && (adminUsername || '').trim().toLowerCase() === 'aviralsultaniya';
+  const hasSpecialOps = Boolean(isSuperAdmin && specialOps);
   const [telemetry, setTelemetry] = useState<TelemetryPayload | null>(null);
   const [wiretap, setWiretap] = useState<WiretapItem[]>([]);
   const [wiretapPaused, setWiretapPaused] = useState(false);
@@ -1132,15 +1203,16 @@ export function GodModeCommandDeck({
   const [massBatchId, setMassBatchId] = useState(() => (batches[0] ? String(batches[0].id) : ''));
   const [massBusy, setMassBusy] = useState<string | null>(null);
   const [confirmMassKick, setConfirmMassKick] = useState(false);
-  const [pdfBusy, setPdfBusy] = useState<'KEY' | 'BOOKLET' | 'BROCHURE' | null>(null);
+  const [pdfSetChoice, setPdfSetChoice] = useState<'1' | '2' | '3' | '4' | '5' | 'all'>('1');
+  const [pdfBusy, setPdfBusy] = useState<'KEY' | 'BOOKLET' | 'MOCK_KEY' | 'MOCK_BOOKLET' | 'BROCHURE' | null>(null);
 
-  const handleDownloadQuestionsPdf = async (includeAnswers: boolean) => {
-    setPdfBusy(includeAnswers ? 'KEY' : 'BOOKLET');
+  const handleDownloadMockQuestionsPdf = async (includeAnswers: boolean) => {
+    setPdfBusy(includeAnswers ? 'MOCK_KEY' : 'MOCK_BOOKLET');
     try {
-      const res = await adminFetch(`/api/admin/questions/pdf?answers=${includeAnswers ? 'true' : 'false'}`);
+      const res = await adminFetch(`/api/admin/mock/questions/pdf?answers=${includeAnswers ? 'true' : 'false'}`);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        notify('ERROR', err.error || 'Could not generate 100-question PDF.');
+        notify('ERROR', err.error || 'Could not generate Mock 20-question PDF.');
         return;
       }
       const blob = await res.blob();
@@ -1148,8 +1220,8 @@ export function GodModeCommandDeck({
       const a = document.createElement('a');
       a.href = url;
       a.download = includeAnswers
-        ? 'CHRONOSPHERE_100_QUESTIONS_MASTER_KEY.pdf'
-        : 'CHRONOSPHERE_100_QUESTIONS_BOOKLET.pdf';
+        ? 'CHRONOSPHERE_MOCK_20_QUESTIONS_MASTER_KEY.pdf'
+        : 'CHRONOSPHERE_MOCK_20_QUESTIONS_BOOKLET.pdf';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1157,8 +1229,52 @@ export function GodModeCommandDeck({
       notify(
         'SUCCESS',
         includeAnswers
-          ? 'Downloaded 100-Question Master Answer Key PDF (Q01–Q100).'
-          : 'Downloaded 100-Question Competition Booklet PDF (Questions Only).'
+          ? 'Downloaded Mock 20-Question Master Answer Key PDF (M01–M20).'
+          : 'Downloaded Mock 20-Question Practice Booklet PDF (Questions Only).'
+      );
+    } catch {
+      notify('ERROR', 'Network error while generating Mock PDF.');
+    } finally {
+      setPdfBusy(null);
+    }
+  };
+
+  const handleDownloadQuestionsPdf = async (includeAnswers: boolean) => {
+    setPdfBusy(includeAnswers ? 'KEY' : 'BOOKLET');
+    try {
+      const res = await adminFetch(
+        `/api/admin/questions/pdf?set=${pdfSetChoice}&answers=${includeAnswers ? 'true' : 'false'}`
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not generate question bank PDF.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download =
+        pdfSetChoice === 'all'
+          ? includeAnswers
+            ? 'CHRONOSPHERE_ALL_5_SETS_500_QUESTIONS_MASTER_KEY.pdf'
+            : 'CHRONOSPHERE_ALL_5_SETS_500_QUESTIONS_BOOKLET.pdf'
+          : includeAnswers
+            ? `CHRONOSPHERE_SET_${pdfSetChoice}_100_QUESTIONS_MASTER_KEY.pdf`
+            : `CHRONOSPHERE_SET_${pdfSetChoice}_100_QUESTIONS_BOOKLET.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify(
+        'SUCCESS',
+        pdfSetChoice === 'all'
+          ? includeAnswers
+            ? 'Downloaded All 5 Sets (500 Questions) Master Answer Key PDF.'
+            : 'Downloaded All 5 Sets (500 Questions) Competition Booklet PDF.'
+          : includeAnswers
+            ? `Downloaded Set ${pdfSetChoice} (100 Questions) Master Answer Key PDF.`
+            : `Downloaded Set ${pdfSetChoice} (100 Questions) Booklet PDF.`
       );
     } catch {
       notify('ERROR', 'Network error while generating PDF.');
@@ -1168,7 +1284,7 @@ export function GodModeCommandDeck({
   };
 
   const handleDownloadBrochurePdf = async () => {
-    if (!isAviralSuperAdmin) return;
+    if (!hasSpecialOps) return;
     setPdfBusy('BROCHURE');
     try {
       const res = await adminFetch('/api/admin/brochure/pdf');
@@ -1218,6 +1334,26 @@ export function GodModeCommandDeck({
       }
       notify('SUCCESS', data.message || 'Batch mass-op executed.');
       setConfirmMassKick(false);
+      onMutated();
+      void loadTelemetry();
+    } finally {
+      setMassBusy(null);
+    }
+  };
+
+  const runBatchBless = async () => {
+    if (!hasSpecialOps || !massBatchId) return;
+    setMassBusy('BLESS_BATCH');
+    try {
+      const res = await adminFetch(`/api/admin/batches/${massBatchId}/bless`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Batch bless failed.');
+        return;
+      }
+      notify('SUCCESS', data.message || 'Batch blessed.');
       onMutated();
       void loadTelemetry();
     } finally {
@@ -1346,7 +1482,7 @@ export function GodModeCommandDeck({
       return;
     }
 
-    if (isAviralSuperAdmin && /^(brochure|download\s+brochure)$/i.test(trimmed)) {
+    if (hasSpecialOps && /^(brochure|download\s+brochure)$/i.test(trimmed)) {
       setCliLines((prev) =>
         [
           ...prev,
@@ -1579,10 +1715,10 @@ export function GodModeCommandDeck({
               </div>
               <div>
                 <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FF85A1]">
-                  SUPER ADMIN PROCTORING LOCKOUT CONTROL
+                  ADMIN PROCTORING LOCKOUT CONTROL
                 </div>
                 <p className="text-xs text-[#E4ECF7] mt-0.5">
-                  Students who minimize, exit fullscreen, or switch/add tabs receive {PROCTOR_MAX_WARNINGS} warnings and lock on the 3rd violation. Only a Super Admin can unlock them.
+                  Students who minimize, exit fullscreen, or switch/add tabs receive {PROCTOR_MAX_WARNINGS} warnings and lock on the 3rd violation. An Admin can unlock them below.
                 </p>
               </div>
             </div>
@@ -1629,27 +1765,21 @@ export function GodModeCommandDeck({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {isSuperAdmin ? (
-                    <button
-                      type="button"
-                      disabled={unlockingProctorId === item.studentId}
-                      onClick={() => onUnlockProctor && void onUnlockProctor(item.studentId)}
-                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-                    >
-                      <Unlock className="w-3.5 h-3.5" />
-                      <span>
-                        {unlockingProctorId === item.studentId
-                          ? 'Unlocking...'
-                          : item.proctorLocked
-                            ? 'Unlock'
-                            : 'Reset'}
-                      </span>
-                    </button>
-                  ) : (
-                    <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded bg-white/[0.06] border border-white/[0.12] text-[#A8B8CE]">
-                      Super Admin Only
+                  <button
+                    type="button"
+                    disabled={unlockingProctorId === item.studentId}
+                    onClick={() => onUnlockProctor && void onUnlockProctor(item.studentId)}
+                    className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>
+                      {unlockingProctorId === item.studentId
+                        ? 'Unlocking...'
+                        : item.proctorLocked
+                          ? 'Unlock'
+                          : 'Reset'}
                     </span>
-                  )}
+                  </button>
                 </div>
               </div>
             ))}
@@ -1667,7 +1797,7 @@ export function GodModeCommandDeck({
               <span>ROOT://CHRONOSPHERE_CLI</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {['status', 'scan online', 'scan stuck', 'hardest', 'audit', 'help', ...(isAviralSuperAdmin ? ['brochure'] : [])].map((macro) => (
+              {['status', 'scan online', 'scan stuck', 'hardest', 'audit', 'help', ...(hasSpecialOps ? ['brochure'] : [])].map((macro) => (
                 <button
                   key={macro}
                   type="button"
@@ -2084,6 +2214,18 @@ export function GodModeCommandDeck({
               ))}
             </div>
 
+            {hasSpecialOps && (
+              <button
+                type="button"
+                disabled={massBusy !== null || !massBatchId}
+                onClick={() => void runBatchBless()}
+                className="px-3.5 py-2 rounded-xl bg-[#FFD166]/16 border border-[#FFD166]/60 text-[#FFE599] hover:bg-[#FFD166]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{massBusy === 'BLESS_BATCH' ? 'Blessing...' : 'Bless Batch'}</span>
+              </button>
+            )}
+
             {!confirmMassKick ? (
               <button
                 type="button"
@@ -2117,7 +2259,7 @@ export function GodModeCommandDeck({
         </div>
         )}
 
-        {/* 100-Question Master Bank PDF Export Bar */}
+        {/* 5-Set 500-Question Master Bank PDF Export Bar */}
         <div className={`${isSuperAdmin ? 'mt-4 pt-4 border-t border-white/[0.08]' : ''} flex flex-wrap items-center justify-between gap-3`}>
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/40 flex items-center justify-center shrink-0">
@@ -2125,15 +2267,29 @@ export function GodModeCommandDeck({
             </div>
             <div>
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
-                100-QUESTION BANK PDF GENERATOR (Q01–Q100)
+                5-SET QUESTION BANK PDF GENERATOR (500 QUESTIONS)
               </div>
               <div className="text-xs text-[#8B97AB]">
-                Export all 100 questions across all 5 sectors as a formatted PDF booklet or confidential Master Answer Key.
+                Export any single 100-question set (Set 1–5) or all 500 questions set-wise as a booklet or confidential Master Answer Key.
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={pdfSetChoice}
+              onChange={(e) => setPdfSetChoice(e.target.value as '1' | '2' | '3' | '4' | '5' | 'all')}
+              aria-label="Select question set for PDF export"
+              className="px-3 py-2 rounded-xl bg-[#03050A] border border-white/[0.16] text-xs font-mono text-white"
+            >
+              <option value="1">Set 1 (100 Q)</option>
+              <option value="2">Set 2 (100 Q)</option>
+              <option value="3">Set 3 (100 Q)</option>
+              <option value="4">Set 4 (100 Q)</option>
+              <option value="5">Set 5 (100 Q)</option>
+              <option value="all">All 5 Sets (500 Q)</option>
+            </select>
+
             <button
               type="button"
               disabled={pdfBusy !== null}
@@ -2151,13 +2307,58 @@ export function GodModeCommandDeck({
               className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#00FF9D] hover:bg-[#00FF9D]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{pdfBusy === 'KEY' ? 'Generating PDF...' : 'All 100 + Answer Key PDF'}</span>
+              <span>
+                {pdfBusy === 'KEY'
+                  ? 'Generating PDF...'
+                  : pdfSetChoice === 'all'
+                    ? 'All 500 + Answer Key PDF'
+                    : `Set ${pdfSetChoice} + Answer Key PDF`}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* 10-Page Official Event Brochure PDF (Exclusive to Super Admin aviralsultaniya) */}
-        {isAviralSuperAdmin && (
+        {/* 20-Question Mock Round 2 PDF Generator (All Authenticated Admins) */}
+        <div className="mt-4 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#F59E0B]/14 border border-[#F59E0B]/50 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4 text-[#FCD34D]" />
+            </div>
+            <div>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FCD34D]">
+                MOCK ROUND 2 — 20-QUESTION PDF GENERATOR (M01–M20)
+              </div>
+              <div className="text-xs text-[#8B97AB]">
+                Export all 20 isolated Mock Arena questions across all 4 chambers as a practice booklet or confidential Master Answer Key.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={pdfBusy !== null}
+              onClick={() => handleDownloadMockQuestionsPdf(false)}
+              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{pdfBusy === 'MOCK_BOOKLET' ? 'Generating Mock PDF...' : 'Mock Questions Only PDF'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={pdfBusy !== null}
+              onClick={() => handleDownloadMockQuestionsPdf(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#F59E0B]/16 border border-[#F59E0B]/60 text-[#FCD34D] hover:bg-[#F59E0B]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{pdfBusy === 'MOCK_KEY' ? 'Generating Mock Key...' : 'Mock 20 + Answer Key PDF'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 10-Page Official Event Brochure PDF */}
+        {hasSpecialOps && (
           <div className="mt-4 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-[#FFD166]/14 border border-[#FFD166]/50 flex items-center justify-center shrink-0">
@@ -2165,7 +2366,7 @@ export function GodModeCommandDeck({
               </div>
               <div>
                 <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFD166]">
-                  OFFICIAL 10-PAGE EVENT BROCHURE PDF (SUPER ADMIN EXCLUSIVE)
+                  OFFICIAL 10-PAGE EVENT BROCHURE PDF
                 </div>
                 <div className="text-xs text-[#8B97AB]">
                   Print-ready 10-page Landscape A4 Chronosphere: Zero Hour brochure (MVA 25 Years, Tech Lab gallery, 5 sectors, batches, rules &amp; team — no website names).

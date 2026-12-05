@@ -23,6 +23,7 @@ export function PhaserFacilityView({ dynamicState, callbacks }: Props) {
     const wrappedCallbacks: FacilitySceneCallbacks = {
       onInteractChallenge: (id) => callbacksRef.current.onInteractChallenge(id),
       onUseElevator: (ch) => callbacksRef.current.onUseElevator(ch),
+      onInteractGateMinigame: (gateId) => callbacksRef.current.onInteractGateMinigame?.(gateId),
       onCheckpoint: (x, y, r) => callbacksRef.current.onCheckpoint(x, y, r),
       onOpenSettings: () => callbacksRef.current.onOpenSettings(),
       onNearbyPromptChange: (p) => callbacksRef.current.onNearbyPromptChange(p),

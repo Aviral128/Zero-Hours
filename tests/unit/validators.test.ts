@@ -11,7 +11,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q02: { answer: 'CIRCLE' },
   Q03: { connections: { A: 'S3', B: 'S4', C: 'S1', D: 'S2' } },
   Q04: { answer: 79 },
-  Q05: { code: 'def boot_temi(power):\n    if power == 100:\n        return "ONLINE"\n    return "STANDBY"' },
+  Q05: { code: 'power = 100\nif power == 100:\n    print("ONLINE")' },
   Q06: { connections: { R1: 'TURB', R2: 'COOL', R3: 'TEL', R4: 'SEC' } },
   Q07: { answer: 60 },
   Q08: { answer: 'COOLANT_PUMP' },
@@ -29,7 +29,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   },
   Q17: { connections: { U: 'T4', V: 'T2', W: 'T1', BRK: 'T3' } },
   Q18: { answer: 4 },
-  Q19: { code: 'def can_open_door(stopped, aligned):\n    if stopped and aligned:\n        return True\n    return False' },
+  Q19: { code: 'stopped = True\naligned = True\nif stopped and aligned:\n    print("OPEN")' },
   Q20: { answer: '4248' },
 
   // CHAPTER 2 (Q21–Q40)
@@ -37,7 +37,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q22: { answer: 745 },
   Q23: { answer: 'MIRA' },
   Q24: { answer: 191 },
-  Q25: { answer: 6 },
+  Q25: { answer: 10 },
   Q26: { answer: '8316' },
   Q27: { connections: { N: 'PD', E: 'PB', S: 'PA', W: 'PC' } },
   Q28: { beats: [['D'], ['F'], ['J'], ['K'], ['J'], ['F'], ['D'], ['K']] },
@@ -46,7 +46,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q31: { beats: [['D'], ['REST'], ['J'], ['K'], ['REST'], ['F'], ['D'], ['REST']] },
   Q32: { values: [54, 486] },
   Q33: { switches: { P1: false, P2: true, P3: true, P4: false } },
-  Q34: { code: 'calibrated = []\nfor band in range(1, 6):\n    calibrated.append(band)\nprint(calibrated)' },
+  Q34: { code: 'for band in range(1, 4):\n    print(band)' },
   Q35: { sequence: ['STAR', 'SQUARE', 'CIRCLE', 'TRIANGLE', 'STAR', 'SQUARE'] },
   Q36: { answer: 'MUX' },
   Q37: {
@@ -55,7 +55,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
     ],
   },
   Q38: { left: [8, 12], right: [4, 6, 10] },
-  Q39: { answer: '24OR' },
+  Q39: { answer: 6 },
   Q40: { answer: 'ECHO_ROOT' },
 
   // CHAPTER 3 (Q41–Q60)
@@ -63,20 +63,20 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q42: { answer: 'ENTRY_C' },
   Q43: { answer: 'VIKRAM' },
   Q44: { selected: ['MIRA', 'CHRONO'] },
-  Q45: { code: 'def count_archived(records):\n    n = 0\n    for status in records:\n        if status == "ARCHIVED":\n            n += 1\n    return n' },
+  Q45: { code: 'status = "OPEN"\nif status == "OPEN":\n    print("OK")' },
   Q46: { sequence: ['CAL', 'TAPE', 'ALERT', 'WIPE', 'AWAKE'] },
   Q47: { connections: { CH1: 'COBALT', CH2: 'AMBER', CH3: 'SILVER' } },
   Q48: { sequence: ['R1', 'R2', 'R3', 'R5', 'R4'] },
   Q49: { answer: 94 },
   Q50: { connections: { BLUE: 'RD2', GREEN: 'RD4', AMBER: 'RD1', IR: 'RD3' } },
   Q51: { answer: 'PROBE' },
-  Q52: { answer: 3 },
+  Q52: { answer: 4 },
   Q53: { answer: 150 },
   Q54: { connections: { CORE: 'P3', INDEX: 'P1', BACKUP: 'P4', MIRROR: 'P2' } },
   Q55: { switches: { X: true, Y: true, Z: false, W: false } },
-  Q56: { code: 'def restore_sector(integrity):\n    if integrity >= 80:\n        return "RESTORED"\n    return "LOCKED"' },
+  Q56: { code: 'score = 80\nif score >= 80:\n    print("RESTORED")' },
   Q57: { sequence: ['TRIANGLE', 'CIRCLE', 'SQUARE', 'STAR', 'CIRCLE', 'TRIANGLE', 'SQUARE'] },
-  Q58: { answer: 29 },
+  Q58: { answer: 10 },
   Q59: {
     path: [
       [0, 0], [1, 0], [1, 1], [2, 1], [3, 1], [3, 2], [3, 3], [3, 4], [4, 4],
@@ -89,14 +89,14 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q62: { answer: '6194' },
   Q63: { values: [33, 65] },
   Q64: { answer: 8 },
-  Q65: { answer: 11 },
+  Q65: { answer: 14 },
   Q66: { sequence: ['P2', 'P5', 'P1', 'P3', 'P4'] },
   Q67: { answer: 'SPOOF' },
   Q68: { connections: { ALPHA: 'NULL', BETA: 'CHRONO', GAMMA: 'PHASE' } },
   Q69: { answer: 34 },
   Q70: { sequence: ['SQUARE', 'STAR', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'STAR', 'CIRCLE'] },
   Q71: { beats: [['D'], ['F'], ['D', 'J'], ['K'], ['F', 'K'], ['J'], ['D', 'J'], ['K']] },
-  Q72: { code: 'phase_sum = 0\nfor hz in range(2, 11, 2):\n    phase_sum += hz\nprint(phase_sum)' },
+  Q72: { code: 'for n in range(1, 6):\n    print(n)' },
   Q73: { beats: [['D', 'K'], ['REST'], ['F', 'J'], ['D'], ['REST'], ['F', 'J'], ['K'], ['D', 'K']] },
   Q74: { connections: { FN: 'A4', FS: 'A2', FE: 'A3', FW: 'A1' } },
   Q75: { answer: 72 },
@@ -111,7 +111,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   },
   Q77: { left: [9, 14], right: [5, 7, 11] },
   Q78: { answer: 'FIELD_STEADY' },
-  Q79: { answer: 24 },
+  Q79: { answer: 12 },
   Q80: { answer: 13 },
 
   // CHAPTER 5 (Q81–Q100)
@@ -121,7 +121,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q84: { answer: 50 },
   Q85: { connections: { CRYO: 'INJ_B', PLASMA: 'INJ_D', MAG: 'INJ_A', GND: 'INJ_C' } },
   Q86: { switches: { S1: true, S2: false, S3: true, S4: true } },
-  Q87: { code: 'def authorize_zero(clearance, verified):\n    if clearance >= 5 and verified:\n        return "GRANTED"\n    return "DENIED"' },
+  Q87: { code: 'level = 5\nif level == 5:\n    print("GRANTED")' },
   Q88: { connections: { V1: 'OMEGA', V2: 'BETA', V3: 'ALPHA' } },
   Q89: { answer: 'MAG_COIL' },
   Q90: { sequence: ['S1', 'S2', 'S3', 'S4', 'S5'] },
@@ -132,7 +132,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   },
   Q92: { answer: 'OUTER' },
   Q93: { values: [108, 972] },
-  Q94: { answer: 30 },
+  Q94: { answer: 14 },
   Q95: {
     // START(0,0)S -> STRAIGHT(1,0)N-S[rot0] -> CORNER(2,0)N-E[rot0] -> CORNER(2,1)N-W[rot3] -> CORNER(1,1)E-S[rot1] -> STRAIGHT(1,2)E-W[rot1] -> CORNER(1,3)S-W[rot2] -> STRAIGHT(2,3)N-S[rot0] -> GOAL(3,3)
     rotations: [
@@ -164,8 +164,10 @@ describe('CHRONOSPHERE: ZERO HOUR — 100-Challenge Catalog, 15 Python Trials & 
       expect(SERVER_CHALLENGES.filter((c) => c.obstacleNumber === obs)).toHaveLength(5);
     }
 
-    // Verify all 100 challenges are mapped inside the 5 interconnected 2.5D world maps
-    const mappedIds = Object.values(WORLD_MAPS).flatMap((m) => m.interactables.map((n) => n.challengeId));
+    // Verify all 100 official challenges are mapped inside the 5 interconnected 2.5D competition world maps
+    const mappedIds = Object.values(WORLD_MAPS)
+      .filter((m) => m.sectorId !== 'MOCK_TRAINING_SECTOR')
+      .flatMap((m) => m.interactables.map((n) => n.challengeId));
     expect(new Set(mappedIds).size).toBe(100);
   });
 
@@ -187,10 +189,10 @@ describe('CHRONOSPHERE: ZERO HOUR — 100-Challenge Catalog, 15 Python Trials & 
   });
 
   it('accepts valid alternate Python patches and balance solutions', () => {
-    // Q72 also accepts range(2, 12, 2)
+    // Q45 also accepts single quotes around 'OPEN'
     expect(
-      validateChallengeSubmission(CHALLENGE_BY_ID.Q72.validationRule, {
-        code: 'phase_sum = 0\nfor hz in range(2, 12, 2):\n    phase_sum += hz\nprint(phase_sum)',
+      validateChallengeSubmission(CHALLENGE_BY_ID.Q45.validationRule, {
+        code: "status = 'OPEN'\nif status == 'OPEN':\n    print(\"OK\")",
       })
     ).toBe(true);
 
@@ -199,10 +201,26 @@ describe('CHRONOSPHERE: ZERO HOUR — 100-Challenge Catalog, 15 Python Trials & 
     expect(validateChallengeSubmission(CHALLENGE_BY_ID.Q38.validationRule, { left: [4, 6], right: [8, 10, 12] })).toBe(false);
   });
 
-  it('enforces exact mandatory cutscene durations totaling 290 seconds', () => {
-    expect(CUTSCENE_SEQUENCE).toEqual(['CS01', 'CS02', 'CS03', 'CS04', 'CS05', 'CS06']);
+  it('enforces all 10 expanded mandatory official story cutscenes with valid positive durations', () => {
+    expect(CUTSCENE_SEQUENCE).toEqual([
+      'CS01',
+      'CS01B',
+      'CS02',
+      'CS02B',
+      'CS03',
+      'CS03B',
+      'CS04',
+      'CS04B',
+      'CS05',
+      'CS06',
+    ]);
+    for (const id of CUTSCENE_SEQUENCE) {
+      expect(CUTSCENES[id]).toBeDefined();
+      expect(CUTSCENES[id].beats.length).toBeGreaterThanOrEqual(4);
+      expect(CUTSCENES[id].durationSec).toBeGreaterThanOrEqual(18);
+    }
     const total = CUTSCENE_SEQUENCE.reduce((sum, id) => sum + CUTSCENES[id].durationSec, 0);
-    expect(total).toBe(290);
+    expect(total).toBe(370);
   });
 
   it('ranks completions by Correct Count DESC, Official Elapsed Time ASC, Wrong Attempts ASC, and selects Top 10 per batch (20 total)', () => {

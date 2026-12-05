@@ -60,6 +60,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
         />
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || !textVal.trim()}
           onClick={handleSubmit}
           className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -112,6 +113,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting}
             onClick={handleSubmit}
             className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -153,6 +155,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || !selectedChoice}
           onClick={handleSubmit}
           className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -222,6 +225,7 @@ export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: Engi
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || !selectedModule}
           onClick={async () => {
             setSubmitting(true);
@@ -294,6 +298,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting}
             onClick={async () => {
               setSubmitting(true);
@@ -369,6 +374,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting || left.length + right.length < weights.length}
             onClick={async () => {
               setSubmitting(true);
@@ -432,6 +438,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting}
           onClick={async () => {
             setSubmitting(true);
@@ -601,6 +608,7 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
             </div>
             <button
               type="button"
+              data-challenge-submit="true"
               disabled={disabled || submitting || entered.length !== cfg.sequenceLength}
               onClick={async () => {
                 setSubmitting(true);

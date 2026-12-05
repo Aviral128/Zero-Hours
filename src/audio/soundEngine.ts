@@ -623,11 +623,18 @@ class SoundEngine {
   /**
    * Sci-fi non-TTS character vocal cadence blips (used in COMMS mode or when browser has no voices).
    */
-  private playSciFiCommsCadence(text: string, speaker: SpeechSpeaker, gen: number, onDone?: () => void) {
+  private playSciFiCommsCadence(
+    text: string,
+    speaker: SpeechSpeaker,
+    gen: number,
+    onDone?: () => void,
+    speedMultiplier = 1,
+  ) {
     const basePitch =
       speaker === 'ECHO' ? 210 : speaker === 'TEMI' ? 520 : speaker === 'MIRA' ? 390 : 310;
     const wave: OscillatorType = speaker === 'ECHO' ? 'sine' : speaker === 'TEMI' ? 'sine' : 'triangle';
     const wordCount = Math.min(22, Math.max(5, text.split(/\s+/).length));
+    const stepMs = Math.max(60, Math.round(95 / speedMultiplier));
 
     this.duckMusic(true);
     this.playCommsFrame(speaker, 'OPEN');
@@ -637,7 +644,7 @@ class SoundEngine {
         if (this.speechGen !== gen) return;
         const inflection = 0.88 + ((i * 37) % 10) * 0.032;
         this.playTone(basePitch * inflection, 0.068, wave, speaker === 'ECHO' ? 0.11 : 0.09);
-      }, 90 + i * 95);
+      }, 90 + i * stepMs);
     }
 
     window.setTimeout(() => {
@@ -645,7 +652,7 @@ class SoundEngine {
       this.playCommsFrame(speaker, 'CLOSE');
       this.duckMusic(false);
       onDone?.();
-    }, 180 + wordCount * 95);
+    }, 180 + wordCount * stepMs);
   }
 
   private activeUtterance: SpeechSynthesisUtterance | null = null;
@@ -737,9 +744,10 @@ class SoundEngine {
     effectiveVol: number,
     gen: number,
     finishOnce: () => void,
+    speedMultiplier = 1,
   ) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      this.playSciFiCommsCadence(clean, speaker, gen, finishOnce);
+      this.playSciFiCommsCadence(clean, speaker, gen, finishOnce, speedMultiplier);
       return;
     }
 
@@ -788,12 +796,14 @@ class SoundEngine {
         const pitchDelta = isQuestion ? 0.03 : isExclamation ? 0.015 : idx % 2 === 1 ? -0.015 : 0;
         const rateDelta = isQuestion ? 0.01 : idx === chunks.length - 1 ? -0.02 : 0;
         utter.pitch = Math.max(0.85, Math.min(1.14, p.pitch + pitchDelta));
-        utter.rate = Math.max(0.84, Math.min(1.06, p.rate + rateDelta));
+        const baseRate = Math.max(0.84, Math.min(1.06, p.rate + rateDelta));
+        utter.rate = Math.max(0.84, Math.min(1.3, baseRate * speedMultiplier));
         if (voice) utter.voice = voice;
 
         utter.onend = () => {
           if (this.speechGen !== gen) return;
-          this.speechChunkTimer = window.setTimeout(() => speakChunk(idx + 1), 155);
+          const pauseMs = Math.max(80, Math.round(155 / speedMultiplier));
+          this.speechChunkTimer = window.setTimeout(() => speakChunk(idx + 1), pauseMs);
         };
         utter.onerror = () => {
           if (this.speechGen !== gen) return;
@@ -810,7 +820,7 @@ class SoundEngine {
       }
     };
 
-    this.speechChunkTimer = window.setTimeout(() => speakChunk(0), 90);
+    this.speechChunkTimer = window.setTimeout(() => speakChunk(0), Math.max(45, Math.round(90 / speedMultiplier)));
   }
 
   /**
@@ -820,13 +830,19 @@ class SoundEngine {
    * Returns true if voice/comms playback was started (and will invoke onDone upon completion).
    * Strictly used for story dialogues — never called for puzzle questions.
    */
-  speakDialogue(text: string, speaker: SpeechSpeaker = 'SYSTEM', onDone?: () => void): boolean {
+  speakDialogue(
+    text: string,
+    speaker: SpeechSpeaker = 'SYSTEM',
+    onDone?: () => void,
+    options?: { speedMultiplier?: number },
+  ): boolean {
     if (typeof window === 'undefined') return false;
     if (this.voiceMode === 'OFF') return false;
     const clean = text.replace(/\s+/g, ' ').trim();
     if (!clean) return false;
     const effectiveVol = Math.min(1, this.masterVol * Math.max(0.7, this.sfxVol));
     if (effectiveVol <= 0.02) return false;
+    const speedMultiplier = Math.max(0.85, Math.min(1.35, options?.speedMultiplier ?? 1));
 
     this.stopSpeech();
     const gen = ++this.speechGen;
@@ -841,7 +857,7 @@ class SoundEngine {
     };
 
     if (this.voiceMode === 'COMMS') {
-      this.playSciFiCommsCadence(clean, speaker, gen, finishOnce);
+      this.playSciFiCommsCadence(clean, speaker, gen, finishOnce, speedMultiplier);
       return true;
     }
 
@@ -858,12 +874,13 @@ class SoundEngine {
         .then((audioUrl) => {
           if (this.speechGen !== gen) return;
           if (!audioUrl) {
-            this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+            this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce, speedMultiplier);
             return;
           }
 
           const audio = new Audio(audioUrl);
           audio.volume = effectiveVol;
+          audio.playbackRate = speedMultiplier;
           this.activeAudio = audio;
 
           audio.onended = () => {
@@ -876,7 +893,7 @@ class SoundEngine {
           audio.onerror = () => {
             if (this.speechGen !== gen) return;
             this.activeAudio = null;
-            this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+            this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce, speedMultiplier);
           };
 
           const playPromise = audio.play();
@@ -884,19 +901,19 @@ class SoundEngine {
             playPromise.catch(() => {
               if (this.speechGen !== gen) return;
               this.activeAudio = null;
-              this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+              this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce, speedMultiplier);
             });
           }
         })
         .catch(() => {
           if (this.speechGen !== gen) return;
-          this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+          this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce, speedMultiplier);
         });
 
       return true;
     }
 
-    this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce);
+    this.speakWithBrowserIndianVoice(clean, speaker, effectiveVol, gen, finishOnce, speedMultiplier);
     return true;
   }
 
@@ -1490,6 +1507,71 @@ class SoundEngine {
       key === 'TICK' ? 'sine' : 'triangle',
       key === 'TICK' ? 0.18 : 0.3
     );
+  }
+
+  playComboHit(streak: number) {
+    const clamped = Math.max(1, Math.min(streak, 10));
+    const scale = [440, 493.88, 554.37, 659.25, 739.99, 880, 987.77, 1108.73, 1318.51, 1479.98];
+    const base = scale[clamped - 1];
+    this.playTone(base, 0.14, 'triangle', 0.28);
+    setTimeout(() => this.playTone(base * 1.25, 0.18, 'sine', 0.26), 45);
+    if (streak >= 3) {
+      setTimeout(() => this.playTone(base * 1.5, 0.22, 'sawtooth', 0.16), 88);
+      this.playFilteredNoise(0.16, 2600, 1.5, 0.1, 'highpass');
+    }
+  }
+
+  playOverdriveIgnite() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.34);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.44);
+
+    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((n, idx) => {
+      setTimeout(() => this.playTone(n, 0.26, 'triangle', 0.24), 60 + idx * 44);
+    });
+    this.playFilteredNoise(0.32, 3200, 1.2, 0.16, 'bandpass');
+  }
+
+  playPowerupActivate(kind: 'BOOST' | 'FREEZE' | 'SHIELD') {
+    if (kind === 'BOOST') {
+      this.playTone(220, 0.18, 'sawtooth', 0.22);
+      setTimeout(() => this.playTone(440, 0.2, 'triangle', 0.26), 55);
+      setTimeout(() => this.playTone(880, 0.28, 'sine', 0.28), 115);
+      this.playFilteredNoise(0.32, 1800, 1.2, 0.18, 'bandpass');
+    } else if (kind === 'FREEZE') {
+      [1318.51, 1046.5, 1567.98, 2093].forEach((f, idx) => {
+        setTimeout(() => this.playTone(f, 0.28, 'sine', 0.2), idx * 45);
+      });
+    } else {
+      this.playTone(329.63, 0.22, 'triangle', 0.24);
+      setTimeout(() => this.playTone(493.88, 0.26, 'sine', 0.24), 65);
+      setTimeout(() => this.playTone(659.25, 0.3, 'triangle', 0.22), 130);
+    }
+  }
+
+  playOvertake() {
+    this.playTone(587.33, 0.1, 'triangle', 0.22);
+    setTimeout(() => this.playTone(880, 0.16, 'sine', 0.24), 55);
+  }
+
+  playPeakSummitFanfare() {
+    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    chord.forEach((n, idx) => {
+      setTimeout(() => this.playTone(n, 0.48, idx % 2 === 0 ? 'triangle' : 'sine', 0.26), idx * 75);
+    });
+    this.playFilteredNoise(0.36, 3600, 1.1, 0.14, 'highpass');
   }
 }
 

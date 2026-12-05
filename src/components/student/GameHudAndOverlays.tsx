@@ -9,8 +9,10 @@ import {
   ChevronRight,
   Compass,
   Film,
+  Flame,
   KeyRound,
   Keyboard,
+  Lock,
   LogOut,
   Map as MapIcon,
   Maximize2,
@@ -19,6 +21,7 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  Sparkles,
   Timer,
   Trophy,
   Volume2,
@@ -30,14 +33,22 @@ import { useGameStore } from '../../store/gameStore.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { PhaserFacilityView } from '../../game/PhaserFacilityView.tsx';
 import { ChallengeModal } from '../puzzles/ChallengeModal.tsx';
+import { GateBreakerModal } from '../minigames/GateBreakerModal.tsx';
 import { CutscenePlayer } from '../cutscene/CutscenePlayer.tsx';
 import { TOTAL_CHALLENGES, type SectorId } from '../../shared/types.ts';
+import { getGateForChapterTransition, getMockGateForObstacle } from '../../shared/gateMinigames.ts';
 import { TEMI_EXPRESSIONS, type TemiMood } from '../../shared/temiExpressions.ts';
 import { createEchoIntercept, type EchoInterceptMessage } from '../../shared/echoReactions.ts';
 import { personalizeDialogue } from '../../shared/cutscenes.ts';
+import {
+  getRoomInterferenceEvent,
+  getStoryShardsArchive,
+  type ChamberStoryBeat,
+} from '../../shared/storyDirector.ts';
 import { EchoLiveAvatar, TemiLiveAvatar } from './TemiLiveAvatar.tsx';
 import { formatDurationMs } from './TitleAndAuthScreens.tsx';
 import { SystemBatteryIndicator, computePersonalTimerTelemetry, type PersonalTimerTelemetry } from './SystemBatteryIndicator.tsx';
+import { KineticVfxOverlay } from './KineticVfxOverlay.tsx';
 import { soundEngine } from '../../audio/soundEngine.ts';
 
 const CHAPTER_OBJECTIVES: Record<number, string> = {
@@ -69,17 +80,29 @@ export function GameWorkspace() {
   const serverTimeOffsetMs = useGameStore((s) => s.serverTimeOffsetMs);
   const connectionState = useGameStore((s) => s.connectionState);
   const activeChallenge = useGameStore((s) => s.activeChallenge);
+  const activeGateMinigame = useGameStore((s) => s.activeGateMinigame);
+  const batteryRechargeNotice = useGameStore((s) => s.batteryRechargeNotice);
   const lastVfxEvent = useGameStore((s) => s.lastVfxEvent);
+  const worldAnomalyPulse = useGameStore((s) => s.worldAnomalyPulse);
+  const activeStoryBeat = useGameStore((s) => s.activeStoryBeat);
+  const currentStreak = useGameStore((s) => s.currentStreak);
+  const overdriveActive = useGameStore((s) => s.overdriveActive);
   const toastBanner = useGameStore((s) => s.toastBanner);
 
   const openChallenge = useGameStore((s) => s.openChallenge);
+  const openGateMinigame = useGameStore((s) => s.openGateMinigame);
   const saveCheckpoint = useGameStore((s) => s.saveCheckpoint);
   const advanceChapter = useGameStore((s) => s.advanceChapter);
   const setJournalOpen = useGameStore((s) => s.setJournalOpen);
+  const openJournalTab = useGameStore((s) => s.openJournalTab);
   const setSettingsOpen = useGameStore((s) => s.setSettingsOpen);
+  const dismissStoryBeat = useGameStore((s) => s.dismissStoryBeat);
+  const triggerWorldAnomalyPulse = useGameStore((s) => s.triggerWorldAnomalyPulse);
 
   const [nearbyPrompt, setNearbyPrompt] = useState<string | null>(null);
   const [fullMapOpen, setFullMapOpen] = useState(false);
+  const [temiCompact, setTemiCompact] = useState(false);
+  const [visorPulse, setVisorPulse] = useState<'ECHO' | 'TEMI' | null>(null);
   const [livePos, setLivePos] = useState<{ x: number; y: number; roomId: string }>({
     x: bootstrap?.progress.posX ?? 170,
     y: bootstrap?.progress.posY ?? 310,
@@ -94,6 +117,8 @@ export function GameWorkspace() {
 
   const prevSectorRef = useRef<string | null>(null);
   const prevRoomRef = useRef<string | null>(null);
+  const seenInterferenceRoomsRef = useRef<Set<string>>(new Set());
+  const interferenceTimersRef = useRef<number[]>([]);
 
   const progress = bootstrap?.progress;
   const activeSectorId: SectorId = progress?.currentSector || 'SECTOR_1_ENGINEERING';
@@ -124,6 +149,7 @@ export function GameWorkspace() {
     if (activeCutsceneId) return;
     if (prevSectorRef.current !== activeSectorId) {
       prevSectorRef.current = activeSectorId;
+      seenInterferenceRoomsRef.current.clear();
       const t = window.setTimeout(() => {
         triggerEchoMessage('SECTOR_ENTER', sectorMap.chapterNumber);
       }, 1100);
@@ -131,19 +157,81 @@ export function GameWorkspace() {
     }
   }, [activeCutsceneId, activeSectorId, sectorMap.chapterNumber, triggerEchoMessage]);
 
-  // Trigger ECHO chamber scan intercept when student crosses into a new chamber
+  // Clear pending ECHO interference timers on unmount
+  useEffect(() => {
+    return () => {
+      for (const id of interferenceTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      interferenceTimersRef.current = [];
+    };
+  }, []);
+
+  // Trigger live in-world ECHO interference events & TEMI counter-shields when entering a new chamber
   useEffect(() => {
     if (activeCutsceneId || !livePos.roomId) return;
     if (prevRoomRef.current && prevRoomRef.current !== livePos.roomId) {
-      triggerEchoMessage('ROOM_ENTER');
+      const isMock = bootstrap?.mode === 'MOCK' || activeSectorId === 'MOCK_TRAINING_SECTOR';
+      const roomEv = getRoomInterferenceEvent(livePos.roomId, sectorMap.chapterNumber, isMock);
+
+      if (roomEv && !seenInterferenceRoomsRef.current.has(livePos.roomId)) {
+        seenInterferenceRoomsRef.current.add(livePos.roomId);
+        for (const id of interferenceTimersRef.current) {
+          window.clearTimeout(id);
+        }
+        interferenceTimersRef.current = [];
+
+        const echoLine = personalizeDialogue(roomEv.echoTaunt, studentFullName);
+        const temiLine = personalizeDialogue(roomEv.temiCounter, studentFullName);
+
+        triggerWorldAnomalyPulse('ECHO_INTERFERENCE', roomEv.id);
+        setVisorPulse('ECHO');
+        setEchoIntercept({
+          id: Date.now(),
+          tag: roomEv.anomalyTitle.toUpperCase(),
+          line: echoLine,
+          intensity: 'ALERT',
+          expiresAt: Date.now() + 5400,
+        });
+        soundEngine.playEchoCue();
+        soundEngine.speakDialogue(echoLine, 'ECHO');
+
+        const shieldTimer = window.setTimeout(() => {
+          setVisorPulse('TEMI');
+          setTemiReaction({
+            mood: 'HAPPY',
+            message: temiLine,
+            expiresAt: Date.now() + 6000,
+          });
+          soundEngine.playUiClick();
+          soundEngine.speakDialogue(temiLine, 'TEMI');
+        }, 1350);
+
+        const clearTimer = window.setTimeout(() => {
+          setVisorPulse(null);
+        }, 2300);
+
+        interferenceTimersRef.current.push(shieldTimer, clearTimer);
+      } else {
+        triggerEchoMessage('ROOM_ENTER');
+      }
     }
     prevRoomRef.current = livePos.roomId;
-  }, [activeCutsceneId, livePos.roomId, triggerEchoMessage]);
+  }, [
+    activeCutsceneId,
+    activeSectorId,
+    bootstrap?.mode,
+    livePos.roomId,
+    sectorMap.chapterNumber,
+    studentFullName,
+    triggerEchoMessage,
+    triggerWorldAnomalyPulse,
+  ]);
 
   // Keyboard shortcuts: 'M' toggles Full Sector Map, 'J' toggles Evidence Journal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (activeChallenge || activeCutsceneId) return;
+      if (activeChallenge || activeGateMinigame || activeCutsceneId || activeStoryBeat) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
         return;
@@ -162,7 +250,7 @@ export function GameWorkspace() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeChallenge, activeCutsceneId, fullMapOpen, setJournalOpen]);
+  }, [activeChallenge, activeGateMinigame, activeCutsceneId, activeStoryBeat, fullMapOpen, setJournalOpen]);
 
   // Trigger live TEMI expression reactions + ECHO active counter-reactions on solve / wrong attempt / door unlock
   useEffect(() => {
@@ -240,6 +328,7 @@ export function GameWorkspace() {
     bootstrap?.progress.accumulatedElapsedMs,
     bootstrap?.progress.activeTimerStartedAt,
     bootstrap?.progress.completedGameAt,
+    bootstrap?.progress.batteryBonusMs,
     bootstrap?.batch.startedAt,
     bootstrap?.batch.deadlineAt,
     bootstrap?.batch.durationMinutes,
@@ -253,8 +342,11 @@ export function GameWorkspace() {
   const sectorComplete = sectorSolvedCount >= sectorMap.interactables.length;
 
   // Resolve current live TEMI mood & dialogue line (shared with both HUD and in-world Phaser model!)
+  const isMockMode = bootstrap?.mode === 'MOCK' || activeSectorId === 'MOCK_TRAINING_SECTOR';
   let activeTemiMood: TemiMood = 'CALM';
-  let activeTemiLine = CHAPTER_OBJECTIVES[sectorMap.chapterNumber];
+  let activeTemiLine = isMockMode
+    ? 'Complete all 20 Round 2 practice stations across Orientation Bay, Diagnostics Wing, Quantum Relay Vault, and Simulation Core (M20).'
+    : CHAPTER_OBJECTIVES[sectorMap.chapterNumber];
 
   if (temiReaction) {
     activeTemiMood = temiReaction.mood;
@@ -276,29 +368,36 @@ export function GameWorkspace() {
       challengeOutcomes: progress?.challengeOutcomes ?? {},
       completedObstacles: progress?.completedObstacles ?? [],
       completedChapters: progress?.completedChapters ?? [],
+      completedGateMinigames: (progress?.completedGateMinigames ?? []).map((g) => g.gateId),
       graphicsPreset: 'HIGH' as const,
-      inputLocked: Boolean(activeChallenge || activeCutsceneId || fullMapOpen),
+      inputLocked: Boolean(activeChallenge || activeGateMinigame || activeCutsceneId || fullMapOpen || activeStoryBeat),
       lastVfxEvent,
+      worldAnomalyPulse,
       temiMood: activeTemiMood,
     }),
     [
       activeChallenge,
+      activeGateMinigame,
       activeCutsceneId,
+      activeStoryBeat,
       activeTemiMood,
       fullMapOpen,
       lastVfxEvent,
       progress?.challengeOutcomes,
       progress?.completedChallenges,
       progress?.completedChapters,
+      progress?.completedGateMinigames,
       progress?.completedObstacles,
       progress?.posX,
       progress?.posY,
       sectorMap,
+      worldAnomalyPulse,
     ]
   );
 
   const handleInteractChallenge = useCallback((cid: string) => openChallenge(cid), [openChallenge]);
   const handleUseElevator = useCallback((targetChapter: number) => advanceChapter(targetChapter), [advanceChapter]);
+  const handleInteractGateMinigame = useCallback((gateId: string) => openGateMinigame(gateId), [openGateMinigame]);
   const handleCheckpoint = useCallback(
     (x: number, y: number, roomId?: string) => saveCheckpoint(x, y, roomId),
     [saveCheckpoint]
@@ -311,19 +410,42 @@ export function GameWorkspace() {
   if (!bootstrap || !progress) return null;
 
   const unlockedChapters = [1];
-  for (let ch = 2; ch <= 5; ch++) {
-    if (progress.completedChapters.includes(ch - 1)) unlockedChapters.push(ch);
+  if (!isMockMode) {
+    for (let ch = 2; ch <= 5; ch++) {
+      if (progress.completedChapters.includes(ch - 1)) unlockedChapters.push(ch);
+    }
   }
 
+  const totalStations = bootstrap.totalChallenges ?? TOTAL_CHALLENGES;
   const sectorProgressPct = Math.round((sectorSolvedCount / Math.max(1, sectorMap.interactables.length)) * 100);
   const completedCount = progress.completedChallenges.length;
   const correctCount = progress.correctChallenges.length;
   const incorrectCount = progress.incorrectChallenges.length;
-  const remainingCount = Math.max(0, TOTAL_CHALLENGES - completedCount);
-  const overallProgressPct = Math.round((completedCount / TOTAL_CHALLENGES) * 100);
+  const bonusPoints = progress.minigameBonusPoints ?? 0;
+  const completedGateIds = (progress.completedGateMinigames ?? []).map((g) => g.gateId);
+  const remainingCount = Math.max(0, totalStations - completedCount);
+  const overallProgressPct = Math.round((completedCount / Math.max(1, totalStations)) * 100);
   const temiVisual = TEMI_EXPRESSIONS[activeTemiMood];
   const nextOpenStation = sectorMap.interactables.find((n) => !progress.completedChallenges.includes(n.challengeId));
   const activeRoom = sectorMap.rooms.find((r) => r.id === livePos.roomId);
+
+  // Detect any unlocked Gate-Breaker minigame waiting for breach
+  const readyGateMinigame = (() => {
+    if (isMockMode) {
+      for (const obs of [1, 2, 3]) {
+        if (progress.completedObstacles.includes(obs)) {
+          const g = getMockGateForObstacle(obs);
+          if (g && !completedGateIds.includes(g.id)) return g;
+        }
+      }
+      return null;
+    }
+    if (sectorMap.exitElevator && progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)) {
+      const g = getGateForChapterTransition(sectorMap.chapterNumber, sectorMap.exitElevator.targetChapter);
+      if (g && !completedGateIds.includes(g.id)) return g;
+    }
+    return null;
+  })();
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#000000] select-none">
@@ -333,6 +455,7 @@ export function GameWorkspace() {
         callbacks={{
           onInteractChallenge: handleInteractChallenge,
           onUseElevator: handleUseElevator,
+          onInteractGateMinigame: handleInteractGateMinigame,
           onCheckpoint: handleCheckpoint,
           onOpenSettings: handleOpenSettings,
           onNearbyPromptChange: setNearbyPrompt,
@@ -340,14 +463,14 @@ export function GameWorkspace() {
         }}
       />
 
-      {/* Top Aerospace Obsidian Command Bar */}
-      <header className="absolute top-0 inset-x-0 z-20 px-3 xl:px-4 pt-2.5 pb-3 flex items-center justify-between gap-2 xl:gap-3 bg-gradient-to-b from-[#020408]/95 via-[#020408]/60 to-transparent pointer-events-none">
-        {/* Sector & Operator Identity */}
-        <div className="pointer-events-auto relative min-w-0 max-w-[235px] xl:max-w-[355px] flex items-center gap-3 chrono-glass rounded-xl px-3.5 py-2 overflow-hidden">
-          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-[#00F0FF]/80 via-[#00F0FF]/25 to-transparent" />
+      {/* Slim Floating Tactical Visor Top Command Bar */}
+      <header className="absolute top-0 inset-x-0 z-20 px-4 xl:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 xl:gap-3 bg-gradient-to-b from-[#020408]/80 via-[#020408]/30 to-transparent pointer-events-none">
+        {/* Sector & Operator Identity Pod */}
+        <div className={`pointer-events-auto relative min-w-0 max-w-[235px] xl:max-w-[360px] flex items-center gap-2.5 visor-hud-pod rounded-xl px-3 py-1.5 overflow-hidden ${isMockMode ? '!border-[#F59E0B]/45' : ''}`}>
+          <div className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r ${isMockMode ? 'from-[#F59E0B]/90 via-[#FCD34D]/35 to-transparent' : 'from-[#00F0FF]/85 via-[#00F0FF]/25 to-transparent'}`} />
           <div className="min-w-0">
-            <div className="font-mono text-xs font-bold text-[#00F0FF] tracking-wide flex items-center gap-1.5 truncate">
-              <span className="shrink-0">CH 0{sectorMap.chapterNumber}</span>
+            <div className={`font-mono text-[11px] font-bold tracking-wide flex items-center gap-1.5 truncate ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+              <span className="shrink-0">{isMockMode ? `MOCK · ${totalStations}Q` : `CH 0${sectorMap.chapterNumber}`}</span>
               <span className="text-[#4B5B73] shrink-0">·</span>
               <span className="truncate">{sectorMap.title}</span>
               {activeRoom && (
@@ -357,28 +480,28 @@ export function GameWorkspace() {
                 </>
               )}
             </div>
-            <div className="text-sm font-semibold text-[#F5F8FC] mt-0.5 flex items-center gap-2 truncate">
+            <div className="text-[13px] font-semibold text-[#F5F8FC] mt-0.5 flex items-center gap-2 truncate">
               <span className="truncate whitespace-nowrap">
                 {bootstrap.student.fullName}
                 <span className="text-[#4B5B73] mx-1.5">·</span>
-                <span className="font-mono text-xs text-[#94A5BD]">{bootstrap.student.competitionId}</span>
+                <span className="font-mono text-[11px] text-[#94A5BD]">{bootstrap.student.competitionId}</span>
               </span>
-              <span className="lg:hidden font-mono text-xs font-bold text-[#00F0FF] tabular-nums shrink-0">
-                · {completedCount}/{TOTAL_CHALLENGES}
+              <span className={`lg:hidden font-mono text-[11px] font-bold tabular-nums shrink-0 ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+                · {completedCount}/{totalStations}
               </span>
             </div>
           </div>
 
-          {unlockedChapters.length > 1 && (
-            <div className="hidden 2xl:flex items-center gap-1.5 pl-3 border-l border-white/[0.09] shrink-0">
+          {!isMockMode && unlockedChapters.length > 1 && (
+            <div className="hidden 2xl:flex items-center gap-1 pl-2.5 border-l border-white/[0.09] shrink-0">
               {unlockedChapters.map((ch) => (
                 <button
                   key={ch}
                   type="button"
                   onClick={() => advanceChapter(ch)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all whitespace-nowrap shrink-0 ${
+                  className={`px-2 py-1 rounded-md text-[11px] font-mono font-bold transition-all whitespace-nowrap shrink-0 ${
                     SECTOR_BY_CHAPTER[ch] === activeSectorId
-                      ? 'bg-[#00F0FF] text-[#02070C] shadow-[0_0_16px_rgba(0,240,255,0.38)]'
+                      ? 'bg-[#00F0FF] text-[#02070C] shadow-[0_0_14px_rgba(0,240,255,0.4)]'
                       : 'bg-white/[0.04] border border-white/[0.1] text-[#B8C4D4] hover:text-[#FFFFFF] hover:border-[#00F0FF]'
                   }`}
                 >
@@ -389,23 +512,29 @@ export function GameWorkspace() {
           )}
         </div>
 
-        {/* Center Per-User STOPWATCH + Live Score + System Battery Telemetry */}
+        {/* Center Floating Visor Telemetry Pod (Stopwatch · Score · Overdrive · Battery) */}
         <div
-          className={`relative pointer-events-auto shrink-0 px-4 xl:px-5 py-2 rounded-xl chrono-glass text-[#FFFFFF] flex items-center gap-3.5 xl:gap-5 transition-colors overflow-hidden ${
+          className={`relative pointer-events-auto shrink-0 px-3.5 xl:px-4 py-1.5 rounded-xl visor-hud-pod text-[#FFFFFF] flex items-center gap-3 xl:gap-4 transition-colors overflow-hidden ${
             timerTelemetry.isLowWarning
-              ? '!border-[#FF2A5F]/80 shadow-[0_0_32px_rgba(255,42,95,0.22)]'
-              : timerTelemetry.level === 'CAUTION'
-                ? '!border-[#FFB800]/55'
-                : ''
+              ? '!border-[#FF2A5F]/80 shadow-[0_0_28px_rgba(255,42,95,0.24)]'
+              : overdriveActive
+                ? '!border-[#FFB800]/70 shadow-[0_0_26px_rgba(255,184,0,0.2)]'
+                : timerTelemetry.level === 'CAUTION'
+                  ? '!border-[#FFB800]/55'
+                  : ''
           }`}
         >
+          <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 w-2 h-2 border-t border-l border-[#00F0FF]/65" />
+          <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-2 h-2 border-t border-r border-[#00F0FF]/65" />
           <div
             className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] ${
               timerTelemetry.isLowWarning
                 ? 'bg-gradient-to-r from-transparent via-[#FF2A5F] to-transparent'
-                : timerTelemetry.level === 'CAUTION'
-                  ? 'bg-gradient-to-r from-transparent via-[#FFB800]/80 to-transparent'
-                  : 'bg-gradient-to-r from-transparent via-[#00F0FF]/85 to-transparent'
+                : overdriveActive
+                  ? 'bg-gradient-to-r from-transparent via-[#FFB800] to-transparent'
+                  : timerTelemetry.level === 'CAUTION'
+                    ? 'bg-gradient-to-r from-transparent via-[#FFB800]/80 to-transparent'
+                    : 'bg-gradient-to-r from-transparent via-[#00F0FF]/85 to-transparent'
             }`}
           />
           <div className="text-center" title="Your personal mission stopwatch (tracked separately for each operator)">
@@ -437,18 +566,46 @@ export function GameWorkspace() {
                 {incorrectCount}
               </div>
             </div>
+
+            {bonusPoints > 0 && (
+              <div className="text-center" title="Bonus points earned from Gate-Breaker minigames">
+                <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#00F0FF] flex items-center justify-center gap-1 whitespace-nowrap">
+                  <Sparkles className="w-3 h-3" /> BONUS
+                </div>
+                <div className="font-mono text-base font-extrabold text-[#00F0FF] tabular-nums leading-tight">
+                  +{bonusPoints}
+                </div>
+              </div>
+            )}
+
+            {currentStreak >= 2 && (
+              <div
+                className={`text-center px-2.5 py-0.5 rounded-lg border transition-all ${
+                  overdriveActive
+                    ? 'bg-[#FFB800]/16 border-[#FFB800]/75 text-[#FFD166] shadow-[0_0_18px_rgba(255,184,0,0.3)]'
+                    : 'bg-[#00FF9D]/12 border-[#00FF9D]/60 text-[#6EFFC5]'
+                }`}
+              >
+                <div className="font-mono text-[10px] font-bold tracking-[0.14em] flex items-center justify-center gap-1 whitespace-nowrap">
+                  <Flame className="w-3 h-3" /> {overdriveActive ? 'OVERDRIVE' : 'STREAK'}
+                </div>
+                <div className="font-mono text-base font-extrabold tabular-nums leading-tight">
+                  ×{currentStreak}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="h-8 w-px bg-white/[0.09]" />
 
-          <SystemBatteryIndicator telemetry={timerTelemetry} />
+          <SystemBatteryIndicator telemetry={timerTelemetry} rechargeNotice={batteryRechargeNotice} />
         </div>
 
-        {/* Right Command Actions */}
-        <div className="pointer-events-auto flex items-center gap-2">
+        {/* Right Slim Command Actions */}
+        <div className="pointer-events-auto flex items-center gap-1.5">
           {connectionState !== 'CONNECTED' && (
-            <div className="px-3 py-2.5 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#FFE8EE] flex items-center gap-1.5 backdrop-blur-xl">
-              <WifiOff className="w-4 h-4" />
+            <div className="px-2.5 py-2 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#FFE8EE] flex items-center gap-1.5 backdrop-blur-xl whitespace-nowrap shrink-0">
+              <WifiOff className="w-3.5 h-3.5" />
               <span>Syncing</span>
             </div>
           )}
@@ -458,7 +615,7 @@ export function GameWorkspace() {
               soundEngine.playMapToggle();
               setFullMapOpen(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
             <MapIcon className="w-4 h-4 text-[#00F0FF]" />
             <span className="hidden md:inline">Map</span>
@@ -470,7 +627,7 @@ export function GameWorkspace() {
               soundEngine.playUiClick();
               setJournalOpen(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
             <BookOpen className="w-4 h-4 text-[#00F0FF]" />
             <span>Journal ({progress.evidenceInventory.length})</span>
@@ -482,7 +639,7 @@ export function GameWorkspace() {
               soundEngine.playUiClick();
               setSettingsOpen(true);
             }}
-            className="px-3.5 py-2.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#FFFFFF] flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             aria-label="Open Settings"
           >
             <Settings className="w-4 h-4 text-[#00F0FF]" />
@@ -518,28 +675,44 @@ export function GameWorkspace() {
         </div>
       )}
 
-      {/* Floating Proximity Interaction Prompt */}
-      {nearbyPrompt && !activeChallenge && !activeCutsceneId && !fullMapOpen && (
-        <div className="absolute bottom-[98px] left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl chrono-glass !border-[#00F0FF]/85 text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_32px_rgba(0,240,255,0.28)] whitespace-nowrap flex items-center gap-2.5 modal-pop-in">
-          <kbd className="chrono-kbd !text-[#00F0FF] !border-[#00F0FF]/50">E</kbd>
+      {/* One-Click Gate-Breaker Launch Bar when a Chapter/Chamber Gate is Unlocked */}
+      {readyGateMinigame && !activeGateMinigame && !activeChallenge && !activeCutsceneId && !fullMapOpen && (
+        <div className="absolute top-[74px] left-1/2 -translate-x-1/2 z-25 modal-pop-in">
+          <button
+            type="button"
+            onClick={() => openGateMinigame(readyGateMinigame.id)}
+            className="px-4 py-2 rounded-xl bg-[#07111F]/95 border border-[#FFB800]/80 hover:border-[#00FF9D] text-xs sm:text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_12px_36px_rgba(255,184,0,0.28)] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+          >
+            <Sparkles className="w-4 h-4 text-[#FCD34D] shrink-0" />
+            <span>Gate Ready · {readyGateMinigame.title}</span>
+            <span className="text-[#00FF9D]">+150 Bonus · +20% Battery</span>
+            <ArrowRight className="w-4 h-4 text-[#00F0FF] shrink-0" />
+          </button>
+        </div>
+      )}
+
+      {/* Chamfered Visor Proximity Lock-On Prompt */}
+      {nearbyPrompt && !activeChallenge && !activeGateMinigame && !activeCutsceneId && !fullMapOpen && (
+        <div className="absolute bottom-[82px] left-1/2 -translate-x-1/2 z-20 px-4 py-2 pragmata-chamfer-sm visor-hud-pod !border-[#00F0FF]/85 text-xs sm:text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_30px_rgba(0,240,255,0.3)] whitespace-nowrap flex items-center gap-2.5 modal-pop-in">
+          <kbd className="chrono-kbd !text-[#00F0FF] !border-[#00F0FF]/55">E</kbd>
           <span>{nearbyPrompt}</span>
         </div>
       )}
 
-      {/* Real-Time 100-Question Mission Progress Matrix (Bottom-Center Dock so Upper Playfield Stays Wide Open) */}
+      {/* Slim Bottom-Center Mission Progress Ribbon (Maximizes Open 2.5D Floor) */}
       <section
         aria-label="Mission Progress"
-        className="hidden lg:block absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(36vw,480px)] pointer-events-auto"
+        className="hidden lg:block absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(34vw,450px)] pointer-events-auto"
       >
-        <div className="relative chrono-glass rounded-xl px-3.5 py-2.5 space-y-1.5 overflow-hidden">
-          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#00F0FF]/65 to-transparent" />
+        <div className={`relative visor-hud-pod rounded-xl px-3 py-2 space-y-1.5 overflow-hidden ${isMockMode ? '!border-[#F59E0B]/40' : ''}`}>
+          <div className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent ${isMockMode ? 'via-[#F59E0B]/75' : 'via-[#00F0FF]/70'} to-transparent`} />
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-2">
               <span className="font-display font-bold tracking-wide text-[#FFFFFF]">
-                Mission Progress
+                {isMockMode ? 'Mock Progress' : 'Mission Progress'}
               </span>
-              <span className="font-mono font-bold text-[#00F0FF] tabular-nums">
-                {completedCount}/{TOTAL_CHALLENGES}
+              <span className={`font-mono font-bold tabular-nums ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+                {completedCount}/{totalStations}
               </span>
               <span className="font-mono text-[#8B97AB] tabular-nums">
                 ({overallProgressPct}%)
@@ -554,27 +727,30 @@ export function GameWorkspace() {
             </div>
           </div>
 
-          {/* 5-Sector × 20-Station Live 100-Cell Matrix */}
-          <div
-            className="grid grid-cols-5 gap-1.5"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={TOTAL_CHALLENGES}
-            aria-valuenow={completedCount}
-            aria-label={`${completedCount} of ${TOTAL_CHALLENGES} questions completed`}
-          >
-            {[1, 2, 3, 4, 5].map((sectorNum) => {
-              const startIdx = (sectorNum - 1) * 20 + 1;
-              const isActiveSector = sectorMap.chapterNumber === sectorNum;
-              return (
-                <div key={sectorNum} className="space-y-0.5">
-                  <div className="flex items-center gap-[1px] h-2 bg-[#020408] p-[1.5px] rounded-sm border border-white/[0.08]">
-                    {Array.from({ length: 20 }, (_, offset) => {
-                      const qNum = startIdx + offset;
-                      const qId = `Q${String(qNum).padStart(2, '0')}`;
-                      const outcome = progress.challengeOutcomes?.[qId];
-                      const done = progress.completedChallenges.includes(qId);
-                      const isNext = nextOpenStation?.challengeId === qId;
+          {isMockMode ? (
+            /* 4-Chamber × 5-Station Live 20-Cell Mock Matrix */
+            <div
+              className="grid grid-cols-4 gap-1.5"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={totalStations}
+              aria-valuenow={completedCount}
+              aria-label={`${completedCount} of ${totalStations} mock questions completed`}
+            >
+              {[
+                { num: 1, label: 'C01', start: 1 },
+                { num: 2, label: 'C02', start: 6 },
+                { num: 3, label: 'C03', start: 11 },
+                { num: 4, label: 'C04', start: 16 },
+              ].map((ch) => (
+                <div key={ch.num} className="space-y-0.5">
+                  <div className="flex items-center gap-[2px] h-2.5 bg-[#020408] p-[1.5px] rounded-sm border border-white/[0.08]">
+                    {Array.from({ length: 5 }, (_, offset) => {
+                      const mNum = ch.start + offset;
+                      const mId = `M${String(mNum).padStart(2, '0')}`;
+                      const outcome = progress.challengeOutcomes?.[mId];
+                      const done = progress.completedChallenges.includes(mId);
+                      const isNext = nextOpenStation?.challengeId === mId;
 
                       let cellColor = 'bg-[#171E2B]';
                       let statusLabel = 'Pending';
@@ -585,38 +761,97 @@ export function GameWorkspace() {
                         cellColor = 'bg-[#FFB800]';
                         statusLabel = 'Incorrect';
                       } else if (isNext) {
-                        cellColor = 'bg-[#00F0FF] shadow-[0_0_8px_rgba(0,240,255,0.85)]';
+                        cellColor = 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.85)]';
                         statusLabel = 'Next Station';
                       }
 
                       return (
                         <div
-                          key={qId}
-                          title={`${qId} · ${statusLabel}`}
+                          key={mId}
+                          title={`${mId} · ${statusLabel}`}
                           className={`flex-1 h-full rounded-[1px] transition-colors duration-200 ${cellColor}`}
                         />
                       );
                     })}
                   </div>
                   <div className="flex items-center justify-between font-mono text-[9px] tabular-nums px-0.5">
-                    <span className={isActiveSector ? 'text-[#00F0FF] font-bold' : 'text-[#6D7E96]'}>
-                      S0{sectorNum}
-                    </span>
+                    <span className="text-[#FCD34D] font-bold">{ch.label}</span>
                     <span className="text-[#6D7E96]">
-                      {startIdx}–{startIdx + 19}
+                      M{String(ch.start).padStart(2, '0')}–M{String(ch.start + 4).padStart(2, '0')}
                     </span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          ) : (
+            /* 5-Sector × 20-Station Live 100-Cell Matrix */
+            <div
+              className="grid grid-cols-5 gap-1.5"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={totalStations}
+              aria-valuenow={completedCount}
+              aria-label={`${completedCount} of ${totalStations} questions completed`}
+            >
+              {[1, 2, 3, 4, 5].map((sectorNum) => {
+                const startIdx = (sectorNum - 1) * 20 + 1;
+                const isActiveSector = sectorMap.chapterNumber === sectorNum;
+                return (
+                  <div key={sectorNum} className="space-y-0.5">
+                    <div className="flex items-center gap-[1px] h-2 bg-[#020408] p-[1.5px] rounded-sm border border-white/[0.08]">
+                      {Array.from({ length: 20 }, (_, offset) => {
+                        const qNum = startIdx + offset;
+                        const qId = `Q${String(qNum).padStart(2, '0')}`;
+                        const outcome = progress.challengeOutcomes?.[qId];
+                        const done = progress.completedChallenges.includes(qId);
+                        const isNext = nextOpenStation?.challengeId === qId;
+
+                        let cellColor = 'bg-[#171E2B]';
+                        let statusLabel = 'Pending';
+                        if (outcome === 'CORRECT' || (done && outcome !== 'INCORRECT')) {
+                          cellColor = 'bg-[#00FF9D] shadow-[0_0_6px_rgba(0,255,157,0.45)]';
+                          statusLabel = 'Correct';
+                        } else if (outcome === 'INCORRECT') {
+                          cellColor = 'bg-[#FFB800]';
+                          statusLabel = 'Incorrect';
+                        } else if (isNext) {
+                          cellColor = 'bg-[#00F0FF] shadow-[0_0_8px_rgba(0,240,255,0.85)]';
+                          statusLabel = 'Next Station';
+                        }
+
+                        return (
+                          <div
+                            key={qId}
+                            title={`${qId} · ${statusLabel}`}
+                            className={`flex-1 h-full rounded-[1px] transition-colors duration-200 ${cellColor}`}
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center justify-between font-mono text-[9px] tabular-nums px-0.5">
+                      <span className={isActiveSector ? 'text-[#00F0FF] font-bold' : 'text-[#6D7E96]'}>
+                        S0{sectorNum}
+                      </span>
+                      <span className="text-[#6D7E96]">
+                        {startIdx}–{startIdx + 19}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Bottom-Left Expressive Realistic TEMI Companion Dock */}
+      {/* Compact Collapsible Bottom-Left TEMI Visor Pod */}
       <div
-        className={`absolute bottom-4 left-4 z-20 max-w-sm chrono-glass ${temiVisual.borderClass} ${temiVisual.glowShadow} rounded-xl p-3 flex items-center gap-3.5 transition-all duration-300 overflow-hidden`}
+        className={`absolute bottom-3 left-4 z-20 visor-hud-pod ${temiVisual.borderClass} ${temiVisual.glowShadow} rounded-xl transition-all duration-200 overflow-hidden ${
+          temiCompact ? 'p-2 flex items-center gap-2' : 'max-w-[330px] p-2.5 flex items-center gap-3'
+        }`}
       >
+        <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 w-2 h-2 border-t border-l border-[#00F0FF]/60" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-1 right-1 w-2 h-2 border-b border-r border-[#00F0FF]/45" />
         <div
           className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] ${
             activeTemiMood === 'HAPPY'
@@ -628,47 +863,87 @@ export function GameWorkspace() {
                   : 'bg-gradient-to-r from-[#00F0FF] via-[#00F0FF]/40 to-transparent'
           }`}
         />
-        <TemiLiveAvatar mood={activeTemiMood} size="md" speaking={Boolean(temiReaction)} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className={`font-mono text-xs font-bold tracking-wider ${temiVisual.accentTextClass}`}>
-              {temiVisual.label}
-            </span>
-            <span className="font-mono text-xs font-bold text-[#DCEBFF] tabular-nums">
-              SECTOR {sectorSolvedCount}/{sectorMap.interactables.length}
-            </span>
-          </div>
-          <p className="text-sm text-[#F5F8FC] leading-snug mt-1">{activeTemiLine}</p>
-          <div className="mt-2.5 flex items-center justify-between gap-3">
-            <div className="flex-1 h-1.5 bg-[#020408] rounded-full overflow-hidden border border-white/[0.08]">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  activeTemiMood === 'HAPPY'
-                    ? 'bg-[#00FF9D] shadow-[0_0_10px_rgba(0,255,157,0.65)]'
-                    : activeTemiMood === 'ALERT'
-                      ? 'bg-[#FF2A5F]'
-                      : activeTemiMood === 'THINKING'
-                        ? 'bg-[#C4B5FD]'
-                        : 'bg-[#00F0FF] shadow-[0_0_10px_rgba(0,240,255,0.65)]'
-                }`}
-                style={{ width: `${sectorProgressPct}%` }}
-              />
+        <TemiLiveAvatar mood={activeTemiMood} size={temiCompact ? 'sm' : 'md'} speaking={Boolean(temiReaction)} />
+        {temiCompact ? (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiClick();
+              setTemiCompact(false);
+            }}
+            className="pr-1.5 flex items-center gap-1.5 text-left whitespace-nowrap shrink-0"
+            title="Expand TEMI visor"
+          >
+            <div className="leading-tight">
+              <div className={`font-mono text-[10px] font-bold tracking-wider ${temiVisual.accentTextClass}`}>
+                TEMI · {sectorSolvedCount}/{sectorMap.interactables.length}
+              </div>
+              {nextOpenStation && !sectorComplete && (
+                <div className="font-mono text-[11px] font-bold text-[#00F0FF]">
+                  NEXT {nextOpenStation.challengeId}
+                </div>
+              )}
             </div>
-            {nextOpenStation && !sectorComplete && (
-              <span className="font-mono text-[11px] font-bold text-[#00F0FF] whitespace-nowrap">
-                NEXT: {nextOpenStation.challengeId}
+            <ChevronRight className="w-4 h-4 text-[#9FB0C8]" />
+          </button>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className={`font-mono text-[11px] font-bold tracking-wider ${temiVisual.accentTextClass}`}>
+                {temiVisual.label}
               </span>
-            )}
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[11px] font-bold text-[#DCEBFF] tabular-nums">
+                  {sectorSolvedCount}/{sectorMap.interactables.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setTemiCompact(true);
+                  }}
+                  className="p-0.5 rounded text-[#7F93AD] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+                  aria-label="Minimize TEMI visor"
+                  title="Compact TEMI visor"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <p className="text-[13px] text-[#F5F8FC] leading-snug mt-0.5 line-clamp-2">{activeTemiLine}</p>
+            <div className="mt-2 flex items-center justify-between gap-2.5">
+              <div className="flex-1 h-1.5 bg-[#020408] rounded-full overflow-hidden border border-white/[0.08]">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    activeTemiMood === 'HAPPY'
+                      ? 'bg-[#00FF9D] shadow-[0_0_10px_rgba(0,255,157,0.65)]'
+                      : activeTemiMood === 'ALERT'
+                        ? 'bg-[#FF2A5F]'
+                        : activeTemiMood === 'THINKING'
+                          ? 'bg-[#C4B5FD]'
+                          : 'bg-[#00F0FF] shadow-[0_0_10px_rgba(0,240,255,0.65)]'
+                  }`}
+                  style={{ width: `${sectorProgressPct}%` }}
+                />
+              </div>
+              {nextOpenStation && !sectorComplete && (
+                <span className="font-mono text-[10px] font-bold text-[#00F0FF] whitespace-nowrap">
+                  NEXT: {nextOpenStation.challengeId}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Bottom-Right Architectural Chamfered Sector Radar */}
-      <div className="absolute bottom-4 right-4 z-20 w-64 chrono-glass rounded-xl p-3 hidden sm:block overflow-hidden">
+      {/* Compact Bottom-Right Architectural Chamfered Sector Radar */}
+      <div className="absolute bottom-3 right-4 z-20 w-56 visor-hud-pod rounded-xl p-2.5 hidden sm:block overflow-hidden">
+        <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-2 h-2 border-t border-r border-[#00F0FF]/65" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 w-2 h-2 border-b border-l border-[#00F0FF]/45" />
         <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-l from-[#00F0FF]/80 via-[#00F0FF]/25 to-transparent" />
-        <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#B8C4D4] mb-1.5">
+        <div className="flex items-center justify-between text-[11px] font-mono font-semibold text-[#B8C4D4] mb-1.5">
           <span className="flex items-center gap-1.5 text-[#00F0FF]">
-            <Compass className="w-3.5 h-3.5" /> SECTOR RADAR
+            <Compass className="w-3.5 h-3.5" /> RADAR
           </span>
           <button
             type="button"
@@ -676,7 +951,7 @@ export function GameWorkspace() {
               soundEngine.playMapToggle();
               setFullMapOpen(true);
             }}
-            className="inline-flex items-center gap-1 text-[11px] text-[#F5F8FC] hover:text-[#00F0FF] transition-colors"
+            className="inline-flex items-center gap-1 text-[11px] text-[#F5F8FC] hover:text-[#00F0FF] transition-colors whitespace-nowrap shrink-0"
             title="Expand full sector map (M)"
           >
             <span>MAP [M]</span>
@@ -693,7 +968,7 @@ export function GameWorkspace() {
           className="relative block w-full text-left rounded-lg overflow-hidden border border-white/[0.1] hover:border-[#00F0FF] transition-colors"
           aria-label="Open Full Sector Map"
         >
-          <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-32 bg-[#000000]">
+          <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-28 bg-[#000000]">
             {/* Chamfered Octagonal Rooms */}
             {sectorMap.rooms.map((room, idx) => {
               const discovered = progress.discoveredRooms.includes(room.id) || room.id === livePos.roomId;
@@ -733,7 +1008,10 @@ export function GameWorkspace() {
 
             {/* Bulkhead Doors */}
             {sectorMap.doors.map((door) => {
-              const open = progress.completedObstacles.includes(door.unlockAfterObstacle);
+              const obsDone = progress.completedObstacles.includes(door.unlockAfterObstacle);
+              const mockGate = isMockMode ? getMockGateForObstacle(door.unlockAfterObstacle) : undefined;
+              const gatePending = Boolean(obsDone && mockGate && !completedGateIds.includes(mockGate.id));
+              const open = obsDone && !gatePending;
               return (
                 <rect
                   key={door.id}
@@ -742,7 +1020,7 @@ export function GameWorkspace() {
                   width={door.width}
                   height={door.height}
                   rx="14"
-                  fill={open ? '#4ADE80' : '#FF4D73'}
+                  fill={open ? '#4ADE80' : gatePending ? '#F59E0B' : '#FF4D73'}
                   opacity={open ? '0.8' : '0.95'}
                 />
               );
@@ -811,8 +1089,10 @@ export function GameWorkspace() {
             <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent" />
             <div className="px-6 py-4 bg-[#03050A]/90 border-b border-white/[0.08] flex items-center justify-between gap-4">
               <div>
-                <div className="font-mono text-xs font-bold tracking-[0.22em] text-[#00F0FF]">
-                  CHAPTER 0{sectorMap.chapterNumber} · FACILITY BLUEPRINT MAP · {completedCount}/{TOTAL_CHALLENGES} TOTAL
+                <div className={`font-mono text-xs font-bold tracking-[0.22em] ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+                  {isMockMode
+                    ? `MOCK ARENA · TRAINING BLUEPRINT · ${completedCount}/${totalStations} TOTAL`
+                    : `CHAPTER 0${sectorMap.chapterNumber} · FACILITY BLUEPRINT MAP · ${completedCount}/${totalStations} TOTAL`}
                 </div>
                 <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">
                   {sectorMap.title} ({sectorSolvedCount}/{sectorMap.interactables.length} Stations)
@@ -873,7 +1153,10 @@ export function GameWorkspace() {
 
                     {/* Doors */}
                     {sectorMap.doors.map((door) => {
-                      const open = progress.completedObstacles.includes(door.unlockAfterObstacle);
+                      const obsDone = progress.completedObstacles.includes(door.unlockAfterObstacle);
+                      const mockGate = isMockMode ? getMockGateForObstacle(door.unlockAfterObstacle) : undefined;
+                      const gatePending = Boolean(obsDone && mockGate && !completedGateIds.includes(mockGate.id));
+                      const open = obsDone && !gatePending;
                       return (
                         <g key={door.id}>
                           <rect
@@ -882,7 +1165,7 @@ export function GameWorkspace() {
                             width={door.width}
                             height={door.height}
                             rx="12"
-                            fill={open ? '#4ADE80' : '#FF4D73'}
+                            fill={open ? '#4ADE80' : gatePending ? '#F59E0B' : '#FF4D73'}
                           />
                           <text
                             x={door.x + door.width / 2}
@@ -893,7 +1176,7 @@ export function GameWorkspace() {
                             fontFamily="JetBrains Mono, monospace"
                             fontWeight="bold"
                           >
-                            {open ? 'OPEN' : 'LOCK'}
+                            {open ? 'OPEN' : gatePending ? 'GATE' : 'LOCK'}
                           </text>
                         </g>
                       );
@@ -1020,8 +1303,55 @@ export function GameWorkspace() {
         </div>
       )}
 
+      {/* Live In-World ECHO Interference Glitch / TEMI Cyan Shield Wave Visor Pulse */}
+      {visorPulse === 'ECHO' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-30 echo-visor-glitch"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, transparent 45%, rgba(255,42,95,0.22) 100%)',
+            boxShadow: 'inset 0 0 68px rgba(255,42,95,0.34)',
+          }}
+        />
+      )}
+      {visorPulse === 'TEMI' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-30 temi-shield-wave"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, rgba(0,240,255,0.16) 0%, rgba(0,255,157,0.1) 48%, transparent 82%)',
+            boxShadow: 'inset 0 0 58px rgba(0,240,255,0.34)',
+          }}
+        />
+      )}
+
+      {/* Full-Viewport Kinetic VFX Burst & Overdrive Aura Layer */}
+      <KineticVfxOverlay />
+
+      {/* Brief Animated Mid-Chapter Story Transmission after Clearing a Chamber */}
+      {activeStoryBeat && !activeCutsceneId && !activeChallenge && (
+        <ChamberStoryBeatModal
+          beat={activeStoryBeat}
+          studentName={studentFullName}
+          onContinue={() => {
+            soundEngine.playUiClick();
+            dismissStoryBeat();
+          }}
+          onOpenStoryLogs={() => {
+            soundEngine.playUiClick();
+            dismissStoryBeat();
+            openJournalTab('STORY');
+          }}
+        />
+      )}
+
       {/* Active Puzzle Station Overlay */}
       <ChallengeModal />
+
+      {/* Tactical Gate-Breaker Arcade Minigame Overlay */}
+      <GateBreakerModal />
 
       {/* Mandatory Unskippable Cutscene Engine */}
       {activeCutsceneId && <CutscenePlayer cutsceneId={activeCutsceneId} />}
@@ -1030,15 +1360,191 @@ export function GameWorkspace() {
 }
 
 /* ============================================================================
- * EVIDENCE JOURNAL DRAWER (Chapter Filter + Instant Clue Search)
+ * BRIEF ANIMATED MID-CHAPTER STORY TRANSMISSION MODAL
+ * ========================================================================== */
+function ChamberStoryBeatModal({
+  beat,
+  studentName,
+  onContinue,
+  onOpenStoryLogs,
+}: {
+  beat: ChamberStoryBeat;
+  studentName?: string;
+  onContinue: () => void;
+  onOpenStoryLogs: () => void;
+}) {
+  const leadText = personalizeDialogue(beat.leadLine, studentName);
+  const replyText = personalizeDialogue(beat.replyLine, studentName);
+
+  useEffect(() => {
+    soundEngine.playUiClick();
+    soundEngine.speakDialogue(leadText, beat.leadSpeaker);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+        e.preventDefault();
+        onContinue();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [beat.leadSpeaker, leadText, onContinue]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#020408]/78 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chamber Cleared Transmission: ${beat.title}`}
+    >
+      <div className="relative w-full max-w-2xl chrono-glass rounded-2xl overflow-hidden story-beat-enter shadow-[0_24px_80px_rgba(0,0,0,0.72),0_0_40px_rgba(0,240,255,0.16)]">
+        {/* Top Holographic Accent & Corner Reticles */}
+        <div className="h-[2.5px] w-full bg-gradient-to-r from-[#00FF9D] via-[#00F0FF] to-[#FF2A5F]" />
+        <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 w-3 h-3 border-t-2 border-l-2 border-[#00FF9D]/80" />
+        <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 w-3 h-3 border-t-2 border-r-2 border-[#00F0FF]/80" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 w-3 h-3 border-b-2 border-l-2 border-[#00F0FF]/60" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 w-3 h-3 border-b-2 border-r-2 border-[#FF2A5F]/60" />
+
+        {/* Header */}
+        <div className="px-6 py-4 bg-[#03070F]/92 border-b border-white/[0.08] flex items-start justify-between gap-4">
+          <div>
+            <div className="font-mono text-[11px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{beat.chamberTag}</span>
+            </div>
+            <h2 className="font-display text-2xl font-extrabold text-[#FFFFFF] tracking-tight mt-1">
+              {beat.title}
+            </h2>
+            <p className="text-xs font-mono text-[#00F0FF] mt-1">
+              Restored: {beat.systemRestored}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onContinue}
+            className="p-2 rounded-lg text-[#9FB0C8] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors shrink-0"
+            aria-label="Close chamber transmission"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Live TEMI / ECHO Exchange */}
+        <div className="p-6 space-y-4">
+          {/* Lead Speaker */}
+          <div
+            className={`rounded-xl p-4 border flex items-start gap-3.5 ${
+              beat.leadSpeaker === 'TEMI'
+                ? 'bg-[#00F0FF]/[0.06] border-[#00F0FF]/35'
+                : 'bg-[#FF2A5F]/[0.07] border-[#FF2A5F]/40'
+            }`}
+          >
+            <div className="shrink-0 mt-0.5">
+              {beat.leadSpeaker === 'TEMI' ? (
+                <TemiLiveAvatar mood="HAPPY" size="md" speaking />
+              ) : (
+                <EchoLiveAvatar size="md" speaking glitch />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div
+                className={`font-mono text-[11px] font-bold tracking-[0.2em] ${
+                  beat.leadSpeaker === 'TEMI' ? 'text-[#00F0FF]' : 'text-[#FF5C85]'
+                }`}
+              >
+                {beat.leadSpeaker === 'TEMI' ? 'TEMI · FIELD PARTNER' : 'ECHO · INTERCEPTED TRANSMISSION'}
+              </div>
+              <p className="text-[15px] text-[#F5F8FC] leading-relaxed mt-1">“{leadText}”</p>
+            </div>
+          </div>
+
+          {/* Reply Speaker */}
+          <div
+            className={`rounded-xl p-4 border flex items-start gap-3.5 ${
+              beat.replySpeaker === 'TEMI'
+                ? 'bg-[#00F0FF]/[0.05] border-[#00F0FF]/30'
+                : 'bg-[#FF2A5F]/[0.06] border-[#FF2A5F]/35'
+            }`}
+          >
+            <div className="shrink-0 mt-0.5">
+              {beat.replySpeaker === 'TEMI' ? (
+                <TemiLiveAvatar mood="CALM" size="sm" />
+              ) : (
+                <EchoLiveAvatar size="sm" glitch />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div
+                className={`font-mono text-[11px] font-bold tracking-[0.2em] ${
+                  beat.replySpeaker === 'TEMI' ? 'text-[#00F0FF]' : 'text-[#FF5C85]'
+                }`}
+              >
+                {beat.replySpeaker === 'TEMI' ? 'TEMI · COUNTER-SIGNAL' : 'ECHO · FACILITY INTERCOM'}
+              </div>
+              <p className="text-sm text-[#DCE7F7] leading-relaxed mt-1">“{replyText}”</p>
+            </div>
+          </div>
+
+          {/* Unboxed Memory Shard Unlock Line */}
+          <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs font-mono text-[#B8C4D4]">
+              <span className="text-[#00FF9D] font-bold">STORY LOG UNLOCKED</span> · {beat.shardTitle}
+            </div>
+            <button
+              type="button"
+              onClick={onOpenStoryLogs}
+              className="text-xs font-mono font-bold text-[#00F0FF] hover:text-[#FFFFFF] underline underline-offset-4 transition-colors whitespace-nowrap"
+            >
+              Read in Story Logs [J]
+            </button>
+          </div>
+        </div>
+
+        {/* Action Footer */}
+        <div className="px-6 py-4 bg-[#03060D]/92 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <span className="font-mono text-[11px] text-[#8FA2BC]">
+            Bulkhead power restored · Press Enter or Space to continue
+          </span>
+          <button
+            type="button"
+            onClick={onContinue}
+            className="chrono-btn-primary px-6 py-2.5 rounded-xl font-display font-bold text-sm tracking-wider uppercase inline-flex items-center gap-2 whitespace-nowrap"
+          >
+            <span>Continue Mission</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * EVIDENCE JOURNAL & STORY LOGS DRAWER (Chapter Filter + Story Memory Shards)
  * ========================================================================== */
 export function EvidenceJournalDrawer() {
   const open = useGameStore((s) => s.journalOpen);
+  const journalTab = useGameStore((s) => s.journalTab);
   const setOpen = useGameStore((s) => s.setJournalOpen);
-  const evidenceInventory = useGameStore((s) => s.bootstrap?.progress.evidenceInventory);
+  const openJournalTab = useGameStore((s) => s.openJournalTab);
+  const bootstrap = useGameStore((s) => s.bootstrap);
+  const evidenceInventory = bootstrap?.progress.evidenceInventory;
   const items = evidenceInventory ?? [];
+  const completedObstacles = bootstrap?.progress.completedObstacles ?? [];
+  const completedChallenges = bootstrap?.progress.completedChallenges ?? [];
+  const isMockMode =
+    bootstrap?.mode === 'MOCK' || bootstrap?.progress.currentSector === 'MOCK_TRAINING_SECTOR';
+
   const [chapterFilter, setChapterFilter] = useState<number | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
+
+  const storyShards = useMemo(
+    () => getStoryShardsArchive(completedObstacles, completedChallenges, isMockMode),
+    [completedChallenges, completedObstacles, isMockMode]
+  );
+  const unlockedShardsCount = useMemo(
+    () => storyShards.filter((s) => s.unlocked).length,
+    [storyShards]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1060,7 +1566,7 @@ export function EvidenceJournalDrawer() {
       className="fixed inset-0 z-50 bg-[#020408]/82 backdrop-blur-sm flex justify-end"
       role="dialog"
       aria-modal="true"
-      aria-label="Evidence Journal"
+      aria-label="Evidence Journal and Story Logs"
       onClick={() => setOpen(false)}
     >
       <div
@@ -1071,9 +1577,11 @@ export function EvidenceJournalDrawer() {
         <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between bg-[#03050A]/90">
           <div>
             <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#00F0FF]">
-              Operator Archive · {items.length} Recorded
+              Operator Archive · {items.length} Evidence · {unlockedShardsCount}/{storyShards.length} Story Logs
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">Evidence Journal</h2>
+            <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">
+              {journalTab === 'STORY' ? 'Story Memory Logs' : 'Evidence Journal'}
+            </h2>
           </div>
           <button
             type="button"
@@ -1085,95 +1593,358 @@ export function EvidenceJournalDrawer() {
           </button>
         </div>
 
-        {/* Search & Chapter Segmented Filter */}
-        {items.length > 0 && (
-          <div className="px-6 py-3.5 border-b border-white/[0.08] bg-[#04070E]/80 space-y-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#7E92AE] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search clues, fragments, codes..."
-                className="w-full pl-10 pr-8 py-2 rounded-lg chrono-glass-well text-sm text-[#FFFFFF] placeholder:text-[#63748C] focus:outline-none focus:border-[#00F0FF]"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7E92AE] hover:text-[#FFFFFF]"
-                  aria-label="Clear search"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        {/* Segmented Mode Switcher: Station Evidence vs Story Logs */}
+        <div className="px-6 pt-3.5 pb-3 border-b border-white/[0.08] bg-[#04070E]/90">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#020408] border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playUiClick();
+                openJournalTab('EVIDENCE');
+              }}
+              className={`py-2 px-3 rounded-lg font-mono text-xs font-bold transition-colors whitespace-nowrap ${
+                journalTab === 'EVIDENCE'
+                  ? 'bg-[#00F0FF] text-[#02070C]'
+                  : 'text-[#9FB0C8] hover:text-[#FFFFFF]'
+              }`}
+            >
+              Station Evidence ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playUiClick();
+                openJournalTab('STORY');
+              }}
+              className={`py-2 px-3 rounded-lg font-mono text-xs font-bold transition-colors whitespace-nowrap ${
+                journalTab === 'STORY'
+                  ? 'bg-[#00FF9D] text-[#02070C]'
+                  : 'text-[#9FB0C8] hover:text-[#FFFFFF]'
+              }`}
+            >
+              Story Logs ({unlockedShardsCount}/{storyShards.length})
+            </button>
+          </div>
+        </div>
+
+        {journalTab === 'EVIDENCE' ? (
+          <>
+            {/* Search & Chapter Segmented Filter */}
+            {items.length > 0 && (
+              <div className="px-6 py-3.5 border-b border-white/[0.08] bg-[#04070E]/80 space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#7E92AE] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search clues, fragments, codes..."
+                    className="w-full pl-10 pr-8 py-2 rounded-lg chrono-glass-well text-sm text-[#FFFFFF] placeholder:text-[#63748C] focus:outline-none focus:border-[#00F0FF]"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7E92AE] hover:text-[#FFFFFF]"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 p-1 rounded-lg bg-[#020408] border border-white/[0.08]">
+                  {(['ALL', 1, 2, 3, 4, 5] as const).map((ch) => {
+                    const active = chapterFilter === ch;
+                    return (
+                      <button
+                        key={String(ch)}
+                        type="button"
+                        onClick={() => setChapterFilter(ch)}
+                        className={`flex-1 py-1.5 rounded-md font-mono text-xs font-bold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#00F0FF] text-[#02070C]'
+                            : 'text-[#93A5BE] hover:text-[#FFFFFF]'
+                        }`}
+                      >
+                        {ch === 'ALL' ? 'All' : `Ch ${ch}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {items.length === 0 ? (
+                <div className="text-center py-14 text-base text-[#9BA8BC] leading-relaxed">
+                  No evidence records recovered yet. Resolve stations across the sectors to log protocol fragments and forensic notes here.
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="text-center py-12 text-sm text-[#9BA8BC]">
+                  No matching evidence records found for this filter.
+                </div>
+              ) : (
+                filtered.map((item) => (
+                  <div key={item.itemKey} className="chrono-glass-well rounded-xl p-5 space-y-2">
+                    <div className="font-mono text-xs font-bold text-[#00F0FF]">
+                      Chapter {item.chapterNumber} · {item.category}
+                    </div>
+                    <div className="text-base font-bold text-[#FFFFFF]">{item.title}</div>
+                    <p className="text-sm text-[#D2DCEB] leading-relaxed whitespace-pre-wrap">{item.content}</p>
+                  </div>
+                ))
               )}
             </div>
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#020408] border border-white/[0.08]">
-              {(['ALL', 1, 2, 3, 4, 5] as const).map((ch) => {
-                const active = chapterFilter === ch;
-                return (
-                  <button
-                    key={String(ch)}
-                    type="button"
-                    onClick={() => setChapterFilter(ch)}
-                    className={`flex-1 py-1.5 rounded-md font-mono text-xs font-bold transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-[#00F0FF] text-[#02070C]'
-                        : 'text-[#93A5BE] hover:text-[#FFFFFF]'
-                    }`}
-                  >
-                    {ch === 'ALL' ? 'All' : `Ch ${ch}`}
-                  </button>
-                );
-              })}
+          </>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            <div className="text-xs text-[#9FB0C8] leading-relaxed">
+              Recovered transmissions from TEMI, Dr. Mira Sen, and ECHO. Clear chambers to decrypt the full Chronosphere story timeline.
             </div>
+            {storyShards.map((shard) => {
+              const authorColor =
+                shard.author === 'ECHO'
+                  ? 'text-[#FF5C85]'
+                  : shard.author === 'DIRECTOR'
+                    ? 'text-[#FCD34D]'
+                    : 'text-[#00F0FF]';
+              const authorLabel =
+                shard.author === 'ECHO'
+                  ? 'ECHO · INTERCEPT'
+                  : shard.author === 'DIRECTOR'
+                    ? 'DR. MIRA SEN · DIRECTOR LOG'
+                    : 'TEMI · MEMORY CORE';
+
+              if (!shard.unlocked) {
+                return (
+                  <div
+                    key={shard.id}
+                    className="rounded-xl p-4 bg-[#03060E]/80 border border-white/[0.06] opacity-75 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#7D8FA8]">
+                      <span>
+                        {shard.code} · {isMockMode ? 'MOCK ARCHIVE' : `CHAPTER 0${shard.chapterNumber}`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#7D8FA8]">
+                        <Lock className="w-3 h-3" /> Encrypted
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold text-[#9BA8BC]">Classified Memory Shard</div>
+                    <div className="text-xs text-[#7D8FA8]">{shard.unlockRequirement}</div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={shard.id}
+                  className="chrono-glass-well rounded-xl p-5 space-y-2.5 border border-white/[0.1]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`font-mono text-[11px] font-bold tracking-wider ${authorColor}`}>
+                      {shard.code} · {authorLabel} · {shard.timestamp}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiClick();
+                        soundEngine.speakDialogue(
+                          shard.body,
+                          shard.author === 'ECHO' ? 'ECHO' : shard.author === 'DIRECTOR' ? 'MIRA' : 'TEMI'
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#00F0FF] hover:text-[#FFFFFF] transition-colors whitespace-nowrap shrink-0"
+                      title="Listen to this story log"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Listen</span>
+                    </button>
+                  </div>
+                  <div className="text-base font-bold text-[#FFFFFF]">{shard.title}</div>
+                  <p className="text-sm text-[#D8E4F4] leading-relaxed">{shard.body}</p>
+                </div>
+              );
+            })}
           </div>
         )}
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {items.length === 0 ? (
-            <div className="text-center py-14 text-base text-[#9BA8BC] leading-relaxed">
-              No evidence records recovered yet. Resolve stations across the five sectors to log protocol fragments and forensic notes here.
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center py-12 text-sm text-[#9BA8BC]">
-              No matching evidence records found for this filter.
-            </div>
-          ) : (
-            filtered.map((item) => (
-              <div key={item.itemKey} className="chrono-glass-well rounded-xl p-5 space-y-2">
-                <div className="font-mono text-xs font-bold text-[#00F0FF]">
-                  Chapter {item.chapterNumber} · {item.category}
-                </div>
-                <div className="text-base font-bold text-[#FFFFFF]">{item.title}</div>
-                <p className="text-sm text-[#D2DCEB] leading-relaxed whitespace-pre-wrap">{item.content}</p>
-              </div>
-            ))
-          )}
-        </div>
       </div>
     </div>
   );
 }
 
-const RULE_BOOK_SPREADS = [
+const RULE_BOOK_SECTIONS = [
   {
     id: 0,
-    tab: '1. Mission',
-    leftPageNum: '01',
-    rightPageNum: '02',
+    num: '01',
+    tab: 'Mission',
+    title: 'Facility Mission & Sectors',
+    subtitle: '5 Sectors · 20 Chambers · 100 Stations',
+    accent: '#00F0FF',
+    art: '/src/assets/images/sector_lab_environment_1795774813947.jpg',
+    artAlt: 'Chronosphere Engineering Wing laboratory',
+    guideName: 'TEMI · Unit 01',
+    guidePortrait: TEMI_EXPRESSIONS.HAPPY.src,
+    guideTone: '#00F0FF',
+    guideQuote:
+      'Clear all 5 stations in a chamber to open the bulkhead ahead. Every operator gets a uniquely shuffled run.',
   },
   {
     id: 1,
-    tab: '2. Scoring',
-    leftPageNum: '03',
-    rightPageNum: '04',
+    num: '02',
+    tab: 'Scoring',
+    title: 'Scoring, Bypass & Top 20',
+    subtitle: 'Server-Verified Points · Official Tie-Breakers',
+    accent: '#00FF9D',
+    art: '/src/assets/images/central_chronosphere_chamber_1795605247717.jpg',
+    artAlt: 'Central Chronosphere reactor core',
+    guideName: 'TEMI · Unit 01',
+    guidePortrait: TEMI_EXPRESSIONS.CALM.src,
+    guideTone: '#00FF9D',
+    guideQuote:
+      'Accuracy always outranks speed. Never get stuck — try once, then use Mark Incorrect to keep moving.',
   },
   {
     id: 2,
-    tab: '3. Rules & Keys',
-    leftPageNum: '05',
-    rightPageNum: '06',
+    num: '03',
+    tab: 'Fair Play',
+    title: 'Stopwatch & Proctoring',
+    subtitle: '3-Hour Batch · Fullscreen Integrity · 3-Strike Policy',
+    accent: '#FF4D79',
+    art: '/src/assets/images/cutscene_comms_array_1795780275901.jpg',
+    artAlt: 'Chronosphere security communications array',
+    guideName: 'TEMI · Security Alert',
+    guidePortrait: TEMI_EXPRESSIONS.ALERT.src,
+    guideTone: '#FF4D79',
+    guideQuote:
+      'Stay in full borderless view from start to finish. Resizing the window or switching tabs pings invigilators live.',
+  },
+  {
+    id: 3,
+    num: '04',
+    tab: 'Controls',
+    title: 'Field Controls & Live Test',
+    subtitle: 'Keyboard, Mouse & Facility Survival Notes',
+    accent: '#00F0FF',
+    art: '/src/assets/images/temporal_sector_chamber_1795774814711.jpg',
+    artAlt: 'Temporal Sector holographic chamber',
+    guideName: 'TEMI · Navigation',
+    guidePortrait: TEMI_EXPRESSIONS.THINKING.src,
+    guideTone: '#00F0FF',
+    guideQuote:
+      'Try pressing W, A, S, D, Shift, E, J, or M right now — or click any key below to test your field bindings.',
+  },
+] as const;
+
+const RULE_BOOK_SECTORS = [
+  {
+    code: 'S1',
+    name: 'Engineering',
+    range: 'Q01–Q20',
+    chambers: '4 Chambers · 5 Stations each',
+    objective: 'Restore auxiliary power relays, bypass corridor security locks, and activate the main lift.',
+  },
+  {
+    code: 'S2',
+    name: 'Comms Lab',
+    range: 'Q21–Q40',
+    chambers: '4 Chambers · 5 Stations each',
+    objective: 'Trace ECHO’s rogue signal across relay terminals and decrypt intercepted broadcasts.',
+  },
+  {
+    code: 'S3',
+    name: 'Archives',
+    range: 'Q41–Q60',
+    chambers: '4 Chambers · 5 Stations each',
+    objective: 'Recover Dr. Mira Sen’s lost lab dossiers and rebuild TEMI’s fractured memory core.',
+  },
+  {
+    code: 'S4',
+    name: 'Temporal',
+    range: 'Q61–Q80',
+    chambers: '4 Chambers · 5 Stations each',
+    objective: 'Reconcile paradoxical logs inside the containment rings while resisting ECHO’s pulses.',
+  },
+  {
+    code: 'S5',
+    name: 'Central Core',
+    range: 'Q81–Q100',
+    chambers: '4 Chambers · Final Lock Q100',
+    objective: 'Unlock Q100 after resolving all 99 earlier stations and trigger Finale Cutscene CS06.',
+  },
+] as const;
+
+const PROCTOR_STRIKES = [
+  {
+    id: 0,
+    code: 'Strike 01',
+    label: 'Warning 1 of 2',
+    tone: '#FCD34D',
+    summary: 'Immediate on-screen alert.',
+    detail:
+      'A fullscreen/focus warning interrupts your screen and logs a timestamped event to the Admin Monitor. Re-enter fullscreen right away to resume.',
+  },
+  {
+    id: 1,
+    code: 'Strike 02',
+    label: 'Final Warning 2 of 2',
+    tone: '#FB923C',
+    summary: 'Escalation ping sent to invigilators.',
+    detail:
+      'Your second breach sends a high-priority warning alert to the batch invigilator dashboard. One more violation triggers automatic lockout.',
+  },
+  {
+    id: 2,
+    code: 'Strike 03',
+    label: 'Workstation Auto-Lock',
+    tone: '#FF4D79',
+    summary: 'Admin unlock required.',
+    detail:
+      'On the 3rd violation, your competition session locks immediately. Only an authorized Administrator can review and unlock your workstation.',
+  },
+] as const;
+
+const INTERACTIVE_CONTROLS = [
+  {
+    id: 'move',
+    keys: ['W', 'A', 'S', 'D'],
+    matchKeys: ['w', 'a', 's', 'd'],
+    label: 'Walk in 8 Directions',
+    detail: 'Smoothly explore chambers and approach glowing puzzle stations. Arrow keys also move in gameplay.',
+  },
+  {
+    id: 'click',
+    keys: ['Click'],
+    matchKeys: [],
+    label: 'Click / Hold to Steer',
+    detail: 'Click any floor tile or hold the mouse button down to guide your operator effortlessly with one hand.',
+  },
+  {
+    id: 'sprint',
+    keys: ['Shift'],
+    matchKeys: ['shift'],
+    label: 'Sprint Boost',
+    detail: 'Hold Shift while moving to dash swiftly across long corridors and weave past pulsing floor hazards.',
+  },
+  {
+    id: 'interact',
+    keys: ['E', 'Space'],
+    matchKeys: ['e', ' '],
+    label: 'Open Station / Elevator',
+    detail: 'Stand near an active console or sector elevator and press E or Space to launch the puzzle or ascend.',
+  },
+  {
+    id: 'journal',
+    keys: ['J'],
+    matchKeys: ['j'],
+    label: 'Evidence Journal & Story Logs',
+    detail: 'Open your collected Chronosphere story shards, TEMI logs, and solved station archive anytime.',
+  },
+  {
+    id: 'map',
+    keys: ['M'],
+    matchKeys: ['m'],
+    label: 'Full Facility Sector Map',
+    detail: 'Inspect all 5 sectors, 20 chambers, and remaining stations at a glance (timer keeps running).',
   },
 ] as const;
 
@@ -1181,457 +1952,725 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
   const screen = useGameStore((s) => s.screen);
   const setScreen = useGameStore((s) => s.setScreen);
   const bootstrap = useGameStore((s) => s.bootstrap);
-  const [spreadIdx, setSpreadIdx] = useState(0);
 
-  const totalSpreads = RULE_BOOK_SPREADS.length;
-  const current = RULE_BOOK_SPREADS[spreadIdx];
+  const [sectionIdx, setSectionIdx] = useState(0);
+  const [direction, setDirection] = useState<'next' | 'prev'>('next');
+  const [visitedSections, setVisitedSections] = useState<number[]>([0]);
+  const [selectedSectorIdx, setSelectedSectorIdx] = useState(0);
+  const [selectedStrikeIdx, setSelectedStrikeIdx] = useState(0);
+  const [activeControlId, setActiveControlId] = useState<string>('move');
+  const [litKey, setLitKey] = useState<string | null>(null);
+  const litTimerRef = useRef<number | null>(null);
 
-  const goPrev = useCallback(() => {
-    setSpreadIdx((i) => {
-      if (i > 0) {
-        soundEngine.playUiClick();
-        return i - 1;
-      }
-      return i;
-    });
+  const totalSections = RULE_BOOK_SECTIONS.length;
+  const current = RULE_BOOK_SECTIONS[sectionIdx];
+  const progressRatio = (sectionIdx + 1) / totalSections;
+  const activeSector = RULE_BOOK_SECTORS[selectedSectorIdx];
+  const activeStrike = PROCTOR_STRIKES[selectedStrikeIdx];
+  const activeControl =
+    INTERACTIVE_CONTROLS.find((c) => c.id === activeControlId) ?? INTERACTIVE_CONTROLS[0];
+
+  const markVisited = useCallback((idx: number) => {
+    setVisitedSections((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
   }, []);
 
-  const goNext = useCallback(() => {
-    setSpreadIdx((i) => {
-      if (i < totalSpreads - 1) {
+  const jumpToSection = useCallback(
+    (nextIdx: number) => {
+      setSectionIdx((prev) => {
+        if (nextIdx === prev || nextIdx < 0 || nextIdx >= totalSections) return prev;
+        setDirection(nextIdx > prev ? 'next' : 'prev');
         soundEngine.playUiClick();
-        return i + 1;
-      }
-      return i;
+        markVisited(nextIdx);
+        return nextIdx;
+      });
+    },
+    [totalSections, markVisited]
+  );
+
+  const goPrev = useCallback(() => {
+    setSectionIdx((prev) => {
+      if (prev <= 0) return prev;
+      const next = prev - 1;
+      setDirection('prev');
+      soundEngine.playUiClick();
+      markVisited(next);
+      return next;
     });
-  }, [totalSpreads]);
+  }, [markVisited]);
+
+  const goNext = useCallback(() => {
+    setSectionIdx((prev) => {
+      if (prev >= totalSections - 1) return prev;
+      const next = prev + 1;
+      setDirection('next');
+      soundEngine.playUiClick();
+      markVisited(next);
+      return next;
+    });
+  }, [totalSections, markVisited]);
+
+  const pulseControlKey = useCallback((controlId: string, keyLabel: string) => {
+    setActiveControlId(controlId);
+    setLitKey(keyLabel);
+    soundEngine.playUiClick();
+    if (litTimerRef.current !== null) {
+      window.clearTimeout(litTimerRef.current);
+    }
+    litTimerRef.current = window.setTimeout(() => {
+      setLitKey(null);
+    }, 340);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (litTimerRef.current !== null) {
+        window.clearTimeout(litTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowRight') {
+        return;
+      }
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         goNext();
-      } else if (e.key === 'ArrowLeft') {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
         e.preventDefault();
         goPrev();
+        return;
+      }
+      // Interactive keycap tester on Chapter 04 (Controls)
+      if (sectionIdx === 3) {
+        const lower = e.key.toLowerCase();
+        const match = INTERACTIVE_CONTROLS.find((ctrl) =>
+          (ctrl.matchKeys as readonly string[]).includes(lower)
+        );
+        if (match) {
+          e.preventDefault();
+          const label =
+            lower === ' '
+              ? 'Space'
+              : lower === 'shift'
+                ? 'Shift'
+                : lower.toUpperCase();
+          pulseControlKey(match.id, label);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, goNext, goPrev]);
+  }, [onClose, goNext, goPrev, sectionIdx, pulseControlKey]);
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#010308]/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-50 bg-[#010308]/90 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rules-book-title"
       onClick={onClose}
     >
-      {/* Hardcover Book Shell */}
+      {/* AAA Split-Pane Interactive Field Codex */}
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col modal-pop-in"
+        className="relative w-full max-w-5xl max-h-[92vh] rounded-2xl overflow-hidden chrono-glass !border-[#00F0FF]/35 shadow-[0_36px_110px_rgba(0,0,0,0.96)] flex flex-col modal-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Bookmark Tabs sticking out of book pages */}
-        <div className="flex items-end justify-between gap-2 px-4 sm:px-7">
-          <div className="flex items-end gap-1.5">
-            {RULE_BOOK_SPREADS.map((sp, idx) => {
-              const active = idx === spreadIdx;
-              return (
-                <button
-                  key={sp.tab}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    setSpreadIdx(idx);
-                  }}
-                  className={`px-3.5 sm:px-4 py-2 rounded-t-xl font-mono text-[11px] sm:text-xs font-bold tracking-wide transition-all border-t border-x ${
-                    active
-                      ? 'bg-[#0C1424] text-[#00F0FF] border-[#00F0FF]/55 -mb-[1px] z-10 shadow-[0_-6px_18px_rgba(0,240,255,0.16)]'
-                      : 'bg-[#060A13]/90 text-[#8FA4BE] border-white/[0.1] hover:text-white hover:bg-[#0A111F]'
-                  }`}
-                >
-                  {sp.tab}
-                </button>
-              );
-            })}
-          </div>
+        {/* Corner Visor Reticles */}
+        <span aria-hidden="true" className="pointer-events-none absolute top-2 left-2 w-3.5 h-3.5 border-t-2 border-l-2 border-[#00F0FF]/80 z-30" />
+        <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 border-[#00F0FF]/80 z-30" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 w-3.5 h-3.5 border-b-2 border-l-2 border-[#00F0FF]/50 z-30" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 w-3.5 h-3.5 border-b-2 border-r-2 border-[#00F0FF]/50 z-30" />
+        <div aria-hidden="true" className="pragmata-scan-line z-20" />
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="mb-1.5 p-2 rounded-lg bg-[#080E1A]/90 border border-white/[0.12] text-[#B8C4D4] hover:text-white hover:border-[#00F0FF]/60 transition-colors"
-            aria-label="Close rule book"
-          >
-            <X className="w-4 h-4" />
-          </button>
+        {/* Live Reading Progress Rail */}
+        <div className="h-[3px] w-full bg-white/[0.06] overflow-hidden shrink-0">
+          <div
+            className="h-full w-full origin-left bg-gradient-to-r from-[#00F0FF] via-[#00FF9D] to-[#00F0FF] transition-transform duration-300 ease-out"
+            style={{ transform: `scaleX(${progressRatio})` }}
+          />
         </div>
 
-        {/* Outer Leather-Obsidian Book Binding */}
-        <div className="relative rounded-2xl p-2 sm:p-2.5 bg-gradient-to-b from-[#172338] via-[#0B1220] to-[#080D18] border border-[#00F0FF]/35 shadow-[0_30px_90px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden">
-          {/* Gilded Top Bookmark Ribbon */}
-          <div
-            className="pointer-events-none hidden sm:block absolute top-0 right-12 w-5 h-11 bg-gradient-to-b from-[#00F0FF] to-[#0099B8] opacity-85 z-20"
-            style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%)' }}
-            aria-hidden="true"
-          />
-
-          {/* Open Book Inner Pages Container (with stacked page edges) */}
-          <div className="relative rounded-xl bg-[#0A111F] border border-white/[0.12] shadow-[inset_8px_0_16px_rgba(0,0,0,0.55),inset_-8px_0_16px_rgba(0,0,0,0.55)] overflow-y-auto max-h-[70vh]">
-            {/* Central Book Spine Seam (visible on md+ facing pages) */}
-            <div
-              className="pointer-events-none hidden md:block absolute inset-y-0 left-1/2 -translate-x-1/2 w-10 bg-gradient-to-r from-transparent via-[#02050B]/95 to-transparent z-10"
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none hidden md:block absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-white/[0.12] z-10"
-              aria-hidden="true"
-            />
-
-            {/* Two-Page Spread */}
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-white/[0.08] min-h-[400px]">
-              {/* ===================== SPREAD 1: PAGES 01 & 02 ===================== */}
-              {spreadIdx === 0 && (
-                <>
-                  {/* Page 01: The Mission */}
-                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_left,rgba(0,240,255,0.06),transparent_60%)]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Chronosphere Rule Book</span>
-                      </div>
-                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Chapter I · The Mission
-                      </h2>
-                      <p className="text-sm text-[#CBD9EC] leading-relaxed">
-                        Explore <strong className="text-white">5 sectors</strong> with <strong className="text-white">TEMI</strong>, outsmart <strong className="text-[#FF6B8E]">ECHO</strong>, and resolve all <strong className="text-white">{TOTAL_CHALLENGES} stations</strong>.
-                      </p>
-
-                      <div className="space-y-2">
-                        {[
-                          ['5 Sectors · 20 Rooms', '5 stations per room. Clear all 5 to open the next bulkhead door.'],
-                          ['Shuffled Per Operator', 'Question sets are uniquely shuffled for each competitor, but stay fixed for you.'],
-                          ['Final Lock (Q100)', 'Station Q100 unlocks only after all 99 earlier stations are resolved.'],
-                        ].map(([title, desc]) => (
-                          <div key={title} className="rounded-lg bg-[#050A14]/85 border border-white/[0.07] px-3.5 py-2.5">
-                            <div className="font-mono text-xs font-bold text-[#00F0FF]">{title}</div>
-                            <div className="text-xs text-[#C4D3E6] mt-0.5 leading-snug">{desc}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>MVA CHRONOSPHERE</span>
-                      <span>PAGE {current.leftPageNum}</span>
-                    </div>
+        {/* Main Split Body: Left Visual Chapter Rail + Right Interactive Reading Stage */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          {/* LEFT RAIL: Dynamic Chapter Artwork, Chapter Index & Live TEMI Briefing */}
+          <aside className="lg:col-span-4 flex flex-col justify-between bg-[#03060D] border-b lg:border-b-0 lg:border-r border-white/[0.08] overflow-hidden">
+            {/* Dynamic Chapter Artwork Hero (Desktop & Tablet) */}
+            <div className="relative h-36 sm:h-44 lg:h-48 overflow-hidden bg-[#020408] shrink-0">
+              <img
+                key={current.art}
+                src={current.art}
+                alt={current.artAlt}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover opacity-75 rulebook-art-reveal"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#03060D] via-[#03060D]/55 to-[#03060D]/30" />
+              <div className="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#9EB3CC]">
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: current.accent }} />
+                    <span>Rulebook</span>
+                    <span aria-hidden="true" className="text-[#45556D]">·</span>
+                    <span>MVA Burhanpur</span>
                   </div>
-
-                  {/* Page 02: Clock & Story Cutscenes */}
-                  <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,255,157,0.05),transparent_60%)]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase">
-                        <Timer className="w-3.5 h-3.5" />
-                        <span>Time &amp; Story Flow</span>
-                      </div>
-                      <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Clock &amp; Cutscenes
-                      </h3>
-
-                      <ul className="space-y-3 text-sm text-[#D2DFEE]">
-                        <li className="flex items-start gap-2.5">
-                          <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5">01.</span>
-                          <span><strong className="text-white">3-Hour Live Stopwatch:</strong> Each batch runs for <strong className="text-white">3 hours (180 mins)</strong>. Your personal clock runs only while signed in to your active batch until <span className="font-mono text-white">Q100 + CS06</span>.</span>
-                        </li>
-                        <li className="flex items-start gap-2.5">
-                          <span className="font-mono text-xs font-bold text-[#00FF9D] mt-0.5">02.</span>
-                          <span><strong className="text-white">No In-Game Pause:</strong> Opening Map, Journal, or Settings while signed in never pauses the server clock.</span>
-                        </li>
-                        <li className="flex items-start gap-2.5">
-                          <span className="font-mono text-xs font-bold text-[#F59E0B] mt-0.5">03.</span>
-                          <span><strong className="text-white">6 Unskippable Cutscenes:</strong> Wait for each scene &amp; voice narration to finish, then click <span className="font-mono text-white">OK</span> to move ahead (<span className="font-mono text-white">CS01–CS06</span>).</span>
-                        </li>
-                      </ul>
-
-                      <div className="rounded-lg bg-[#04120E]/90 border border-[#00FF9D]/30 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#D6F4E7]">
-                        <Film className="w-4 h-4 text-[#00FF9D] shrink-0" />
-                        <span>Every station logs story clues in your Evidence Journal (<kbd className="chrono-kbd">J</kbd>).</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>OFFICIAL HANDBOOK</span>
-                      <span>PAGE {current.rightPageNum}</span>
-                    </div>
+                  <div className="font-display text-xl sm:text-2xl font-bold text-white leading-tight mt-1">
+                    Chronosphere Codex
                   </div>
-                </>
-              )}
-
-              {/* ===================== SPREAD 2: PAGES 03 & 04 ===================== */}
-              {spreadIdx === 1 && (
-                <>
-                  {/* Page 03: Scoring & Bypass */}
-                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_left,rgba(0,240,255,0.06),transparent_60%)]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Chapter II · Scoring</span>
-                      </div>
-                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Points &amp; Bypass
-                      </h2>
-
-                      <div className="grid grid-cols-1 gap-2.5">
-                        <div className="rounded-lg bg-[#050F12] border border-[#00FF9D]/35 p-3.5">
-                          <div className="font-mono text-xs font-bold text-[#00FF9D]">CORRECT (+1 POINT)</div>
-                          <p className="text-xs text-[#D4E6E0] mt-1">
-                            Server-verified answers score +1 (max 100/100) and lock the station permanently.
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-[#14070D] border border-[#FF2A5F]/40 p-3.5">
-                          <div className="font-mono text-xs font-bold text-[#FF6B8E]">MARK INCORRECT (0 POINTS)</div>
-                          <p className="text-xs text-[#E8CFD8] mt-1">
-                            Stuck? Submit <strong className="text-white">at least 1 real try</strong>, then click <strong className="text-white">Mark Incorrect &amp; Continue</strong> so you never get stuck.
-                          </p>
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-[#B6C7DC] leading-relaxed">
-                        <strong className="text-white">Zero Hints:</strong> No hint buttons or answer keys exist in the browser. Retries are unlimited, but wrong tries count toward tie-breaking.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>SERVER VALIDATED</span>
-                      <span>PAGE {current.leftPageNum}</span>
-                    </div>
-                  </div>
-
-                  {/* Page 04: Winning & Top 20 (10 Boys + 10 Girls) */}
-                  <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,255,157,0.05),transparent_60%)]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase">
-                        <Trophy className="w-3.5 h-3.5" />
-                        <span>Leaderboard Order</span>
-                      </div>
-                      <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Ranking &amp; Top 20
-                      </h3>
-
-                      <div className="space-y-2">
-                        {[
-                          ['1st', '#00F0FF', 'Highest Correct Score (/100)', 'Accuracy always beats speed.'],
-                          ['2nd', '#00FF9D', 'Fastest Official Time', 'Shorter stopwatch breaks score ties.'],
-                          ['3rd', '#F59E0B', 'Fewest Wrong Attempts', 'Cleaner submissions break time ties.'],
-                        ].map(([rank, color, title, sub]) => (
-                          <div key={rank} className="rounded-lg bg-[#050A14]/85 border border-white/[0.07] px-3.5 py-2.5 flex items-center gap-3">
-                            <span className="font-mono text-xs font-bold shrink-0" style={{ color }}>
-                              {rank}
-                            </span>
-                            <div>
-                              <div className="text-xs sm:text-sm font-semibold text-white">{title}</div>
-                              <div className="text-[11px] text-[#A6B8CE]">{sub}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="rounded-lg bg-[#04120E] border border-[#00FF9D]/35 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#D6F4E7]">
-                        <Award className="w-4 h-4 text-[#00FF9D] shrink-0 mt-0.5" />
-                        <span>
-                          Out of <strong className="text-white">500 students</strong> across <strong className="text-white">2 batches</strong> (Boys Batch &amp; Girls Batch · 3 hrs each), the{' '}
-                          <strong className="text-white">Top 20</strong> qualify for <strong className="text-[#00FF9D]">Phase Two</strong> —{' '}
-                          <strong className="text-[#00FF9D]">Top 10 from each batch</strong>!
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>TOP 20 (10 BOYS + 10 GIRLS)</span>
-                      <span>PAGE {current.rightPageNum}</span>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* ===================== SPREAD 3: PAGES 05 & 06 ===================== */}
-              {spreadIdx === 2 && (
-                <>
-                  {/* Page 05: Fair Play, Fullscreen & Proctoring Rules */}
-                  <div className="p-6 sm:p-8 md:pr-10 flex flex-col justify-between gap-4 bg-[radial-gradient(circle_at_top_left,rgba(255,42,95,0.06),transparent_60%)]">
-                    <div className="space-y-3.5">
-                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#FF5C85] uppercase">
-                        <ShieldAlert className="w-3.5 h-3.5" />
-                        <span>Chapter III · Fair Play &amp; Proctoring</span>
-                      </div>
-                      <h2 id="rules-book-title" className="font-display text-2xl sm:text-[25px] font-bold text-white leading-tight">
-                        Fullscreen &amp; Integrity Rules
-                      </h2>
-
-                      <ul className="space-y-2.5 text-[13px] leading-snug text-[#D6E0EE]">
-                        <li className="flex items-start gap-2.5">
-                          <ShieldAlert className="w-4 h-4 text-[#00F0FF] shrink-0 mt-0.5" />
-                          <span>
-                            <strong className="text-white">Mandatory Fullscreen From Start:</strong> Your screen stays in{' '}
-                            <strong className="text-white">borderless fullscreen</strong> (URL bar &amp; tabs hidden) from launch through the entire competition.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-2.5">
-                          <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
-                          <span>
-                            <strong className="text-white">No Minimizing or Switching / Adding Tabs:</strong> Exiting fullscreen, minimizing the window, switching tabs, or opening a new tab{' '}
-                            <strong className="text-[#FFD166]">immediately alerts administrators</strong> in real time.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-2.5">
-                          <AlertTriangle className="w-4 h-4 text-[#FF5C85] shrink-0 mt-0.5" />
-                          <span>
-                            <strong className="text-white">2 Warnings → Automatic Lockout:</strong> You receive{' '}
-                            <strong className="text-white">2 warnings (1/2 &amp; 2/2)</strong>. On the{' '}
-                            <strong className="text-[#FF85A1]">3rd violation</strong>, your workstation locks automatically until unlocked exclusively from the{' '}
-                            <strong className="text-white">Super Admin Panel</strong>.
-                          </span>
-                        </li>
-                        <li className="flex items-start gap-2.5">
-                          <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0 mt-0.5" />
-                          <span>
-                            <strong className="text-white">Single Login &amp; Live Auto-Save:</strong> One active device per Competition ID. No DevTools or external tools; all progress saves live.
-                          </span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>STRICT PROCTORING ACTIVE</span>
-                      <span>PAGE {current.leftPageNum}</span>
-                    </div>
-                  </div>
-
-                  {/* Page 06: Quick Controls */}
-                  <div className="p-6 sm:p-8 md:pl-10 flex flex-col justify-between gap-5 bg-[radial-gradient(circle_at_top_right,rgba(0,240,255,0.06),transparent_60%)]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#00F0FF] uppercase">
-                        <Keyboard className="w-3.5 h-3.5" />
-                        <span>Quick Reference</span>
-                      </div>
-                      <h3 className="font-display text-2xl sm:text-[26px] font-bold text-white leading-tight">
-                        Field Controls
-                      </h3>
-
-                      <div className="space-y-2">
-                        {(
-                          [
-                            [['W', 'A', 'S', 'D'], 'Move / Arrow Keys'],
-                            [['Click'], 'Walk to Point'],
-                            [['Shift'], 'Sprint Faster'],
-                            [['E', 'Space'], 'Open Station / Elevator'],
-                            [['J'], 'Evidence Journal'],
-                            [['M'], 'Full Sector Map'],
-                          ] as const
-                        ).map(([keys, desc]) => (
-                          <div
-                            key={desc}
-                            className="rounded-lg bg-[#050A14]/85 border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-1 shrink-0">
-                              {keys.map((k) => (
-                                <kbd key={k} className="chrono-kbd">
-                                  {k}
-                                </kbd>
-                              ))}
-                            </div>
-                            <span className="text-xs text-[#DCE6F4] text-right">{desc}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.07] font-mono text-[11px] text-[#7D92AE]">
-                      <span>END OF HANDBOOK</span>
-                      <span>PAGE {current.rightPageNum}</span>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Book Bottom Page-Turn Bar */}
-          <div className="px-3 sm:px-5 pt-3 pb-1 flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={goPrev}
-              disabled={spreadIdx === 0}
-              className="px-3.5 py-2 rounded-xl chrono-btn-ghost text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none"
-            >
-              <ChevronLeft className="w-4 h-4 text-[#00F0FF]" />
-              <span>Previous</span>
-            </button>
-
-            <div className="flex items-center gap-2 font-mono text-xs text-[#9BB0CA]">
-              <span>
-                Pages {current.leftPageNum}–{current.rightPageNum} of 06
-              </span>
-              <span className="hidden sm:inline text-[#4D5E78]">·</span>
-              <div className="flex items-center gap-1.5">
-                {RULE_BOOK_SPREADS.map((sp, i) => (
-                  <button
-                    key={sp.id}
-                    type="button"
-                    aria-label={`Jump to ${sp.tab}`}
-                    onClick={() => {
-                      soundEngine.playUiClick();
-                      setSpreadIdx(i);
-                    }}
-                    className={`h-2 rounded-full transition-all ${
-                      i === spreadIdx ? 'w-6 bg-[#00F0FF]' : 'w-2 bg-white/20 hover:bg-white/40'
-                    }`}
-                  />
-                ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="lg:hidden p-2 rounded-xl bg-[#04070E]/85 border border-white/[0.15] text-[#CBD8E8] hover:text-white transition-colors shrink-0"
+                  aria-label="Close rulebook"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {spreadIdx < totalSpreads - 1 ? (
-                <button
-                  type="button"
-                  onClick={goNext}
-                  className="px-4 py-2 rounded-xl chrono-btn-primary text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
+            {/* Interactive Chapter Index (Horizontal on Mobile, Vertical Rail on Desktop) */}
+            <nav
+              role="tablist"
+              aria-label="Rulebook Chapters"
+              className="p-3 sm:p-4 lg:px-5 lg:py-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5 border-b lg:border-b-0 border-white/[0.08]"
+            >
+              {RULE_BOOK_SECTIONS.map((sec, idx) => {
+                const active = idx === sectionIdx;
+                const visited = visitedSections.includes(idx);
+                const Icon =
+                  idx === 0 ? Compass : idx === 1 ? Trophy : idx === 2 ? ShieldAlert : Keyboard;
+                return (
+                  <button
+                    key={sec.id}
+                    role="tab"
+                    aria-selected={active}
+                    type="button"
+                    onMouseEnter={() => soundEngine.playMenuHover()}
+                    onClick={() => jumpToSection(idx)}
+                    className={`group relative px-3.5 py-2.5 lg:py-3 rounded-xl border text-left transition-all duration-200 flex items-center justify-between gap-2.5 whitespace-nowrap shrink-0 overflow-hidden ${
+                      active
+                        ? 'bg-[#0A1527] border-[#00F0FF]/50 text-white shadow-[0_6px_22px_rgba(0,240,255,0.12)]'
+                        : 'bg-transparent border-transparent text-[#90A4BE] hover:text-white hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                        style={{ color: active ? sec.accent : '#657A96' }}
+                      />
+                      <span className="font-mono text-xs font-bold tabular-nums opacity-75">
+                        {sec.num}
+                      </span>
+                      <span className="text-xs sm:text-sm font-semibold truncate">{sec.tab}</span>
+                    </span>
+                    <span className="hidden lg:inline-flex items-center shrink-0">
+                      {visited && !active ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#00FF9D]/70" />
+                      ) : active ? (
+                        <ChevronRight className="w-4 h-4 text-[#00F0FF]" />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Live Contextual TEMI Guide Strip (Desktop) */}
+            <div className="hidden lg:flex items-start gap-3.5 px-5 py-4 mt-auto border-t border-white/[0.08] bg-[#040812]/90">
+              <div
+                className="relative w-12 h-14 rounded-lg overflow-hidden border shrink-0 bg-[#020408]"
+                style={{ borderColor: `${current.guideTone}66` }}
+              >
+                <img
+                  key={current.guidePortrait}
+                  src={current.guidePortrait}
+                  alt={current.guideName}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top rulebook-art-reveal"
+                />
+              </div>
+              <div className="min-w-0">
+                <div
+                  className="font-mono text-[11px] font-bold tracking-[0.14em]"
+                  style={{ color: current.guideTone }}
                 >
-                  <span>Next Page</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : screen === 'TITLE' && !bootstrap ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.unlockNow();
-                    soundEngine.playMenuConfirm();
-                    onClose();
-                    setScreen('LOGIN');
-                  }}
-                  className="px-4 py-2 rounded-xl chrono-btn-primary font-display text-xs sm:text-sm font-bold tracking-wider uppercase inline-flex items-center gap-1.5"
+                  {current.guideName}
+                </div>
+                <p className="text-xs text-[#CAD7E8] mt-1 leading-relaxed">
+                  “{current.guideQuote}”
+                </p>
+              </div>
+            </div>
+          </aside>
+
+          {/* RIGHT STAGE: Chapter Header + Animated Interactive Content */}
+          <div className="lg:col-span-8 flex flex-col min-h-0 bg-[#060B15]/95">
+            {/* Stage Top Header */}
+            <div className="px-6 sm:px-8 py-5 border-b border-white/[0.08] flex items-start justify-between gap-4 shrink-0 bg-[#050912]/90">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 font-mono text-xs text-[#8FA4BE]">
+                  <span className="font-bold tabular-nums" style={{ color: current.accent }}>
+                    Chapter {current.num} of 0{totalSections}
+                  </span>
+                  <span aria-hidden="true" className="text-[#3C4B62]">·</span>
+                  <span className="truncate">{current.subtitle}</span>
+                </div>
+                <h2
+                  id="rules-book-title"
+                  className="font-display text-2xl sm:text-[28px] font-bold text-white tracking-tight mt-1"
                 >
-                  <KeyRound className="w-4 h-4" />
-                  <span>Operator Login</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    onClose();
-                  }}
-                  className="px-4 py-2 rounded-xl chrono-btn-primary text-xs sm:text-sm font-bold"
-                >
-                  Done Reading
-                </button>
-              )}
+                  {current.title}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] text-xs font-mono text-[#B8C4D4] hover:text-white hover:border-[#00F0FF]/60 hover:bg-white/[0.08] transition-all whitespace-nowrap shrink-0"
+                aria-label="Close rulebook"
+              >
+                <span>Esc</span>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Animated Chapter Body */}
+            <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-6">
+              <div
+                key={sectionIdx}
+                className={direction === 'next' ? 'rulebook-page-next' : 'rulebook-page-prev'}
+              >
+                {/* ===================== 01. MISSION ===================== */}
+                {sectionIdx === 0 && (
+                  <div className="space-y-6">
+                    {/* Interactive 5-Sector Route Inspector */}
+                    <div className="pb-6 border-b border-white/[0.08]">
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="font-mono text-xs font-semibold text-[#9EB3CC]">
+                          Click any sector to preview its route
+                        </span>
+                        <span className="font-mono text-xs tabular-nums text-[#00F0FF]">
+                          {activeSector.range}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {RULE_BOOK_SECTORS.map((sec, idx) => {
+                          const isSelected = idx === selectedSectorIdx;
+                          return (
+                            <button
+                              key={sec.code}
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playUiClick();
+                                setSelectedSectorIdx(idx);
+                              }}
+                              className={`px-3 py-2.5 rounded-xl border text-left transition-all duration-200 whitespace-nowrap shrink-0 ${
+                                isSelected
+                                  ? 'bg-[#0C192E] border-[#00F0FF]/65 text-white shadow-[0_0_20px_rgba(0,240,255,0.16)] -translate-y-0.5'
+                                  : 'bg-white/[0.02] border-white/[0.08] text-[#9EB3CC] hover:text-white hover:border-white/[0.2]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span
+                                  className={`font-mono text-xs font-bold ${
+                                    idx === 4 ? 'text-[#00FF9D]' : 'text-[#00F0FF]'
+                                  }`}
+                                >
+                                  {sec.code}
+                                </span>
+                                <span className="font-mono text-[10px] text-[#7D92AE] tabular-nums">
+                                  {sec.range}
+                                </span>
+                              </div>
+                              <div className="text-xs font-semibold mt-1 truncate">{sec.name}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Selected Sector Live Detail Strip (Unboxed Surface Contrast) */}
+                      <div className="mt-4 pt-3.5 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-semibold text-white">
+                            {activeSector.code}. {activeSector.name} — {activeSector.chambers}
+                          </div>
+                          <p className="text-sm text-[#C6D5E8] mt-1 leading-relaxed">
+                            {activeSector.objective}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Clean Two-Column Mission Mechanics */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 md:divide-x md:divide-white/[0.08]">
+                      <dl className="space-y-4 text-sm">
+                        <div className="pb-4 border-b border-white/[0.07]">
+                          <dt className="font-semibold text-white">5 Stations Unlock Each Door</dt>
+                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            Resolve every station inside your current chamber to power open the bulkhead into the next room.
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-semibold text-white">Unique Per-Operator Shuffle</dt>
+                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            All {TOTAL_CHALLENGES} stations are shuffled uniquely per student ID and stay locked to your run — no peeking across desks.
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <dl className="space-y-4 text-sm md:pl-8">
+                        <div className="pb-4 border-b border-white/[0.07]">
+                          <dt className="font-semibold text-white">Living Story &amp; Cutscenes</dt>
+                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            Six narrated cinematics (<span className="font-mono text-white">CS01–CS06</span>) and live ECHO interference pulses unfold as you explore.
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-semibold text-white">Final Lock (Q100)</dt>
+                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            Station <span className="font-mono text-[#00FF9D]">Q100</span> unlocks only once stations 1–99 are resolved, concluding your official stopwatch.
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===================== 02. SCORING ===================== */}
+                {sectionIdx === 1 && (
+                  <div className="space-y-6">
+                    {/* Crisp Scoring Contrast Strip */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-6 border-b border-white/[0.08] sm:divide-x sm:divide-white/[0.08]">
+                      <div>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-display text-base font-bold text-[#00FF9D]">
+                            Verified Correct
+                          </span>
+                          <span className="font-mono text-lg font-bold tabular-nums text-[#00FF9D]">
+                            +1 pt
+                          </span>
+                        </div>
+                        <p className="text-sm text-[#C6D5E8] mt-1.5 leading-relaxed">
+                          Answers are checked securely on the school server. Correct stations award <strong className="text-white">+1 point</strong> (up to 100/100) and lock permanently.
+                        </p>
+                      </div>
+
+                      <div className="sm:pl-6">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-display text-base font-bold text-[#FF6B8E]">
+                            Mark Incorrect &amp; Continue
+                          </span>
+                          <span className="font-mono text-lg font-bold tabular-nums text-[#FF6B8E]">
+                            0 pts
+                          </span>
+                        </div>
+                        <p className="text-sm text-[#C6D5E8] mt-1.5 leading-relaxed">
+                          Stuck on a tough puzzle? Submit <strong className="text-white">at least 1 real try</strong>, then bypass safely so a single station never traps you.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* 3-Tier Tie-Breaker Ranking Ladder */}
+                    <div className="pb-6 border-b border-white/[0.08]">
+                      <div className="font-mono text-xs font-semibold text-[#9EB3CC] mb-3.5">
+                        Official Leaderboard Order (Zero Hints · Unlimited Retries Before Bypass)
+                      </div>
+                      <ol className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                        {[
+                          ['01', '#00F0FF', 'Highest Score (/100)', 'Accuracy always beats raw speed.'],
+                          ['02', '#00FF9D', 'Fastest Stopwatch', 'Shorter active time breaks score ties.'],
+                          ['03', '#FCD34D', 'Fewest Wrong Tries', 'Cleaner accuracy breaks identical ties.'],
+                        ].map(([rank, color, title, desc]) => (
+                          <li key={rank} className="space-y-1">
+                            <div className="font-mono text-xs font-bold tabular-nums" style={{ color }}>
+                              Priority {rank}
+                            </div>
+                            <div className="text-sm font-bold text-white">{title}</div>
+                            <p className="text-xs text-[#9FB3CC] leading-relaxed">{desc}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    {/* Phase Two Qualification Callout */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3">
+                        <Award className="w-5 h-5 text-[#00FF9D] shrink-0 mt-0.5" />
+                        <div>
+                          <div className="text-sm font-bold text-white">
+                            Phase Two Qualification — Top 20 Students
+                          </div>
+                          <p className="text-sm text-[#C6D5E8] mt-0.5 leading-relaxed">
+                            Across <strong className="text-white tabular-nums">500</strong> competitors in{' '}
+                            <strong className="text-white">Boys Batch</strong> &amp;{' '}
+                            <strong className="text-white">Girls Batch</strong> (3 hours each), the{' '}
+                            <strong className="text-[#00FF9D]">Top 10 from each batch</strong> advance to Phase Two.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===================== 03. FAIR PLAY ===================== */}
+                {sectionIdx === 2 && (
+                  <div className="space-y-6">
+                    {/* Interactive 3-Strike Proctoring Escalation Selector */}
+                    <div className="pb-6 border-b border-white/[0.08]">
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="font-mono text-xs font-semibold text-[#9EB3CC]">
+                          Click each strike to inspect proctoring action
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-[#FF6B8E]">
+                          Live Admin Monitor Active
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {PROCTOR_STRIKES.map((strike, idx) => {
+                          const selected = idx === selectedStrikeIdx;
+                          return (
+                            <button
+                              key={strike.id}
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playUiClick();
+                                setSelectedStrikeIdx(idx);
+                              }}
+                              className={`px-3.5 py-3 rounded-xl border text-left transition-all duration-200 ${
+                                selected
+                                  ? 'bg-[#120A13] border-[#FF4D79]/65 shadow-[0_0_22px_rgba(255,77,121,0.16)] -translate-y-0.5'
+                                  : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.2]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className="font-mono text-xs font-bold tabular-nums"
+                                  style={{ color: strike.tone }}
+                                >
+                                  {strike.code}
+                                </span>
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" style={{ color: strike.tone }} />
+                              </div>
+                              <div className="text-sm font-bold text-white mt-1">{strike.label}</div>
+                              <div className="text-xs text-[#9FB3CC] mt-0.5">{strike.summary}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <p className="mt-4 pt-3.5 border-t border-white/[0.06] text-sm text-[#D6E1EE] leading-relaxed">
+                        <strong style={{ color: activeStrike.tone }}>{activeStrike.code}:</strong>{' '}
+                        {activeStrike.detail}
+                      </p>
+                    </div>
+
+                    {/* 2x2 Clean Hairline Integrity Rules */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 md:divide-x md:divide-white/[0.08]">
+                      <div className="space-y-4 text-sm">
+                        <div className="pb-4 border-b border-white/[0.07]">
+                          <div className="font-semibold text-white flex items-center gap-2">
+                            <Timer className="w-4 h-4 text-[#00FF9D]" />
+                            <span>3-Hour Personal Stopwatch (No Pause)</span>
+                          </div>
+                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            Your clock runs strictly while signed in to your active batch until <span className="font-mono text-white">Q100 + CS06</span>. Opening Map or Journal never pauses it.
+                          </p>
+                        </div>
+                        <div>
+                          <div className="font-semibold text-white flex items-center gap-2">
+                            <Film className="w-4 h-4 text-[#FCD34D]" />
+                            <span>6 Unskippable Story Cutscenes</span>
+                          </div>
+                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            Wait for each cutscene and voice narration to finish, then click <strong className="text-white">OK</strong> to proceed cleanly.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4 text-sm md:pl-8">
+                        <div className="pb-4 border-b border-white/[0.07]">
+                          <div className="font-semibold text-white flex items-center gap-2">
+                            <MonitorCheck className="w-4 h-4 text-[#00F0FF]" />
+                            <span>Mandatory Fullscreen &amp; Window Lock</span>
+                          </div>
+                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            Never exit fullscreen, shrink the browser window, open new tabs, or launch DevTools during your competition session.
+                          </p>
+                        </div>
+                        <div>
+                          <div className="font-semibold text-white flex items-center gap-2">
+                            <Lock className="w-4 h-4 text-[#00FF9D]" />
+                            <span>Single Active Device &amp; Auto-Save</span>
+                          </div>
+                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                            One workstation per Competition ID. Every solved station is persisted immediately on the school server.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===================== 04. CONTROLS ===================== */}
+                {sectionIdx === 3 && (
+                  <div className="space-y-6">
+                    {/* Interactive Keycap Matrix (Click OR Press Keys Live!) */}
+                    <div className="pb-6 border-b border-white/[0.08]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span className="font-mono text-xs font-semibold text-[#9EB3CC]">
+                          Click a row or press keys on your keyboard to test
+                        </span>
+                        <span className="font-mono text-xs text-[#00F0FF]">
+                          {litKey ? `Key detected: ${litKey}` : 'Live Keycap Preview Ready'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {INTERACTIVE_CONTROLS.map((ctrl) => {
+                          const isSelected = ctrl.id === activeControl.id;
+                          return (
+                            <button
+                              key={ctrl.id}
+                              type="button"
+                              onClick={() => pulseControlKey(ctrl.id, ctrl.keys[0])}
+                              className={`px-3.5 py-2.5 rounded-xl border text-left transition-all duration-200 flex items-center justify-between gap-3 ${
+                                isSelected
+                                  ? 'bg-[#0B172A] border-[#00F0FF]/55 shadow-[0_0_20px_rgba(0,240,255,0.12)]'
+                                  : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.2]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {ctrl.keys.map((k) => (
+                                  <kbd
+                                    key={k}
+                                    className={`chrono-kbd transition-all duration-150 ${
+                                      litKey === k ? 'chrono-kbd-lit' : ''
+                                    }`}
+                                  >
+                                    {k}
+                                  </kbd>
+                                ))}
+                              </div>
+                              <span className="text-xs sm:text-sm font-semibold text-[#E5EEF9] text-right truncate">
+                                {ctrl.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="mt-4 pt-3.5 border-t border-white/[0.06] text-sm text-[#CBD8E8] leading-relaxed">
+                        <strong className="text-white">{activeControl.label}:</strong>{' '}
+                        {activeControl.detail}
+                      </div>
+                    </div>
+
+                    {/* Clean Field Survival Notes */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 md:divide-x md:divide-white/[0.08] text-sm">
+                      <div>
+                        <div className="font-semibold text-white flex items-center gap-2">
+                          <Flame className="w-4 h-4 text-[#FCD34D]" />
+                          <span>Streaks &amp; Overdrive Momentum</span>
+                        </div>
+                        <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          Back-to-back solves trigger Overdrive visor visuals and energetic audio bursts — official scoring always remains strictly <strong className="text-white">+1 per station</strong>.
+                        </p>
+                      </div>
+
+                      <div className="md:pl-8">
+                        <div className="font-semibold text-white flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-[#00FF9D]" />
+                          <span>Floor Hazards &amp; Patrol Drones</span>
+                        </div>
+                        <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          Dodging floor spikes and scanning drones adds live facility atmosphere without deducting points or locking your progress.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Chapter Navigation Bar */}
+            <div className="px-6 sm:px-8 py-4 border-t border-white/[0.08] bg-[#04070E]/95 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={goPrev}
+                disabled={sectionIdx === 0}
+                className="px-4 py-2.5 rounded-xl chrono-btn-ghost text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:pointer-events-none"
+              >
+                <ChevronLeft className="w-4 h-4 text-[#00F0FF]" />
+                <span>Previous</span>
+              </button>
+
+              <div className="flex items-center gap-3 font-mono text-xs text-[#9BB0CA]">
+                <span className="tabular-nums">
+                  {current.num} / 0{totalSections}
+                </span>
+                <span aria-hidden="true" className="text-[#3C4B62]">·</span>
+                <div className="flex items-center gap-1.5">
+                  {RULE_BOOK_SECTIONS.map((sec, i) => (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      aria-label={`Jump to ${sec.tab}`}
+                      onClick={() => jumpToSection(i)}
+                      className={`h-2 rounded-full transition-all duration-200 ${
+                        i === sectionIdx ? 'w-7 bg-[#00F0FF]' : 'w-2 bg-white/20 hover:bg-white/45'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {sectionIdx < totalSections - 1 ? (
+                  <button
+                    type="button"
+                    onMouseEnter={() => soundEngine.playMenuHover()}
+                    onClick={goNext}
+                    className="group px-4 py-2.5 rounded-xl chrono-btn-primary text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <span>Next: {RULE_BOOK_SECTIONS[sectionIdx + 1].tab}</span>
+                    <ChevronRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </button>
+                ) : screen === 'TITLE' && !bootstrap ? (
+                  <button
+                    type="button"
+                    onMouseEnter={() => soundEngine.playMenuHover()}
+                    onClick={() => {
+                      soundEngine.unlockNow();
+                      soundEngine.playMenuConfirm();
+                      onClose();
+                      setScreen('LOGIN');
+                    }}
+                    className="group btn-sheen-container px-5 py-2.5 rounded-xl chrono-btn-primary font-display text-xs sm:text-sm font-bold tracking-wider uppercase inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>Operator Login</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playUiClick();
+                      onClose();
+                    }}
+                    className="px-5 py-2.5 rounded-xl chrono-btn-primary text-xs sm:text-sm font-bold whitespace-nowrap shrink-0"
+                  >
+                    Done Reading
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

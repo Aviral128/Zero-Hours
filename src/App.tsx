@@ -42,6 +42,8 @@ export default function App() {
   const bootstrap = useGameStore((s) => s.bootstrap);
   const authToken = useGameStore((s) => s.authToken);
   const settings = useGameStore((s) => s.settings);
+  const fetchSystemMode = useGameStore((s) => s.fetchSystemMode);
+  const setActiveMode = useGameStore((s) => s.setActiveMode);
   const refreshSession = useGameStore((s) => s.refreshSession);
   const updateBatch = useGameStore((s) => s.updateBatch);
   const setConnectionState = useGameStore((s) => s.setConnectionState);
@@ -176,11 +178,30 @@ export default function App() {
     };
   }, [settings.largeText]);
 
-  // Automatic session recovery on browser refresh (HttpOnly session cookie)
+  // Fetch global REAL/MOCK mode first, then attempt automatic session recovery for that mode
   useEffect(() => {
     if (isAdminRoute) return;
-    refreshSession();
-  }, [isAdminRoute, refreshSession]);
+    let active = true;
+    void (async () => {
+      await fetchSystemMode();
+      if (active) {
+        await refreshSession();
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [fetchSystemMode, isAdminRoute, refreshSession]);
+
+  // Keep Title & Login screens live-synced whenever Super Admin toggles between Real & Mock modes
+  useEffect(() => {
+    if (isAdminRoute) return;
+    if (screen !== 'TITLE' && screen !== 'LOGIN') return;
+    const id = window.setInterval(() => {
+      void fetchSystemMode();
+    }, 8000);
+    return () => window.clearInterval(id);
+  }, [fetchSystemMode, isAdminRoute, screen]);
 
   // Real-time SSE connection (via fetch + Bearer header for iframe reliability) + polling fallback
   useEffect(() => {
@@ -202,7 +223,8 @@ export default function App() {
           headers.Authorization = `Bearer ${authToken}`;
         }
 
-        const res = await fetch('/api/student/events', {
+        const eventsUrl = bootstrap.mode === 'MOCK' ? '/api/mock/events' : '/api/student/events';
+        const res = await fetch(eventsUrl, {
           method: 'GET',
           headers,
           credentials: 'include',
@@ -265,10 +287,19 @@ export default function App() {
               } catch {
                 // ignore malformed event
               }
+            } else if (eventName === 'system:mode_changed' && dataLines.length > 0) {
+              try {
+                const payload = JSON.parse(dataLines.join('\n'));
+                if (payload?.mode === 'MOCK' || payload?.mode === 'REAL') {
+                  setActiveMode(payload.mode, true);
+                }
+              } catch {
+                // ignore malformed event
+              }
             } else if (eventName === 'session:command' && dataLines.length > 0) {
               try {
                 const payload = JSON.parse(dataLines.join('\n'));
-                if (payload?.action === 'KICK') {
+                if (payload?.action === 'KICK' || payload?.action === 'REVOKE') {
                   showToast(payload.reason || 'Session disconnected by Competition Command.');
                   setScreen('LOGIN');
                 } else if (payload?.action === 'SYNC') {
@@ -308,7 +339,7 @@ export default function App() {
       if (activeController) activeController.abort();
       clearInterval(poll);
     };
-  }, [authToken, bootstrap?.student.id, isAdminRoute, refreshSession, screen, setAdminBroadcast, setConnectionState, setScreen, showToast, updateBatch]);
+  }, [authToken, bootstrap?.mode, bootstrap?.student.id, isAdminRoute, refreshSession, screen, setActiveMode, setAdminBroadcast, setConnectionState, setScreen, showToast, updateBatch]);
 
   if (isAdminRoute) {
     return (

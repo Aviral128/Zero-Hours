@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Award,
+  BookOpen,
   Check,
   CheckCircle2,
   Copy,
@@ -12,6 +13,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  FlaskConical,
   Info,
   KeyRound,
   Layers,
@@ -41,19 +43,23 @@ import {
   DEFAULT_BATCH_DURATION_MINUTES,
   MAX_COMPETITION_BATCHES,
   MAX_TOTAL_STUDENTS,
+  MOCK_TOTAL_CHALLENGES,
   PROCTOR_MAX_WARNINGS,
   QUALIFIERS_PER_BATCH,
   TOTAL_CHALLENGES,
   TOTAL_QUALIFIER_TARGET,
+  type SystemModeSnapshot,
 } from '../../shared/types.ts';
 import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx';
 import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
+import { QuestionSetsBankPanel } from './QuestionSetsBankPanel.tsx';
+import { MockArenaPanel } from './MockArenaPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
 import { soundEngine } from '../../audio/soundEngine.ts';
 
-type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
+type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'MOCK_ARENA' | 'QUESTION_BANK' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
 interface AdminProfile {
   id?: number;
@@ -61,6 +67,7 @@ interface AdminProfile {
   email: string;
   displayName: string;
   role: string;
+  specialOps?: boolean;
 }
 
 interface BatchRow {
@@ -68,6 +75,7 @@ interface BatchRow {
   batchCode: string;
   name: string;
   status: string;
+  questionSet?: number;
   durationMinutes: number;
   studentCount: number;
   startedAt: string | null;
@@ -189,6 +197,12 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Data slices
+  const [systemMode, setSystemMode] = useState<SystemModeSnapshot>({
+    mode: 'REAL',
+    updatedAt: null,
+    realChallengeCount: TOTAL_CHALLENGES,
+    mockChallengeCount: MOCK_TOTAL_CHALLENGES,
+  });
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const [batchesList, setBatchesList] = useState<BatchRow[]>([]);
   const [studentsList, setStudentsList] = useState<StudentRow[]>([]);
@@ -219,6 +233,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [newBatchCode, setNewBatchCode] = useState('BATCH-GIRLS');
   const [newBatchName, setNewBatchName] = useState('Girls Batch — 3 Hours (Classes 9–11)');
   const [newBatchDuration, setNewBatchDuration] = useState(DEFAULT_BATCH_DURATION_MINUTES);
+  const [newBatchQuestionSet, setNewBatchQuestionSet] = useState(1);
   const [confirmCloseBatchId, setConfirmCloseBatchId] = useState<number | null>(null);
   const [busyBatchId, setBusyBatchId] = useState<number | null>(null);
 
@@ -279,12 +294,35 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [incidentDesc, setIncidentDesc] = useState('');
 
   // Secondary Admin Password form
-  const [pwTargetUsername, setPwTargetUsername] = useState('aviralsultaniya');
+  const [pwTargetUsername, setPwTargetUsername] = useState('');
   const [pwNewValue, setPwNewValue] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
 
   // Operator X-Ray modal target
   const [xrayStudentId, setXrayStudentId] = useState<number | null>(null);
+
+  // Super Admin inline access code editing
+  const [inlineCodeEditId, setInlineCodeEditId] = useState<number | null>(null);
+  const [inlineCodeDraft, setInlineCodeDraft] = useState('');
+  const [inlineCodeBusy, setInlineCodeBusy] = useState(false);
+
+  // Super Admin bulk roster power controls
+  const [bulkActionBusy, setBulkActionBusy] = useState(false);
+  const [bulkBatchTargetId, setBulkBatchTargetId] = useState('');
+  const [showBulkCodePanel, setShowBulkCodePanel] = useState(false);
+  const [bulkCodeMode, setBulkCodeMode] = useState<'PATTERN' | 'EXACT'>('PATTERN');
+  const [bulkCodePrefix, setBulkCodePrefix] = useState('MVA25');
+  const [bulkCodeStart, setBulkCodeStart] = useState(101);
+  const [bulkCodeExact, setBulkCodeExact] = useState('');
+
+  // S Admin edit batch modal
+  const [editingBatch, setEditingBatch] = useState<BatchRow | null>(null);
+  const [editBatchCode, setEditBatchCode] = useState('');
+  const [editBatchName, setEditBatchName] = useState('');
+  const [editBatchDuration, setEditBatchDuration] = useState(DEFAULT_BATCH_DURATION_MINUTES);
+  const [editBatchQuestionSet, setEditBatchQuestionSet] = useState(1);
+  const [editBatchBusy, setEditBatchBusy] = useState(false);
+  const [editBatchError, setEditBatchError] = useState<string | null>(null);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -406,7 +444,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         }
         setAdminProfile(meData.admin);
 
-        const [ovRes, bRes, sRes, mRes, rRes, incRes, audRes, perfRes] = await Promise.all([
+        const [ovRes, bRes, sRes, mRes, rRes, incRes, audRes, perfRes, modeRes] = await Promise.all([
           adminFetch('/api/admin/overview', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/batches', { signal, headers: pollHeaders }),
           adminFetch(
@@ -424,6 +462,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           adminFetch('/api/admin/incidents', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/audit-logs', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/batch-performance', { signal, headers: pollHeaders }),
+          adminFetch('/api/admin/system/mode', { signal, headers: pollHeaders }),
         ]);
         if (signal.aborted) return;
 
@@ -447,6 +486,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         if (incRes.ok) setIncidents((await incRes.json()).incidents || []);
         if (audRes.ok) setAuditLogs((await audRes.json()).logs || []);
         if (perfRes.ok) setBatchPerformance((await perfRes.json()).groups || []);
+        if (modeRes.ok) setSystemMode(await modeRes.json());
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setAuthError('Failed to synchronize administrator console.');
@@ -539,7 +579,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 if (p.locked) {
                   notify(
                     'ERROR',
-                    `WORKSTATION LOCKED: ${who} — ${why}. Super Admin unlock required!`
+                    `WORKSTATION LOCKED: ${who} — ${why}. Admin unlock required!`
                   );
                 } else {
                   notify(
@@ -560,9 +600,44 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 };
                 notify(
                   'INFO',
-                  `Workstation unlocked for ${p.fullName || p.competitionId || 'operator'} by ${p.unlockedBy || 'Super Admin'}.`
+                  `Workstation unlocked for ${p.fullName || p.competitionId || 'operator'} by ${p.unlockedBy || 'Admin'}.`
                 );
                 void loadAll(true);
+              } catch {
+                // ignore
+              }
+            } else if (eventName === 'mock:proctor_alert' && dataLines.length > 0) {
+              try {
+                const p = JSON.parse(dataLines.join('\n')) as {
+                  fullName?: string;
+                  mockId?: string;
+                  warningsCount?: number;
+                  locked?: boolean;
+                  summary?: string;
+                };
+                soundEngine.playReject();
+                const who = `${p.fullName || 'Mock Operator'} (${p.mockId || ''})`;
+                notify(
+                  'ERROR',
+                  p.locked
+                    ? `MOCK LOCKED: ${who} — ${p.summary || 'Exceeded proctoring warnings'}. Unlock in Mock Arena.`
+                    : `MOCK WARNING ${p.warningsCount ?? 1}/${PROCTOR_MAX_WARNINGS}: ${who} — ${p.summary || 'Focus / Fullscreen violation'}`
+                );
+              } catch {
+                // ignore
+              }
+            } else if (eventName === 'system:mode_changed' && dataLines.length > 0) {
+              try {
+                const snap = JSON.parse(dataLines.join('\n')) as SystemModeSnapshot;
+                if (snap?.mode === 'MOCK' || snap?.mode === 'REAL') {
+                  setSystemMode(snap);
+                  notify(
+                    'INFO',
+                    snap.mode === 'MOCK'
+                      ? `Global Edition switched to MOCK PRACTICE (${MOCK_TOTAL_CHALLENGES} Q).`
+                      : 'Global Edition switched to OFFICIAL REAL (100 Q).'
+                  );
+                }
               } catch {
                 // ignore
               }
@@ -821,6 +896,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         batchCode: newBatchCode.trim().toUpperCase(),
         name: newBatchName.trim(),
         durationMinutes: newBatchDuration,
+        questionSet: newBatchQuestionSet,
       }),
     });
     const data = await res.json();
@@ -829,8 +905,29 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       return;
     }
     setShowCreateBatch(false);
-    notify('SUCCESS', `Batch ${data.batch.batchCode} created.`);
+    notify('SUCCESS', `Batch ${data.batch.batchCode} created (Question Set ${data.batch.questionSet ?? newBatchQuestionSet}).`);
     loadAll();
+  };
+
+  const handleChangeBatchQuestionSet = async (batchId: number, questionSet: number) => {
+    setBusyBatchId(batchId);
+    try {
+      const res = await adminFetch(`/api/admin/batches/${batchId}/question-set`, {
+        method: 'PATCH',
+        body: JSON.stringify({ questionSet }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Could not update batch question set.');
+        return;
+      }
+      notify('SUCCESS', data.message || `Batch switched to Question Set ${questionSet}.`);
+      await loadAll();
+    } catch {
+      notify('ERROR', 'Network error while updating batch question set.');
+    } finally {
+      setBusyBatchId(null);
+    }
   };
 
   const handleBatchTransition = async (batchId: number, action: string) => {
@@ -1046,6 +1143,141 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     }
   };
 
+  const generateClientPreviewCode = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const part = (len: number) =>
+      Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    return `${part(4)}-${part(4)}`;
+  };
+
+  const startInlineCodeEdit = (st: StudentRow) => {
+    setInlineCodeEditId(st.id);
+    setInlineCodeDraft(st.accessCode || '');
+    setRevealedIds((prev) => ({ ...prev, [st.id]: true }));
+  };
+
+  const handleSaveInlineCode = async (studentId: number, generateRandom = false) => {
+    setInlineCodeBusy(true);
+    try {
+      const res = await adminFetch(`/api/admin/students/${studentId}/set-code`, {
+        method: 'POST',
+        body: JSON.stringify(
+          generateRandom ? { generateRandom: true } : { accessCode: inlineCodeDraft.trim().toUpperCase() }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Could not update access code.');
+        return;
+      }
+      setRevealedIds((prev) => ({ ...prev, [studentId]: true }));
+      setInlineCodeEditId(null);
+      setInlineCodeDraft('');
+      notify('SUCCESS', `Access code for ${data.competitionId} set to ${data.accessCode}.`);
+      await loadAll();
+    } catch {
+      notify('ERROR', 'Network error updating access code.');
+    } finally {
+      setInlineCodeBusy(false);
+    }
+  };
+
+  const handleBulkStudentAction = async (payload: Record<string, unknown>) => {
+    if (selectedStudentIds.length === 0) return;
+    setBulkActionBusy(true);
+    try {
+      const res = await adminFetch('/api/admin/students/bulk-action', {
+        method: 'POST',
+        body: JSON.stringify({
+          studentIds: selectedStudentIds,
+          ...payload,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Bulk action failed.');
+        return;
+      }
+      notify('SUCCESS', data.message || `Updated ${data.affectedCount ?? selectedStudentIds.length} students.`);
+      if (payload.action === 'ROTATE_CODES' || payload.action === 'SET_CUSTOM_CODE') {
+        setRevealAllCodes(true);
+        setShowBulkCodePanel(false);
+      }
+      await loadAll();
+    } catch {
+      notify('ERROR', 'Network error running bulk action.');
+    } finally {
+      setBulkActionBusy(false);
+    }
+  };
+
+  const handleExportOfficialCodesCsv = async () => {
+    try {
+      const res = await adminFetch(
+        `/api/admin/students/export.csv?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not export access codes CSV.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'chronosphere-official-credentials.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify('SUCCESS', 'Downloaded official student access codes CSV.');
+    } catch {
+      notify('ERROR', 'Network error exporting student credentials.');
+    }
+  };
+
+  const openEditBatchModal = (b: BatchRow) => {
+    setEditingBatch(b);
+    setEditBatchCode(b.batchCode);
+    setEditBatchName(b.name);
+    setEditBatchDuration(b.durationMinutes);
+    setEditBatchQuestionSet(b.questionSet ?? 1);
+    setEditBatchError(null);
+  };
+
+  const handleSaveBatchEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingBatch) return;
+    setEditBatchBusy(true);
+    setEditBatchError(null);
+    try {
+      const res = await adminFetch(`/api/admin/batches/${editingBatch.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          batchCode: editBatchCode.trim().toUpperCase(),
+          name: editBatchName.trim(),
+          durationMinutes: Number(editBatchDuration) || DEFAULT_BATCH_DURATION_MINUTES,
+          questionSet: editBatchQuestionSet,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEditBatchError(data.error || 'Could not update batch.');
+        return;
+      }
+      notify(
+        'SUCCESS',
+        `Updated batch ${data.batch.batchCode} (${data.batch.durationMinutes} min · Set ${data.batch.questionSet ?? editBatchQuestionSet}).`
+      );
+      setEditingBatch(null);
+      await loadAll();
+    } catch {
+      setEditBatchError('Network error while saving batch settings.');
+    } finally {
+      setEditBatchBusy(false);
+    }
+  };
+
   const handleRecoverSession = async (studentId: number) => {
     setRecoveringId(studentId);
     try {
@@ -1071,13 +1303,12 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const handleUnlockProctor = async (studentId: number) => {
     setUnlockingProctorId(studentId);
     try {
-      const res = await adminFetch(`/api/admin/students/${studentId}/god-action`, {
+      const res = await adminFetch(`/api/admin/students/${studentId}/unlock-proctor`, {
         method: 'POST',
-        body: JSON.stringify({ action: 'UNLOCK_PROCTOR' }),
       });
       const data = await res.json();
       if (!res.ok) {
-        notify('ERROR', data.error || 'Only a Super Administrator can unlock a locked workstation.');
+        notify('ERROR', data.error || 'Failed to unlock locked workstation.');
         return;
       }
       notify('SUCCESS', data.message || 'Workstation unlocked and warnings reset.');
@@ -1458,6 +1689,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; count?: number }> = [
     { id: 'OVERVIEW', label: 'Overview', icon: Activity },
     { id: 'ROOT_OPS', label: isSuperAdmin ? 'Root Command' : 'Command Deck', icon: Terminal },
+    { id: 'MOCK_ARENA', label: `Mock Arena (${MOCK_TOTAL_CHALLENGES} Q)`, icon: FlaskConical },
+    { id: 'QUESTION_BANK', label: '500 Questions', icon: BookOpen, count: 500 },
     { id: 'QUESTION_STUDIO', label: 'Question Studio', icon: Sparkles },
     { id: 'BATCHES', label: 'Batches', icon: Layers, count: batchesList.length },
     { id: 'STUDENTS', label: 'Students & Codes', icon: Users, count: studentsList.length },
@@ -1697,7 +1930,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     : 'bg-[#00F0FF]/12 border-[#00F0FF]/35 text-[#00F0FF]'
                 }`}
               >
-                {isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}
+                {isSuperAdmin ? 'S ADMIN' : 'ADMIN'}
               </span>
             </div>
             <div className="text-xs font-semibold text-[#F5F8FC] truncate">{adminProfile.displayName}</div>
@@ -1725,6 +1958,19 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </span>
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTab('MOCK_ARENA')}
+              title="Open Mock Practice Arena"
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer hover:brightness-110 ${
+                systemMode.mode === 'MOCK'
+                  ? 'bg-[#F59E0B] text-[#050810] shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                  : 'bg-[#00FF9D]/12 border border-[#00FF9D]/40 text-[#00FF9D]'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>{systemMode.mode === 'MOCK' ? `MODE: MOCK (${MOCK_TOTAL_CHALLENGES} Q)` : 'MODE: REAL (100 Q)'}</span>
+            </button>
             <button
               type="button"
               onClick={() => setTab('ROOT_OPS')}
@@ -1846,7 +2092,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       PROCTORING SECURITY LOCKOUT · {lockedMonitorRows.length} WORKSTATION{lockedMonitorRows.length > 1 ? 'S' : ''} LOCKED
                     </div>
                     <p className="text-xs text-[#F0D6DE]">
-                      Exceeded {PROCTOR_MAX_WARNINGS} fullscreen / minimize / tab-switch warnings. Unlock requires Super Administrator authority.
+                      Exceeded {PROCTOR_MAX_WARNINGS} fullscreen / minimize / tab-switch warnings. An Administrator can unlock the workstation below.
                     </p>
                   </div>
                 </div>
@@ -1858,7 +2104,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FFD5E0] hover:bg-[#FF2A5F]/35 font-mono text-xs font-bold whitespace-nowrap"
                 >
-                  {isSuperAdmin ? 'Open Super Admin Panel' : 'View in Live Monitor'}
+                  {isSuperAdmin ? 'Open Admin Panel' : 'View in Live Monitor'}
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1873,21 +2119,15 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     <span className="text-[#C8B0B8] hidden sm:inline max-w-[200px] truncate">
                       ({row.proctorLastViolation || 'Tab / Fullscreen exit'})
                     </span>
-                    {isSuperAdmin ? (
-                      <button
-                        type="button"
-                        disabled={unlockingProctorId === row.studentId}
-                        onClick={() => void handleUnlockProctor(row.studentId)}
-                        className="ml-1 px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1 disabled:opacity-50"
-                      >
-                        <Unlock className="w-3 h-3" />
-                        <span>{unlockingProctorId === row.studentId ? 'Unlocking...' : 'Unlock'}</span>
-                      </button>
-                    ) : (
-                      <span className="ml-1 px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.12] font-mono text-[10px] text-[#C8B0B8]">
-                        Super Admin Required
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      disabled={unlockingProctorId === row.studentId}
+                      onClick={() => void handleUnlockProctor(row.studentId)}
+                      className="ml-1 px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <Unlock className="w-3 h-3" />
+                      <span>{unlockingProctorId === row.studentId ? 'Unlocking...' : 'Unlock'}</span>
+                    </button>
                   </div>
                 ))}
               </div>
@@ -2088,7 +2328,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               batches={batchesList}
               students={studentsList}
               isSuperAdmin={isSuperAdmin}
-              adminUsername={adminProfile.username}
+              specialOps={Boolean(adminProfile.specialOps)}
               proctorAlerts={proctorAlertRows}
               onUnlockProctor={handleUnlockProctor}
               unlockingProctorId={unlockingProctorId}
@@ -2096,6 +2336,13 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               onInspectStudent={(id) => {
                 if (isSuperAdmin) setXrayStudentId(id);
               }}
+              notify={notify}
+            />
+          )}
+
+          {tab === 'QUESTION_BANK' && (
+            <QuestionSetsBankPanel
+              adminFetch={adminFetch}
               notify={notify}
             />
           )}
@@ -2149,7 +2396,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               {showCreateBatch && batchesList.length < MAX_COMPETITION_BATCHES && (
                 <form
                   onSubmit={handleCreateBatch}
-                  className="bg-[#06070A] border border-[#00F0FF]/40 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+                  className="bg-[#06070A] border border-[#00F0FF]/40 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
                 >
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Batch Code</label>
@@ -2170,6 +2417,20 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       placeholder="Girls Batch — 3 Hours (Classes 9–11)"
                       className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">Question Set</label>
+                    <select
+                      value={newBatchQuestionSet}
+                      onChange={(e) => setNewBatchQuestionSet(Number(e.target.value) || 1)}
+                      className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm text-[#00F0FF]"
+                    >
+                      <option value={1}>Set 1 · Alpha</option>
+                      <option value={2}>Set 2 · Beta</option>
+                      <option value={3}>Set 3 · Gamma</option>
+                      <option value={4}>Set 4 · Delta</option>
+                      <option value={5}>Set 5 · Epsilon</option>
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Duration (mins)</label>
@@ -2200,6 +2461,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     <tr>
                       <th className="text-left px-4 py-3 font-medium">Batch</th>
                       <th className="text-right px-4 py-3 font-medium">Students</th>
+                      <th className="text-left px-4 py-3 font-medium">Question Set (1–5)</th>
                       <th className="text-left px-4 py-3 font-medium">Window &amp; Mode</th>
                       <th className="text-left px-4 py-3 font-medium">Live Stopwatch</th>
                       <th className="text-right px-4 py-3 font-medium">Admin Commands</th>
@@ -2208,7 +2470,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   <tbody className="divide-y divide-[#161B24]">
                     {batchesList.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                           No batches yet. Click &ldquo;New Batch&rdquo; above to create one.
                         </td>
                       </tr>
@@ -2224,6 +2486,21 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               <div className="text-xs text-slate-400">{b.name}</div>
                             </td>
                             <td className="px-4 py-3.5 text-right font-mono tabular-nums">{b.studentCount ?? 0}</td>
+                            <td className="px-4 py-3.5">
+                              <select
+                                value={b.questionSet ?? 1}
+                                disabled={busyBatchId === b.id}
+                                onChange={(e) => void handleChangeBatchQuestionSet(b.id, Number(e.target.value))}
+                                aria-label={`Question set for ${b.batchCode}`}
+                                className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#00F0FF]/40 hover:border-[#00F0FF] font-mono text-xs font-semibold text-[#00F0FF] focus:outline-none disabled:opacity-50"
+                              >
+                                <option value={1}>Set 1 · Alpha</option>
+                                <option value={2}>Set 2 · Beta</option>
+                                <option value={3}>Set 3 · Gamma</option>
+                                <option value={4}>Set 4 · Delta</option>
+                                <option value={5}>Set 5 · Epsilon</option>
+                              </select>
+                            </td>
                             <td className="px-4 py-3.5 font-mono text-xs text-slate-300">
                               <span className="text-[#00FF9D] font-semibold">{hrs}h ({b.durationMinutes} min)</span> · Top {QUALIFIERS_PER_BATCH} qualify
                             </td>
@@ -2250,6 +2527,16 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                                 </div>
                               ) : (
                                 <div className="inline-flex items-center gap-1.5">
+                                  {isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditBatchModal(b)}
+                                      className="px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] hover:border-[#00F0FF] text-xs text-slate-200 inline-flex items-center gap-1 transition-colors"
+                                      title="Edit batch code, name, or duration"
+                                    >
+                                      <Pencil className="w-3 h-3" /> Edit
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={busyBatchId === b.id}
@@ -2395,6 +2682,15 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   >
                     <Trash2 className="w-3.5 h-3.5" /> CSV Remove
                   </button>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void handleExportOfficialCodesCsv()}
+                      className="px-3 py-2 rounded-md bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:bg-[#00FF9D]/20 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export Codes CSV
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={openAddStudentModal}
@@ -2407,43 +2703,233 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
               {/* Bulk Selection Action Bar */}
               {selectedStudentIds.length > 0 && (
-                <div className="bg-[#08101A] border border-[#00F0FF]/45 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 text-xs sm:text-sm">
-                    <span className="font-mono font-bold text-[#00F0FF]">
-                      {selectedStudentIds.length} student{selectedStudentIds.length === 1 ? '' : 's'} selected
-                    </span>
-                    {!allVisibleSelected && filteredStudents.length > 0 && (
+                <div className="bg-[#08101A] border border-[#00F0FF]/45 rounded-lg px-4 py-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 text-xs sm:text-sm">
+                      <span className="font-mono font-bold text-[#00F0FF]">
+                        {selectedStudentIds.length} student{selectedStudentIds.length === 1 ? '' : 's'} selected
+                      </span>
+                      {!allVisibleSelected && filteredStudents.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={toggleSelectAllVisible}
+                          className="text-xs text-[#9AEFFF] hover:underline"
+                        >
+                          Select all {filteredStudents.length} shown
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={toggleSelectAllVisible}
-                        className="text-xs text-[#9AEFFF] hover:underline"
+                        onClick={() => {
+                          setSelectedStudentIds([]);
+                          setShowBulkCodePanel(false);
+                        }}
+                        className="text-xs text-slate-400 hover:text-white"
                       >
-                        Select all {filteredStudents.length} shown
+                        Clear selection
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStudentIds([])}
-                      className="text-xs text-slate-400 hover:text-white"
-                    >
-                      Clear selection
-                    </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isSuperAdmin && (
+                        <>
+                          <div className="inline-flex items-center gap-1 bg-[#000000] border border-[#232A38] rounded-md p-0.5">
+                            <select
+                              value={bulkBatchTargetId}
+                              onChange={(e) => setBulkBatchTargetId(e.target.value)}
+                              aria-label="Target batch for selected students"
+                              className="px-2 py-1 bg-transparent text-xs text-slate-200 focus:outline-none"
+                            >
+                              <option value="">Move to Batch...</option>
+                              {batchesList.map((b) => (
+                                <option key={b.id} value={String(b.id)}>
+                                  {b.batchCode}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={bulkActionBusy || !bulkBatchTargetId}
+                              onClick={() =>
+                                void handleBulkStudentAction({
+                                  action: 'ASSIGN_BATCH',
+                                  targetBatchId: Number(bulkBatchTargetId),
+                                })
+                              }
+                              className="px-2.5 py-1 rounded bg-[#00F0FF]/15 text-[#00F0FF] hover:bg-[#00F0FF]/25 text-xs font-semibold disabled:opacity-40"
+                            >
+                              Assign
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={bulkActionBusy}
+                            onClick={() => void handleBulkStudentAction({ action: 'ROTATE_CODES' })}
+                            className="px-3 py-1.5 rounded-md bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:bg-[#00FF9D]/22 text-[#00FF9D] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                            title="Generate fresh random access codes for every selected student"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" /> Rotate Codes
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={bulkActionBusy}
+                            onClick={() => setShowBulkCodePanel((v) => !v)}
+                            className={`px-3 py-1.5 rounded-md border text-xs font-semibold flex items-center gap-1.5 ${
+                              showBulkCodePanel
+                                ? 'bg-[#00F0FF] text-[#000000] border-[#00F0FF]'
+                                : 'bg-[#06070A] border-[#00F0FF]/50 text-[#9AEFFF] hover:bg-[#00F0FF]/15'
+                            }`}
+                          >
+                            <KeyRound className="w-3.5 h-3.5" /> Set Custom / Pattern Codes
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={bulkActionBusy}
+                            onClick={() => void handleBulkStudentAction({ action: 'SET_ACTIVE', isActive: true })}
+                            className="px-2.5 py-1.5 rounded-md bg-[#06070A] border border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/15 text-xs font-medium disabled:opacity-50"
+                          >
+                            Enable
+                          </button>
+                          <button
+                            type="button"
+                            disabled={bulkActionBusy}
+                            onClick={() => void handleBulkStudentAction({ action: 'SET_ACTIVE', isActive: false })}
+                            className="px-2.5 py-1.5 rounded-md bg-[#06070A] border border-rose-500/45 text-rose-300 hover:bg-rose-500/15 text-xs font-medium disabled:opacity-50"
+                          >
+                            Disable
+                          </button>
+                          <button
+                            type="button"
+                            disabled={bulkActionBusy}
+                            onClick={() => void handleBulkStudentAction({ action: 'RECOVER_SESSIONS' })}
+                            className="px-2.5 py-1.5 rounded-md bg-amber-400/15 border border-amber-400/50 text-amber-200 hover:bg-amber-400/25 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Unlock className="w-3.5 h-3.5" /> Unlock Sessions
+                          </button>
+                          <button
+                            type="button"
+                            disabled={bulkActionBusy}
+                            onClick={() => void handleBulkStudentAction({ action: 'UNLOCK_PROCTOR' })}
+                            className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/15 border border-[#C4B5FD]/45 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Shield className="w-3.5 h-3.5" /> Unlock Proctor
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const chosen = studentsList.filter((st) => selectedIdSet.has(st.id));
+                          setBulkDeleteConfirm({
+                            mode: 'SELECTED',
+                            studentIds: chosen.map((st) => st.id),
+                            competitionIds: [],
+                            previewLabels: chosen.slice(0, 6).map((st) => `${st.fullName} (${st.competitionId})`),
+                          });
+                        }}
+                        className="px-3.5 py-1.5 rounded-md bg-[#FF4267] hover:bg-[#ff5a7a] text-white text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Remove Selected ({selectedStudentIds.length})
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const chosen = studentsList.filter((st) => selectedIdSet.has(st.id));
-                      setBulkDeleteConfirm({
-                        mode: 'SELECTED',
-                        studentIds: chosen.map((st) => st.id),
-                        competitionIds: [],
-                        previewLabels: chosen.slice(0, 6).map((st) => `${st.fullName} (${st.competitionId})`),
-                      });
-                    }}
-                    className="px-3.5 py-1.5 rounded-md bg-[#FF4267] hover:bg-[#ff5a7a] text-white text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Remove Selected ({selectedStudentIds.length})
-                  </button>
+
+                  {/* Super Admin Bulk Custom / Sequential Pattern Code Editor */}
+                  {isSuperAdmin && showBulkCodePanel && (
+                    <div className="pt-3 border-t border-[#1E2A3A] flex flex-wrap items-end gap-3">
+                      <div className="inline-flex rounded-md bg-[#000000] border border-[#232A38] p-0.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setBulkCodeMode('PATTERN')}
+                          className={`px-2.5 py-1 rounded font-semibold ${
+                            bulkCodeMode === 'PATTERN' ? 'bg-[#00F0FF] text-[#000000]' : 'text-slate-300'
+                          }`}
+                        >
+                          Sequential Pattern
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBulkCodeMode('EXACT')}
+                          className={`px-2.5 py-1 rounded font-semibold ${
+                            bulkCodeMode === 'EXACT' ? 'bg-[#00F0FF] text-[#000000]' : 'text-slate-300'
+                          }`}
+                        >
+                          Exact Custom Code
+                        </button>
+                      </div>
+
+                      {bulkCodeMode === 'PATTERN' ? (
+                        <>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-400 mb-1">Prefix</label>
+                            <input
+                              value={bulkCodePrefix}
+                              onChange={(e) => setBulkCodePrefix(e.target.value.toUpperCase())}
+                              placeholder="MVA25"
+                              maxLength={16}
+                              className="w-28 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs uppercase text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-400 mb-1">Start #</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={999999}
+                              value={bulkCodeStart}
+                              onChange={(e) => setBulkCodeStart(Number(e.target.value) || 0)}
+                              className="w-24 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs text-white"
+                            />
+                          </div>
+                          <div className="text-xs font-mono text-[#00FF9D] pb-1.5">
+                            Preview: {(bulkCodePrefix.replace(/[^A-Z0-9]/g, '') || 'MVA')}-
+                            {String(bulkCodeStart).padStart(3, '0')} →{' '}
+                            {(bulkCodePrefix.replace(/[^A-Z0-9]/g, '') || 'MVA')}-
+                            {String(bulkCodeStart + Math.max(0, selectedStudentIds.length - 1)).padStart(3, '0')}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex items-end gap-2">
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-400 mb-1">
+                              Custom Access Code (4–32 chars)
+                            </label>
+                            <input
+                              value={bulkCodeExact}
+                              onChange={(e) => setBulkCodeExact(e.target.value.toUpperCase())}
+                              placeholder="e.g. MVA-BOYS-2026"
+                              maxLength={32}
+                              className="w-52 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs uppercase text-white"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={
+                          bulkActionBusy ||
+                          (bulkCodeMode === 'EXACT' && bulkCodeExact.trim().length < 4)
+                        }
+                        onClick={() =>
+                          void handleBulkStudentAction({
+                            action: 'SET_CUSTOM_CODE',
+                            codeMode: bulkCodeMode,
+                            prefix: bulkCodePrefix,
+                            startNumber: bulkCodeStart,
+                            customCode: bulkCodeExact,
+                          })
+                        }
+                        className="px-3.5 py-1.5 rounded-md bg-[#00F0FF] text-[#000000] text-xs font-bold hover:bg-[#5ce2ff] disabled:opacity-40"
+                      >
+                        {bulkActionBusy ? 'Applying...' : `Apply to ${selectedStudentIds.length} Selected`}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2671,7 +3157,53 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               {st.batchCode || 'UNASSIGNED'}
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap">
-                              {st.accessCode ? (
+                              {isSuperAdmin && inlineCodeEditId === st.id ? (
+                                <div className="inline-flex items-center gap-1 bg-[#000000] border border-[#00F0FF] rounded px-1.5 py-1">
+                                  <input
+                                    value={inlineCodeDraft}
+                                    onChange={(e) => setInlineCodeDraft(e.target.value.toUpperCase())}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        void handleSaveInlineCode(st.id, false);
+                                      } else if (e.key === 'Escape') {
+                                        setInlineCodeEditId(null);
+                                      }
+                                    }}
+                                    placeholder="CODE-1234"
+                                    maxLength={32}
+                                    autoFocus
+                                    className="w-28 bg-transparent font-mono text-xs uppercase text-[#00FF9D] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={inlineCodeBusy}
+                                    onClick={() => setInlineCodeDraft(generateClientPreviewCode())}
+                                    className="p-0.5 text-slate-400 hover:text-[#FCD34D]"
+                                    title="Generate random code"
+                                  >
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={inlineCodeBusy}
+                                    onClick={() => void handleSaveInlineCode(st.id, false)}
+                                    className="p-0.5 text-emerald-400 hover:text-emerald-300"
+                                    title="Save custom access code"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={inlineCodeBusy}
+                                    onClick={() => setInlineCodeEditId(null)}
+                                    className="p-0.5 text-slate-400 hover:text-rose-400"
+                                    title="Cancel"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : st.accessCode ? (
                                 <div className="inline-flex items-center gap-1.5 bg-[#000000] border border-[#1E2430] rounded px-2.5 py-1">
                                   <span className="font-mono text-xs tracking-wider text-emerald-300">
                                     {visible ? st.accessCode : '•••••••••'}
@@ -2696,15 +3228,36 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                                       <Copy className="w-3.5 h-3.5" />
                                     )}
                                   </button>
+                                  {isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => startInlineCodeEdit(st)}
+                                      className="text-slate-400 hover:text-[#FCD34D] p-0.5"
+                                      title="Edit custom access code inline"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                  )}
                                 </div>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleResetCode(st.id)}
-                                  className="text-xs text-[#00F0FF] hover:underline font-mono"
-                                >
-                                  Generate Code
-                                </button>
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetCode(st.id)}
+                                    className="text-xs text-[#00F0FF] hover:underline font-mono"
+                                  >
+                                    Generate Code
+                                  </button>
+                                  {isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => startInlineCodeEdit(st)}
+                                      className="text-xs text-[#FCD34D] hover:underline font-mono"
+                                    >
+                                      Set Custom
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </td>
                             <td className="px-4 py-3 text-xs">
@@ -2922,31 +3475,22 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               </div>
                             </td>
                             <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                              {(m.proctorLocked || (m.proctorWarningsCount ?? 0) > 0) &&
-                                (isSuperAdmin ? (
-                                  <button
-                                    type="button"
-                                    disabled={unlockingProctorId === m.studentId}
-                                    onClick={() => void handleUnlockProctor(m.studentId)}
-                                    className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/18 border border-[#00FF9D]/65 text-[#00FF9D] hover:bg-[#00FF9D] hover:text-[#020509] text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-                                    title="Super Admin: Unlock student workstation and clear proctoring warnings"
-                                  >
-                                    <Unlock className="w-3.5 h-3.5" />
-                                    {unlockingProctorId === m.studentId
-                                      ? 'Unlocking...'
-                                      : m.proctorLocked
-                                        ? 'Unlock Screen'
-                                        : 'Clear Strikes'}
-                                  </button>
-                                ) : (
-                                  <span
-                                    className="px-2 py-1 rounded bg-[#FF2A5F]/12 border border-[#FF2A5F]/40 font-mono text-[10px] text-[#FF85A1] inline-flex items-center gap-1"
-                                    title="Only a Super Administrator can unlock a proctor-locked workstation"
-                                  >
-                                    <Lock className="w-3 h-3" />
-                                    Super Admin Only
-                                  </span>
-                                ))}
+                              {(m.proctorLocked || (m.proctorWarningsCount ?? 0) > 0) && (
+                                <button
+                                  type="button"
+                                  disabled={unlockingProctorId === m.studentId}
+                                  onClick={() => void handleUnlockProctor(m.studentId)}
+                                  className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/18 border border-[#00FF9D]/65 text-[#00FF9D] hover:bg-[#00FF9D] hover:text-[#020509] text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                                  title="Admin: Unlock student workstation and clear proctoring warnings"
+                                >
+                                  <Unlock className="w-3.5 h-3.5" />
+                                  {unlockingProctorId === m.studentId
+                                    ? 'Unlocking...'
+                                    : m.proctorLocked
+                                      ? 'Unlock Screen'
+                                      : 'Clear Strikes'}
+                                </button>
+                              )}
                               {isSuperAdmin && (
                                 <button
                                   type="button"
@@ -3223,7 +3767,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                         required
                         value={pwTargetUsername}
                         onChange={(e) => setPwTargetUsername(e.target.value)}
-                        placeholder="aviralsultaniya or tanaygiriya"
+                        placeholder="Enter admin username"
                         className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
                       />
                     </div>
@@ -3250,6 +3794,20 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 </div>
               )}
             </div>
+          )}
+
+          {/* =================================================================
+           * ISOLATED MOCK ARENA (20 Q) & GLOBAL MODE SWITCH
+           * ================================================================= */}
+          {tab === 'MOCK_ARENA' && (
+            <MockArenaPanel
+              adminFetch={adminFetch}
+              getBearerToken={getBearerToken}
+              systemMode={systemMode}
+              onModeChanged={setSystemMode}
+              isSuperAdmin={isSuperAdmin}
+              notify={notify}
+            />
           )}
         </main>
         <DeveloperFooter subtitle="MVA Chronosphere · Competition Command Center" />
@@ -3348,12 +3906,23 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   <KeyRound className="w-3.5 h-3.5 text-[#00F0FF]" />
                   Access Code {studentModalMode === 'ADD' ? '(leave blank to auto-generate)' : '(leave unchanged or set new)'}
                 </label>
-                <input
-                  value={formAccessCode}
-                  onChange={(e) => setFormAccessCode(e.target.value)}
-                  placeholder="e.g. MVA1-1099"
-                  className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase focus:outline-none focus:border-[#00F0FF]"
-                />
+                <div className="flex gap-2">
+                  <input
+                    value={formAccessCode}
+                    onChange={(e) => setFormAccessCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. MVA1-1099"
+                    maxLength={32}
+                    className="flex-1 px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase focus:outline-none focus:border-[#00F0FF]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setFormAccessCode(generateClientPreviewCode())}
+                    className="px-3 py-2 rounded-md bg-[#0B111C] border border-[#232A38] hover:border-[#00F0FF] text-xs font-mono text-[#9AEFFF] inline-flex items-center gap-1 shrink-0"
+                    title="Generate random access code"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Random
+                  </button>
+                </div>
               </div>
 
               {studentModalMode === 'EDIT' && (
@@ -3389,6 +3958,108 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 className="px-5 py-2 rounded-md bg-[#00F0FF] text-[#000000] text-xs font-semibold hover:bg-[#5ce2ff] disabled:opacity-50"
               >
                 {studentFormBusy ? 'Saving...' : studentModalMode === 'ADD' ? 'Create Student' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* =====================================================================
+       * SUPER ADMIN EDIT BATCH MODAL
+       * ===================================================================== */}
+      {isSuperAdmin && editingBatch && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/85 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveBatchEdit}
+            className="w-full max-w-md bg-[#06070A] border border-[#00F0FF]/45 rounded-xl p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-semibold text-[#E5F1FF]">
+                Edit Batch Settings
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingBatch(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-slate-300 mb-1">Batch Code</label>
+                <input
+                  required
+                  value={editBatchCode}
+                  onChange={(e) => setEditBatchCode(e.target.value.toUpperCase())}
+                  placeholder="BATCH-BOYS"
+                  maxLength={32}
+                  className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase focus:outline-none focus:border-[#00F0FF]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-300 mb-1">Batch Name</label>
+                <input
+                  required
+                  value={editBatchName}
+                  onChange={(e) => setEditBatchName(e.target.value)}
+                  maxLength={120}
+                  className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm focus:outline-none focus:border-[#00F0FF]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-300 mb-1">Question Set (1–5)</label>
+                <select
+                  value={editBatchQuestionSet}
+                  onChange={(e) => setEditBatchQuestionSet(Number(e.target.value) || 1)}
+                  className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm text-[#00F0FF] focus:outline-none focus:border-[#00F0FF]"
+                >
+                  <option value={1}>Set 1 · Alpha Meridian (100 Q)</option>
+                  <option value={2}>Set 2 · Beta Solstice (100 Q)</option>
+                  <option value={3}>Set 3 · Gamma Horizon (100 Q)</option>
+                  <option value={4}>Set 4 · Delta Zenith (100 Q)</option>
+                  <option value={5}>Set 5 · Epsilon Apex (100 Q)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-300 mb-1">Duration (minutes · 15–360)</label>
+                <input
+                  type="number"
+                  required
+                  min={15}
+                  max={360}
+                  value={editBatchDuration}
+                  onChange={(e) => setEditBatchDuration(Number(e.target.value) || DEFAULT_BATCH_DURATION_MINUTES)}
+                  className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm focus:outline-none focus:border-[#00F0FF]"
+                />
+              </div>
+            </div>
+
+            {editBatchError && (
+              <div className="rounded-md bg-[#FF4267]/12 border border-[#FF4267]/50 px-3 py-2 text-xs text-[#FFE4EA]">
+                {editBatchError}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingBatch(null)}
+                className="px-4 py-2 rounded-md bg-[#000000] border border-[#232A38] text-xs text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={editBatchBusy}
+                className="px-5 py-2 rounded-md bg-[#00F0FF] text-[#000000] text-xs font-semibold hover:bg-[#5ce2ff] disabled:opacity-50"
+              >
+                {editBatchBusy ? 'Saving...' : 'Save Batch'}
               </button>
             </div>
           </form>
@@ -3501,12 +4172,13 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         </div>
       )}
       {/* =====================================================================
-       * OPERATOR X-RAY & GOD INTERVENTION MODAL (SUPER ADMIN ONLY)
+       * OPERATOR X-RAY & GOD INTERVENTION MODAL (S ADMIN ONLY)
        * ===================================================================== */}
       {isSuperAdmin && xrayStudentId !== null && (
         <OperatorXRayModal
           studentId={xrayStudentId}
           adminFetch={adminFetch}
+          specialOps={Boolean(adminProfile.specialOps)}
           onClose={() => setXrayStudentId(null)}
           onMutated={loadAll}
           notify={notify}

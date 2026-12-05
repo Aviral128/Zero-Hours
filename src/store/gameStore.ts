@@ -3,17 +3,26 @@ import type {
   AccessibilitySettings,
   BatchSnapshot,
   ChallengeOutcome,
+  GameMode,
   PublicChallenge,
   StudentProgressSnapshot,
   StudentSessionBootstrap,
 } from '../shared/types.ts';
 import { soundEngine } from '../audio/soundEngine.ts';
+import type { ChamberStoryBeat } from '../shared/storyDirector.ts';
+import { getGateMinigameById, type GateMinigameDef } from '../shared/gateMinigames.ts';
 
 export type AppScreen = 'TITLE' | 'LOGIN' | 'WAITING' | 'PLAYING' | 'COMPLETED' | 'EXPIRED';
 
 export interface VfxEvent {
   type: 'CORRECT' | 'INCORRECT' | 'BYPASS' | 'DOOR_UNLOCK';
   challengeId?: string;
+  ts: number;
+}
+
+export interface WorldAnomalyPulse {
+  id: string;
+  type: 'ECHO_INTERFERENCE' | 'DOOR_SURGE';
   ts: number;
 }
 
@@ -27,6 +36,8 @@ export interface AdminBroadcastNotice {
 }
 
 interface GameStoreState {
+  activeMode: GameMode;
+  modeLoaded: boolean;
   screen: AppScreen;
   authToken: string | null;
   bootstrap: StudentSessionBootstrap | null;
@@ -39,7 +50,15 @@ interface GameStoreState {
   loadingChallenge: boolean;
   challengeFeedback: { type: 'NEUTRAL_REJECT' | 'SUCCESS' | 'BYPASSED'; message: string } | null;
   lastVfxEvent: VfxEvent | null;
+  worldAnomalyPulse: WorldAnomalyPulse | null;
+  activeStoryBeat: ChamberStoryBeat | null;
+  activeGateMinigame: GateMinigameDef | null;
+  batteryRechargeNotice: string | null;
+  currentStreak: number;
+  maxStreak: number;
+  overdriveActive: boolean;
   journalOpen: boolean;
+  journalTab: 'EVIDENCE' | 'STORY';
   settingsOpen: boolean;
   controlsOpen: boolean;
   rulesOpen: boolean;
@@ -48,6 +67,8 @@ interface GameStoreState {
   adminBroadcast: AdminBroadcastNotice | null;
   settings: AccessibilitySettings;
 
+  fetchSystemMode: () => Promise<GameMode>;
+  setActiveMode: (mode: GameMode, announce?: boolean) => void;
   setScreen: (screen: AppScreen) => void;
   setAuthSession: (token: string | null, bootstrap: StudentSessionBootstrap) => void;
   updateBatch: (batch: BatchSnapshot) => void;
@@ -59,15 +80,25 @@ interface GameStoreState {
   bypassChallenge: (challengeId: string) => Promise<boolean>;
   saveCheckpoint: (posX: number, posY: number, roomId?: string) => Promise<void>;
   advanceChapter: (targetChapter: number) => Promise<void>;
+  openGateMinigame: (gateId: string) => void;
+  closeGateMinigame: () => void;
+  completeGateMinigame: (
+    gateId: string,
+    attempts: number,
+    usedOverride: boolean
+  ) => Promise<{ bonusPoints: number; batteryBoostPct: number; totalBonusPoints: number } | null>;
   startCutscene: (cutsceneId: string) => Promise<{ startedAt: string; requiredDurationSec: number } | null>;
   completeCutscene: (cutsceneId: string) => Promise<{ ok: boolean; fatal?: boolean; error?: string }>;
   refreshSession: () => Promise<boolean>;
   logout: () => Promise<void>;
   setJournalOpen: (open: boolean) => void;
+  openJournalTab: (tab: 'EVIDENCE' | 'STORY') => void;
   setSettingsOpen: (open: boolean) => void;
   setControlsOpen: (open: boolean) => void;
   setRulesOpen: (open: boolean) => void;
   setAccessibilityOpen: (open: boolean) => void;
+  dismissStoryBeat: () => void;
+  triggerWorldAnomalyPulse: (type: WorldAnomalyPulse['type'], id?: string) => void;
   showToast: (msg: string) => void;
   setAdminBroadcast: (notice: AdminBroadcastNotice | null) => void;
   updateSettings: (partial: Partial<AccessibilitySettings>) => void;
@@ -95,6 +126,8 @@ function deriveScreen(boot: StudentSessionBootstrap): AppScreen {
 }
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
+  activeMode: 'REAL',
+  modeLoaded: false,
   screen: 'TITLE',
   authToken: null,
   bootstrap: null,
@@ -107,7 +140,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   loadingChallenge: false,
   challengeFeedback: null,
   lastVfxEvent: null,
+  worldAnomalyPulse: null,
+  activeStoryBeat: null,
+  activeGateMinigame: null,
+  batteryRechargeNotice: null,
+  currentStreak: 0,
+  maxStreak: 0,
+  overdriveActive: false,
   journalOpen: false,
+  journalTab: 'EVIDENCE',
   settingsOpen: false,
   controlsOpen: false,
   rulesOpen: false,
@@ -116,12 +157,83 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   adminBroadcast: null,
   settings: DEFAULT_SETTINGS,
 
+  fetchSystemMode: async () => {
+    try {
+      const res = await fetch('/api/system/mode', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const nextMode: GameMode = data?.mode === 'MOCK' ? 'MOCK' : 'REAL';
+        const prevMode = get().activeMode;
+        const wasLoaded = get().modeLoaded;
+        if (wasLoaded && prevMode !== nextMode) {
+          get().setActiveMode(nextMode, true);
+        } else {
+          set({ activeMode: nextMode, modeLoaded: true });
+        }
+        return nextMode;
+      }
+    } catch {
+      // keep current mode
+    }
+    set({ modeLoaded: true });
+    return get().activeMode;
+  },
+
+  setActiveMode: (nextMode, announce = true) => {
+    const prevMode = get().activeMode;
+    const boot = get().bootstrap;
+    const bootMode: GameMode = boot?.mode ?? prevMode;
+
+    // If student was logged into a session of the opposite mode, cleanly exit to Title
+    if (boot && bootMode !== nextMode) {
+      soundEngine.stopSpeech();
+      soundEngine.stopAmbient();
+      set({
+        activeMode: nextMode,
+        modeLoaded: true,
+        authToken: null,
+        bootstrap: null,
+        activeChallenge: null,
+        activeChallengeOutcome: null,
+        activeChallengeAttempts: 0,
+        challengeFeedback: null,
+        activeGateMinigame: null,
+        batteryRechargeNotice: null,
+        currentStreak: 0,
+        maxStreak: 0,
+        overdriveActive: false,
+        journalOpen: false,
+        screen: 'TITLE',
+      });
+      if (announce) {
+        get().showToast(
+          nextMode === 'MOCK'
+            ? 'Admin switched the arena to Mock Practice Mode (20 Questions).'
+            : 'Admin switched the arena to Official Competition Mode (100 Questions).'
+        );
+      }
+      return;
+    }
+
+    set({ activeMode: nextMode, modeLoaded: true });
+    if (announce && prevMode !== nextMode) {
+      get().showToast(
+        nextMode === 'MOCK'
+          ? 'Mock Practice Edition (20 Questions) is now active.'
+          : 'Official Competition Edition (100 Questions) is now active.'
+      );
+    }
+  },
+
   setScreen: (screen) => set({ screen }),
 
   setAuthSession: (token, bootstrap) => {
     const serverNow = Date.parse(bootstrap.batch.serverNow);
     const offset = Number.isFinite(serverNow) ? serverNow - Date.now() : 0;
+    const resolvedMode: GameMode = bootstrap.mode === 'MOCK' ? 'MOCK' : 'REAL';
     set({
+      activeMode: resolvedMode,
+      modeLoaded: true,
       authToken: token,
       bootstrap,
       serverTimeOffsetMs: offset,
@@ -176,11 +288,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   openChallenge: async (challengeId) => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     set({ loadingChallenge: true, challengeFeedback: null });
     try {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/student/challenges/${encodeURIComponent(challengeId)}`, {
+      const res = await fetch(`${apiBase}/challenges/${encodeURIComponent(challengeId)}`, {
         headers,
         credentials: 'include',
       });
@@ -218,11 +331,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   submitChallenge: async (challengeId, payload) => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     set({ challengeFeedback: null });
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/student/challenges/${encodeURIComponent(challengeId)}/submit`, {
+      const res = await fetch(`${apiBase}/challenges/${encodeURIComponent(challengeId)}/submit`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -233,6 +347,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         soundEngine.playReject();
         set((s) => ({
           activeChallengeAttempts: Math.max(s.activeChallengeAttempts + 1, Number(data.attemptsOnChallenge ?? 0)),
+          currentStreak: 0,
+          overdriveActive: false,
           lastVfxEvent: { type: 'INCORRECT', challengeId, ts: Date.now() },
           challengeFeedback: {
             type: 'NEUTRAL_REJECT',
@@ -246,6 +362,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         soundEngine.playReject();
         set((s) => ({
           activeChallengeAttempts: Math.max(s.activeChallengeAttempts + 1, Number(data.attemptsOnChallenge ?? 0)),
+          currentStreak: 0,
+          overdriveActive: false,
           lastVfxEvent: { type: 'INCORRECT', challengeId, ts: Date.now() },
           challengeFeedback: {
             type: 'NEUTRAL_REJECT',
@@ -255,7 +373,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         return false;
       }
 
+      const nextStreak = get().currentStreak + 1;
+      const nextMaxStreak = Math.max(get().maxStreak, nextStreak);
+      const nextOverdrive = nextStreak >= 3;
+
       soundEngine.playSuccess();
+      if (nextStreak === 3) {
+        soundEngine.playOverdriveIgnite();
+      } else if (nextStreak >= 2) {
+        soundEngine.playComboHit(nextStreak);
+      }
       if (data.obstacleCleared) {
         soundEngine.playDoorSlide();
       }
@@ -263,27 +390,49 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         get().updateProgress(data.progress);
       }
 
+      const clearedObstacleNumber = data.obstacleCleared
+        ? (get().activeChallenge?.obstacleNumber ?? null)
+        : null;
+      const isMockMode = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK';
+
       const bannerMsg = data.chapterCleared
-        ? 'Sector systems restored — exit elevator is now active.'
-        : data.obstacleCleared
-          ? 'Obstacle cleared — sealed bulkhead has opened.'
-          : 'Station verified and restored (Correct).';
+        ? 'Sector systems restored — breach the Exit Elevator gate to advance.'
+        : data.obstacleCleared && isMockMode && clearedObstacleNumber !== null && clearedObstacleNumber <= 3
+          ? 'Chamber cleared — Gate-Breaker minigame unlocked at the bulkhead!'
+          : data.obstacleCleared
+            ? 'Obstacle cleared — sealed bulkhead has opened.'
+            : 'Station verified and restored (Correct).';
 
       set({
         challengeFeedback: { type: 'SUCCESS', message: bannerMsg },
         activeChallengeAlreadySolved: true,
         activeChallengeOutcome: 'CORRECT',
+        currentStreak: nextStreak,
+        maxStreak: nextMaxStreak,
+        overdriveActive: nextOverdrive,
         lastVfxEvent: {
           type: data.obstacleCleared ? 'DOOR_UNLOCK' : 'CORRECT',
           challengeId,
           ts: Date.now(),
         },
+        ...(data.obstacleCleared
+          ? {
+              worldAnomalyPulse: {
+                id: `door_surge_${clearedObstacleNumber ?? Date.now()}`,
+                type: 'DOOR_SURGE' as const,
+                ts: Date.now(),
+              },
+            }
+          : {}),
       });
       get().showToast(bannerMsg);
 
       setTimeout(() => {
         if (get().activeChallenge?.id === challengeId) {
-          set({ activeChallenge: null, challengeFeedback: null });
+          set({
+            activeChallenge: null,
+            challengeFeedback: null,
+          });
         }
       }, 950);
 
@@ -302,11 +451,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   bypassChallenge: async (challengeId) => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     set({ challengeFeedback: null });
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/student/challenges/${encodeURIComponent(challengeId)}/bypass`, {
+      const res = await fetch(`${apiBase}/challenges/${encodeURIComponent(challengeId)}/bypass`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -331,27 +481,48 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         get().updateProgress(data.progress);
       }
 
+      const clearedObstacleNumber = data.obstacleCleared
+        ? (get().activeChallenge?.obstacleNumber ?? null)
+        : null;
+      const isMockMode = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK';
+
       const bannerMsg = data.chapterCleared
-        ? 'Station logged as Incorrect — sector exit elevator unlocked.'
-        : data.obstacleCleared
-          ? 'Station logged as Incorrect — sealed bulkhead opened.'
-          : 'Station logged as Incorrect. You may proceed to the next console.';
+        ? 'Station logged as Incorrect — breach the Exit Elevator gate to advance.'
+        : data.obstacleCleared && isMockMode && clearedObstacleNumber !== null && clearedObstacleNumber <= 3
+          ? 'Chamber cleared — Gate-Breaker minigame unlocked at the bulkhead!'
+          : data.obstacleCleared
+            ? 'Station logged as Incorrect — sealed bulkhead opened.'
+            : 'Station logged as Incorrect. You may proceed to the next console.';
 
       set({
         challengeFeedback: { type: 'BYPASSED', message: bannerMsg },
         activeChallengeAlreadySolved: true,
         activeChallengeOutcome: 'INCORRECT',
+        currentStreak: 0,
+        overdriveActive: false,
         lastVfxEvent: {
           type: data.obstacleCleared ? 'DOOR_UNLOCK' : 'BYPASS',
           challengeId,
           ts: Date.now(),
         },
+        ...(data.obstacleCleared
+          ? {
+              worldAnomalyPulse: {
+                id: `door_surge_${clearedObstacleNumber ?? Date.now()}`,
+                type: 'DOOR_SURGE' as const,
+                ts: Date.now(),
+              },
+            }
+          : {}),
       });
       get().showToast(bannerMsg);
 
       setTimeout(() => {
         if (get().activeChallenge?.id === challengeId) {
-          set({ activeChallenge: null, challengeFeedback: null });
+          set({
+            activeChallenge: null,
+            challengeFeedback: null,
+          });
         }
       }, 1050);
 
@@ -364,10 +535,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   saveCheckpoint: async (posX, posY, roomId) => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/student/checkpoint', {
+      const res = await fetch(`${apiBase}/checkpoint`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -408,6 +580,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data?.requiresGateMinigame) {
+          get().openGateMinigame(String(data.requiresGateMinigame));
+          return;
+        }
         get().showToast(data.error || 'Sector transition unavailable.');
         return;
       }
@@ -420,12 +596,80 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
-  startCutscene: async (cutsceneId) => {
+  openGateMinigame: (gateId) => {
+    const def = getGateMinigameById(gateId);
+    if (!def) return;
+    soundEngine.stopSpeech();
+    soundEngine.playInteract();
+    set({ activeGateMinigame: def });
+  },
+
+  closeGateMinigame: () => set({ activeGateMinigame: null }),
+
+  completeGateMinigame: async (gateId, attempts, usedOverride) => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/student/cutscene/start', {
+      const res = await fetch(`${apiBase}/gate-minigame/complete`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ gateId, attempts, usedOverride }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        get().showToast(data.error || 'Could not verify gate breach.');
+        return null;
+      }
+
+      const bonusPoints = Number(data.bonusPoints ?? 0);
+      const batteryBoostPct = Number(data.batteryBoostPct ?? 0);
+      const totalBonusPoints = Number(data.totalBonusPoints ?? bonusPoints);
+
+      if (data.progress) {
+        get().updateProgress(data.progress);
+      }
+
+      soundEngine.playOverdriveIgnite();
+      soundEngine.playDoorSlide();
+
+      const notice = batteryBoostPct > 0 ? `+${batteryBoostPct}% CHARGE` : null;
+      set({
+        lastVfxEvent: { type: 'DOOR_UNLOCK', ts: Date.now() },
+        worldAnomalyPulse: { id: `gate_${gateId}_${Date.now()}`, type: 'DOOR_SURGE', ts: Date.now() },
+        batteryRechargeNotice: notice,
+      });
+
+      if (notice) {
+        window.setTimeout(() => {
+          if (get().batteryRechargeNotice === notice) {
+            set({ batteryRechargeNotice: null });
+          }
+        }, 4800);
+      }
+
+      get().showToast(
+        bonusPoints > 0
+          ? `Gate breached! +${bonusPoints} Bonus Pts · +${batteryBoostPct}% Battery recharged.`
+          : `Gate unlocked! +${batteryBoostPct}% Battery recharged.`
+      );
+
+      return { bonusPoints, batteryBoostPct, totalBonusPoints };
+    } catch {
+      set({ connectionState: 'RECONNECTING' });
+      return null;
+    }
+  },
+
+  startCutscene: async (cutsceneId) => {
+    const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${apiBase}/cutscene/start`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -446,10 +690,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   completeCutscene: async (cutsceneId) => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/student/cutscene/complete', {
+      const res = await fetch(`${apiBase}/cutscene/complete`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -475,10 +720,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   refreshSession: async () => {
     const token = get().authToken;
+    const mode = get().bootstrap?.mode ?? get().activeMode;
+    const apiBase = mode === 'MOCK' ? '/api/mock' : '/api/student';
     try {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/student/session', {
+      const res = await fetch(`${apiBase}/session`, {
         headers,
         credentials: 'include',
       });
@@ -497,7 +744,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const data = (await res.json()) as StudentSessionBootstrap & {
         authenticated?: boolean;
         expired?: boolean;
+        modeMismatch?: boolean;
+        activeMode?: GameMode;
       };
+      if (data.modeMismatch && data.activeMode) {
+        get().setActiveMode(data.activeMode, true);
+        return false;
+      }
       if (data.authenticated === false) {
         const currentScreen = get().screen;
         if (currentScreen === 'PLAYING' || currentScreen === 'WAITING') {
@@ -515,10 +768,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   logout: async () => {
     const token = get().authToken;
+    const apiBase = (get().bootstrap?.mode ?? get().activeMode) === 'MOCK' ? '/api/mock' : '/api/student';
     try {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
-      await fetch('/api/student/logout', { method: 'POST', headers, credentials: 'include' });
+      await fetch(`${apiBase}/logout`, { method: 'POST', headers, credentials: 'include' });
     } catch {
       // ignore network error during logout
     }
@@ -530,20 +784,37 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       activeChallenge: null,
       activeChallengeOutcome: null,
       activeChallengeAttempts: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      overdriveActive: false,
       settingsOpen: false,
       accessibilityOpen: false,
       controlsOpen: false,
       rulesOpen: false,
       journalOpen: false,
+      activeStoryBeat: null,
+      activeGateMinigame: null,
+      batteryRechargeNotice: null,
+      worldAnomalyPulse: null,
       screen: 'TITLE',
     });
   },
 
   setJournalOpen: (journalOpen) => set({ journalOpen }),
+  openJournalTab: (journalTab) => set({ journalOpen: true, journalTab }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setControlsOpen: (controlsOpen) => set({ controlsOpen }),
   setRulesOpen: (rulesOpen) => set({ rulesOpen }),
   setAccessibilityOpen: (accessibilityOpen) => set({ accessibilityOpen }),
+  dismissStoryBeat: () => set({ activeStoryBeat: null }),
+  triggerWorldAnomalyPulse: (type, id) =>
+    set({
+      worldAnomalyPulse: {
+        id: id ?? `${type}_${Date.now()}`,
+        type,
+        ts: Date.now(),
+      },
+    }),
 
   showToast: (toastBanner) => {
     set({ toastBanner });

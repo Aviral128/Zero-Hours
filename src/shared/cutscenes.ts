@@ -75,6 +75,45 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
       },
     ],
   },
+  CS01B: {
+    id: 'CS01B',
+    chapterNumber: 1,
+    title: 'SIGNAL IN THE CONDUIT',
+    subtitle: 'ENGINEERING WING — MID-SECTOR INTERCEPT',
+    durationSec: 20,
+    audioMood: 'INTERFERENCE',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 5,
+        speaker: 'TEMI',
+        text: 'Power is flowing back through Sector 01, Operator! Wait—my diagnostic log just caught an unknown voice on the backup wire.',
+        visualCue: 'TEMI_GLITCH',
+      },
+      {
+        atSec: 5,
+        durationSec: 5,
+        speaker: 'ECHO',
+        text: 'Not bad for a warm-up. Someone locked these doors at 02:14 for a reason—let us see if you can reach the lift.',
+        visualCue: 'CORRUPT_STATIC',
+      },
+      {
+        atSec: 10,
+        durationSec: 5,
+        speaker: 'TEMI',
+        text: 'That voice came from deeper inside the facility! Finish the Power Station and breach the Sector 01 Gate.',
+        visualCue: 'TEMI_MATERIALIZE',
+      },
+      {
+        atSec: 15,
+        durationSec: 5,
+        speaker: 'TITLE',
+        text: 'CONDUIT ALERT — HALFWAY THROUGH SECTOR 01',
+        subtext: 'RESTORE THE FINAL 10 STATIONS TO REACH THE GATE-BREAKER',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
   CS02: {
     id: 'CS02',
     chapterNumber: 2,
@@ -142,6 +181,45 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
       },
     ],
   },
+  CS02B: {
+    id: 'CS02B',
+    chapterNumber: 2,
+    title: 'THE STOLEN CREDENTIAL',
+    subtitle: 'COMMUNICATIONS LAB — MID-SECTOR TRACE',
+    durationSec: 20,
+    audioMood: 'INTERFERENCE',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 5,
+        speaker: 'TEMI',
+        text: 'I traced ECHO’s radio packet, Operator! It was signed with Chief Scientist Dr. Mira Sen’s private encryption key.',
+        visualCue: 'TEMI_ECHO_DUEL',
+      },
+      {
+        atSec: 5,
+        durationSec: 5,
+        speaker: 'ECHO',
+        text: 'Sharp eyes. Ask yourself why Dr. Sen trusted me with her master key instead of leaving it with TEMI.',
+        visualCue: 'ECHO_APPEAR',
+      },
+      {
+        atSec: 10,
+        durationSec: 5,
+        speaker: 'TEMI',
+        text: 'Do not listen to ECHO’s riddles! Clear the remaining relay dishes so we can crack open the Comms Vault.',
+        visualCue: 'TEMI_MATERIALIZE',
+      },
+      {
+        atSec: 15,
+        durationSec: 5,
+        speaker: 'TITLE',
+        text: 'SIGNAL LOCKED — COMMS VAULT AHEAD',
+        subtext: 'COMPLETE SECTOR 02 TO TRIGGER THE KEYCARD GATE-BREAKER',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
   CS03: {
     id: 'CS03',
     chapterNumber: 3,
@@ -198,6 +276,45 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         speaker: 'TITLE',
         text: 'CHAPTER THREE — THE MISSING SCIENTIST',
         subtext: 'SECTOR 03 · RESEARCH ARCHIVES',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
+  CS03B: {
+    id: 'CS03B',
+    chapterNumber: 3,
+    title: 'FILE M-04 DECRYPTED',
+    subtitle: 'RESEARCH ARCHIVES — MID-SECTOR DISCOVERY',
+    durationSec: 20,
+    audioMood: 'ARCHIVE',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 5,
+        speaker: 'MIRA',
+        text: '[Encrypted Audio] Log M-04: TEMI’s memory lock is temporary. Once the Archives come online, the full truth will surface.',
+        visualCue: 'MIRA_TRANSMISSION',
+      },
+      {
+        atSec: 5,
+        durationSec: 5,
+        speaker: 'TEMI',
+        text: 'My neural cache is waking up, Operator! I remember bright spinning rings... and Dr. Sen smiling before the lockdown.',
+        visualCue: 'TEMI_GLITCH',
+      },
+      {
+        atSec: 10,
+        durationSec: 5,
+        speaker: 'ECHO',
+        text: 'Almost there. Finish the Archive Wing and face my laser defense grid at the Temporal Gate.',
+        visualCue: 'ECHO_APPEAR',
+      },
+      {
+        atSec: 15,
+        durationSec: 5,
+        speaker: 'TITLE',
+        text: 'ARCHIVE DECRYPTED — TEMPORAL GATE AHEAD',
+        subtext: 'COMPLETE SECTOR 03 TO BREACH THE SHIELD DEFENSE GATE',
         visualCue: 'CHAPTER_TITLE',
       },
     ],
@@ -265,6 +382,45 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         speaker: 'TITLE',
         text: 'CHAPTER FOUR — THE PARADOX',
         subtext: 'SECTOR 04 · TEMPORAL SECTOR',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
+  CS04B: {
+    id: 'CS04B',
+    chapterNumber: 4,
+    title: 'CORE RESONANCE RISING',
+    subtitle: 'TEMPORAL SECTOR — FINAL APPROACH',
+    durationSec: 20,
+    audioMood: 'PARADOX',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 5,
+        speaker: 'SYSTEM',
+        text: 'Temporal bridge power hits 75%. Deep below the floor, the Central Chronosphere rings begin to hum.',
+        visualCue: 'TEMPORAL_RING_CHAMBER',
+      },
+      {
+        atSec: 5,
+        durationSec: 5,
+        speaker: 'ECHO',
+        text: 'Impressive persistence, Operator. Only the fastest thinkers make it past the Temporal Sector with time to spare.',
+        visualCue: 'ECHO_APPEAR',
+      },
+      {
+        atSec: 10,
+        durationSec: 5,
+        speaker: 'TEMI',
+        text: 'Ten more stations and one final Overdrive Gate stand between us and the Central Chronosphere Chamber. Let’s go!',
+        visualCue: 'TEMI_MATERIALIZE',
+      },
+      {
+        atSec: 15,
+        durationSec: 5,
+        speaker: 'TITLE',
+        text: 'CORE APPROACH — ZERO HOUR NEAR',
+        subtext: 'FINISH SECTOR 04 TO FACE THE FINAL OVERDRIVE GATE',
         visualCue: 'CHAPTER_TITLE',
       },
     ],
@@ -391,14 +547,140 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         durationSec: 8,
         speaker: 'TITLE',
         text: 'PROJECT ZERO — PHASE TWO ACTIVATED',
-        subtext: 'NINE LABS · SEVENTY-TWO STUDENTS · THE REAL EXPERIMENT STARTS NOW.',
+        subtext: 'TWO BATCHES · TOP 20 QUALIFIERS (10 BOYS · 10 GIRLS) · THE REAL EXPERIMENT STARTS NOW.',
+        visualCue: 'PHASE_TWO_REVEAL',
+      },
+    ],
+  },
+  MCS01: {
+    id: 'MCS01',
+    chapterNumber: 1,
+    title: 'MOCK ARENA BRIEFING',
+    subtitle: 'ROUND 2 SIMULATION DECK — 20 PRACTICE STATIONS',
+    durationSec: 9,
+    audioMood: 'AWAKENING',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 3,
+        speaker: 'TEMI',
+        text: 'Welcome to Mock Round 2, Operator! This upgraded 20-station simulation sharpens your skills for the official 100-station competition.',
+        visualCue: 'TEMI_MATERIALIZE',
+      },
+      {
+        atSec: 3,
+        durationSec: 3,
+        speaker: 'TEMI',
+        text: 'Explore four practice chambers, clear all 12 puzzle engines, and collect three Mock Fragments for the final Simulation Ring at M20.',
+        visualCue: 'LAB_PAN',
+      },
+      {
+        atSec: 6,
+        durationSec: 3,
+        speaker: 'TITLE',
+        text: 'CHRONOSPHERE — MOCK PRACTICE ROUND 2',
+        subtext: '4 CHAMBERS · 20 STATIONS · GATE-BREAKER MINIGAMES ACTIVE',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
+  MCS01B: {
+    id: 'MCS01B',
+    chapterNumber: 1,
+    title: 'ECHO SIMULATION INTRUSION',
+    subtitle: 'MOCK ARENA — MID-RUN TWIST',
+    durationSec: 9,
+    audioMood: 'INTERFERENCE',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 3.5,
+        speaker: 'ECHO',
+        text: 'Halfway through the Mock Deck, Operator? Let us see if your reflexes survive my keycard and shield gates ahead.',
+        visualCue: 'ECHO_APPEAR',
+      },
+      {
+        atSec: 3.5,
+        durationSec: 3,
+        speaker: 'TEMI',
+        text: 'Stay sharp! Every Gate-Breaker you clear recharges your System Battery and stacks bonus points!',
+        visualCue: 'TEMI_MATERIALIZE',
+      },
+      {
+        atSec: 6.5,
+        durationSec: 2.5,
+        speaker: 'TITLE',
+        text: 'HALFWAY CHECKPOINT — CHAMBERS 03 & 04 AHEAD',
+        subtext: 'BREACH THE NEXT GATE TO RECHARGE BATTERY + EARN BONUS',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
+  MCS02A: {
+    id: 'MCS02A',
+    chapterNumber: 1,
+    title: 'SIMULATION RING UNLOCKED',
+    subtitle: 'MOCK ARENA — FINAL CHAMBER APPROACH',
+    durationSec: 7.5,
+    audioMood: 'ZERO_HOUR',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 4,
+        speaker: 'TEMI',
+        text: 'Chamber 04 is live, Operator! Breach the Shield Reflex Gate and combine your three Mock Fragments at Station M20.',
+        visualCue: 'CHRONOSPHERE_CHAMBER',
+      },
+      {
+        atSec: 4,
+        durationSec: 3.5,
+        speaker: 'TITLE',
+        text: 'FINAL MOCK CHAMBER — RING PROTOCOL READY',
+        subtext: '5 STATIONS REMAINING · FINISH STRONG',
+        visualCue: 'CHAPTER_TITLE',
+      },
+    ],
+  },
+  MCS02: {
+    id: 'MCS02',
+    chapterNumber: 1,
+    title: 'MOCK SIMULATION COMPLETE',
+    subtitle: 'ROUND 2 TELEMETRY VERIFIED',
+    durationSec: 7,
+    audioMood: 'REVELATION',
+    beats: [
+      {
+        atSec: 0,
+        durationSec: 3.5,
+        speaker: 'TEMI',
+        text: 'Simulation complete, Operator! All 20 practice stations, Gate-Breakers, and the Mock Ring have been verified.',
+        visualCue: 'RING_ACTIVATE',
+      },
+      {
+        atSec: 3.5,
+        durationSec: 3.5,
+        speaker: 'TITLE',
+        text: 'MOCK ARENA COMPLETE',
+        subtext: 'YOUR PRACTICE SCORE, BONUS & TIME ARE LOGGED · READY FOR REAL ZERO HOUR',
         visualCue: 'PHASE_TWO_REVEAL',
       },
     ],
   },
 };
 
-export const CUTSCENE_SEQUENCE: CutsceneDef['id'][] = ['CS01', 'CS02', 'CS03', 'CS04', 'CS05', 'CS06'];
+export const CUTSCENE_SEQUENCE: CutsceneDef['id'][] = [
+  'CS01',
+  'CS01B',
+  'CS02',
+  'CS02B',
+  'CS03',
+  'CS03B',
+  'CS04',
+  'CS04B',
+  'CS05',
+  'CS06',
+];
+export const MOCK_CUTSCENE_SEQUENCE: CutsceneDef['id'][] = ['MCS01', 'MCS01B', 'MCS02A', 'MCS02'];
 
 export function getCutsceneForChapterStart(chapterNumber: number): CutsceneDef['id'] {
   const map: Record<number, CutsceneDef['id']> = {
@@ -409,6 +691,21 @@ export function getCutsceneForChapterStart(chapterNumber: number): CutsceneDef['
     5: 'CS05',
   };
   return map[chapterNumber] || 'CS01';
+}
+
+export function getMidCutsceneForObstacle(obstacleNumber: number, isMock: boolean): CutsceneDef['id'] | null {
+  if (isMock) {
+    if (obstacleNumber === 2) return 'MCS01B';
+    if (obstacleNumber === 3) return 'MCS02A';
+    return null;
+  }
+  const realMap: Record<number, CutsceneDef['id']> = {
+    2: 'CS01B',
+    6: 'CS02B',
+    10: 'CS03B',
+    14: 'CS04B',
+  };
+  return realMap[obstacleNumber] ?? null;
 }
 
 /**

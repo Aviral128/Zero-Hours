@@ -202,6 +202,7 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
         </button>
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting}
           onClick={handleVerify}
           className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-50 transition-colors"
@@ -276,6 +277,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting || !selectedSingle}
             onClick={handleSubmit}
             className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -324,6 +326,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting || selectedMulti.length === 0}
             onClick={handleSubmit}
             className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -374,6 +377,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
         </div>
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || keypadValue.length !== digits}
           onClick={handleSubmit}
           className="w-full py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -421,6 +425,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting || Object.keys(assignments).length < chambers.length}
             onClick={handleSubmit}
             className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -485,6 +490,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || !ringParts.section1 || !ringParts.section2 || !ringParts.section3}
           onClick={handleSubmit}
           className="px-6 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -761,6 +767,7 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
         <div className="flex justify-end">
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting}
             onClick={async () => {
               setSubmitting(true);
@@ -875,6 +882,7 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting}
           onClick={async () => {
             setSubmitting(true);

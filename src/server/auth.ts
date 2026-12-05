@@ -172,6 +172,7 @@ export interface StudentAuthRequest extends Request {
     studentId: number;
     batchId: number;
     batchStatus: string;
+    batchQuestionSet: number;
     competitionId: string;
     fullName: string;
     className: string;
@@ -391,6 +392,7 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
       isActive: students.isActive,
       batchStatus: batches.status,
       batchDeadlineAt: batches.deadlineAt,
+      batchQuestionSet: batches.questionSet,
     })
     .from(sessions)
     .innerJoin(students, eq(sessions.studentId, students.id))
@@ -436,6 +438,7 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
       studentId: row.studentId,
       batchId: row.batchId,
       batchStatus: row.batchStatus,
+      batchQuestionSet: row.batchQuestionSet ?? 1,
       competitionId: row.competitionId,
       fullName: row.fullName,
       className: row.className,
@@ -615,7 +618,7 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
 export function requireSuperAdmin(req: AdminAuthRequest, res: Response, next: NextFunction) {
   if (!req.adminUser || req.adminUser.role !== 'SUPER_ADMIN') {
     return res.status(403).json({
-      error: 'Super Admin clearance required for this operation.',
+      error: 'S Admin clearance required for this operation.',
     });
   }
   return next();

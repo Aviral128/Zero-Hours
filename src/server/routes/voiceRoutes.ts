@@ -212,8 +212,8 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-// Bounded concurrency pool (6 parallel Edge Neural WebSockets) so cutscenes & 600-student batches stay fast
-const MAX_CONCURRENT_SYNTH = 6;
+// Bounded concurrency pool (3 parallel Edge Neural WebSockets) to avoid upstream burst disconnects while keeping cutscenes fast
+const MAX_CONCURRENT_SYNTH = 3;
 let activeSynthCount = 0;
 const synthWaitQueue: Array<() => void> = [];
 
@@ -286,14 +286,13 @@ async function synthesizeIndianVoice(speaker: VoiceSpeaker, text: string): Promi
       });
       return { buffer: mp3, contentType: 'audio/mpeg', provider: 'edge-neural-en-in' };
     } catch (edgeErr) {
-      console.warn(
-        `Edge Neural TTS failed for ${speaker} (${edgeErr instanceof Error ? edgeErr.message : String(edgeErr)}), trying backup...`,
-      );
       try {
         return await synthesizeWithGeminiBackup(speaker, text);
-      } catch {
+      } catch (backupErr) {
+        const edgeMsg = edgeErr instanceof Error ? edgeErr.message : String(edgeErr);
+        const backupMsg = backupErr instanceof Error ? backupErr.message : String(backupErr);
         const err = new Error(
-          edgeErr instanceof Error ? edgeErr.message : 'Indian neural voice synthesis failed.',
+          `Indian neural voice synthesis failed (${edgeMsg}; backup: ${backupMsg})`,
         ) as Error & { statusCode?: number };
         err.statusCode = 502;
         throw err;

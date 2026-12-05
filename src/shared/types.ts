@@ -21,7 +21,10 @@ export type SectorId =
   | 'SECTOR_2_COMMS'
   | 'SECTOR_3_ARCHIVES'
   | 'SECTOR_4_TEMPORAL'
-  | 'SECTOR_5_CHRONOSPHERE';
+  | 'SECTOR_5_CHRONOSPHERE'
+  | 'MOCK_TRAINING_SECTOR';
+
+export type GameMode = 'REAL' | 'MOCK';
 
 export type BatchStatus = 'DRAFT' | 'LOGIN_OPEN' | 'LOCKED' | 'RUNNING' | 'CLOSED';
 
@@ -31,11 +34,22 @@ export const TOTAL_CHALLENGES = 100;
 export const CHALLENGES_PER_OBSTACLE = 5;
 export const CHALLENGES_PER_CHAPTER = 20;
 
+export const MOCK_TOTAL_CHALLENGES = 20;
+export const MOCK_OBSTACLES_COUNT = 4;
+export const MOCK_DEFAULT_DURATION_MINUTES = 180; // Personal 3-hour battery window matching Real Arena
+
 export const MAX_TOTAL_STUDENTS = 500;
 export const MAX_COMPETITION_BATCHES = 2;
 export const QUALIFIERS_PER_BATCH = 10;
 export const TOTAL_QUALIFIER_TARGET = MAX_COMPETITION_BATCHES * QUALIFIERS_PER_BATCH; // 20 (10 Boys + 10 Girls)
 export const DEFAULT_BATCH_DURATION_MINUTES = 180; // 3 hours per batch
+
+export interface SystemModeSnapshot {
+  mode: GameMode;
+  updatedAt: string | null;
+  realChallengeCount: number;
+  mockChallengeCount: number;
+}
 
 export type VoiceMode = 'NATURAL' | 'COMMS' | 'OFF';
 
@@ -114,8 +128,38 @@ export interface CutsceneBeat {
   subtext?: string;
 }
 
+export type GateMinigameType =
+  | 'REACTOR_STABILIZER'
+  | 'KEYCARD_FREQUENCY'
+  | 'LASER_SHIELD_DODGE';
+
+export interface GateMinigameCompletionRecord {
+  gateId: string;
+  minigameType: GateMinigameType;
+  clearedCleanly: boolean;
+  usedOverride: boolean;
+  attempts: number;
+  bonusPoints: number;
+  batteryBoostPct: number;
+  completedAt: string;
+}
+
 export interface CutsceneDef {
-  id: 'CS01' | 'CS02' | 'CS03' | 'CS04' | 'CS05' | 'CS06';
+  id:
+    | 'CS01'
+    | 'CS01B'
+    | 'CS02'
+    | 'CS02B'
+    | 'CS03'
+    | 'CS03B'
+    | 'CS04'
+    | 'CS04B'
+    | 'CS05'
+    | 'CS06'
+    | 'MCS01'
+    | 'MCS01B'
+    | 'MCS02A'
+    | 'MCS02';
   chapterNumber: number;
   title: string;
   subtitle: string;
@@ -130,6 +174,7 @@ export interface BatchSnapshot {
   name: string;
   status: BatchStatus;
   durationMinutes: number;
+  questionSet?: number;
   loginOpenedAt: string | null;
   startedAt: string | null;
   deadlineAt: string | null;
@@ -158,6 +203,9 @@ export interface StudentProgressSnapshot {
   startedPlayingAt: string | null;
   accumulatedElapsedMs?: number;
   activeTimerStartedAt?: string | null;
+  completedGateMinigames?: GateMinigameCompletionRecord[];
+  minigameBonusPoints?: number;
+  batteryBonusMs?: number;
   completedGameAt: string | null;
   activeCutsceneId: CutsceneDef['id'] | null;
   activeCutsceneStartedAt: string | null;
@@ -178,6 +226,8 @@ export type ProctorViolationReason =
   | 'DEVTOOLS_ATTEMPT';
 
 export interface StudentSessionBootstrap {
+  mode?: GameMode;
+  totalChallenges?: number;
   student: {
     id: number;
     competitionId: string;
@@ -193,6 +243,7 @@ export interface StudentSessionBootstrap {
     completedChallenges: number;
     correctChallenges: number;
     incorrectChallenges: number;
+    minigameBonusPoints?: number;
     officialElapsedMs: number;
     status: string;
     recordedAt: string;

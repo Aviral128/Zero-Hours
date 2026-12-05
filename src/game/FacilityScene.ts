@@ -1,13 +1,21 @@
 import Phaser from 'phaser';
 import type { ChallengeOutcome, GraphicsPreset, SectorMapDef } from '../shared/types.ts';
 import type { TemiMood } from '../shared/temiExpressions.ts';
-import type { VfxEvent } from '../store/gameStore.ts';
+import type { VfxEvent, WorldAnomalyPulse } from '../store/gameStore.ts';
 import { soundEngine } from '../audio/soundEngine.ts';
-import { ensureRealisticCharacterTextures } from './RealisticModels.ts';
+import { getGateForChapterTransition, getMockGateForObstacle } from '../shared/gateMinigames.ts';
+import {
+  ensureRealisticCharacterTextures,
+  OPERATOR_SCALE,
+  OPERATOR_WALK_FRAMES,
+  TEMI_FACE_OFFSET_Y,
+  TEMI_SCALE,
+} from './RealisticModels.ts';
 
 export interface FacilitySceneCallbacks {
   onInteractChallenge: (challengeId: string) => void;
   onUseElevator: (targetChapter: number) => void;
+  onInteractGateMinigame?: (gateId: string) => void;
   onCheckpoint: (x: number, y: number, roomId?: string) => void;
   onOpenSettings: () => void;
   onNearbyPromptChange: (prompt: string | null) => void;
@@ -22,9 +30,11 @@ export interface FacilityDynamicState {
   challengeOutcomes: Record<string, ChallengeOutcome>;
   completedObstacles: number[];
   completedChapters: number[];
+  completedGateMinigames: string[];
   graphicsPreset: GraphicsPreset;
   inputLocked: boolean;
   lastVfxEvent: VfxEvent | null;
+  worldAnomalyPulse?: WorldAnomalyPulse | null;
   temiMood?: TemiMood;
 }
 
@@ -32,6 +42,7 @@ interface StationBadgeVisual {
   indicator: Phaser.GameObjects.Arc;
   ring: Phaser.GameObjects.Arc;
   screenGfx: Phaser.GameObjects.Graphics;
+  holoBeam: Phaser.GameObjects.Image;
   statusTag: Phaser.GameObjects.Text;
   x: number;
   y: number;
@@ -57,6 +68,56 @@ interface ShockwaveRing {
   maxRadius: number;
 }
 
+interface SecurityCameraVisual {
+  cone: Phaser.GameObjects.Image;
+  led: Phaser.GameObjects.Arc;
+  baseAngle: number;
+  sweepAmp: number;
+  speed: number;
+  phase: number;
+}
+
+interface SteamVentSource {
+  x: number;
+  y: number;
+  dirX: number;
+  dirY: number;
+  nextEmitAt: number;
+  intervalMs: number;
+}
+
+interface SteamPuffParticle {
+  sprite: Phaser.GameObjects.Image;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  startScale: number;
+  endScale: number;
+  maxAlpha: number;
+}
+
+interface ServerLedBank {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  seed: number;
+}
+
+interface ConduitCurvePulse {
+  curve: Phaser.Curves.QuadraticBezier;
+  challengeId: string;
+  phase: number;
+  speed: number;
+}
+
+interface AfterimageGhost {
+  sprite: Phaser.GameObjects.Image;
+  life: number;
+  maxLife: number;
+}
+
 export class FacilityScene extends Phaser.Scene {
   private callbacks!: FacilitySceneCallbacks;
   private state!: FacilityDynamicState;
@@ -70,18 +131,24 @@ export class FacilityScene extends Phaser.Scene {
   private facing: 'N' | 'S' | 'E' | 'W' = 'S';
   private facingAngle = Math.PI / 2;
   private lastFootDustAt = 0;
+  private lastAfterimageAt = 0;
+  private lastTemiThrusterAt = 0;
 
   // Floating Expressive Realistic TEMI Android Companion
   private temiContainer!: Phaser.GameObjects.Container;
   private temiChassisContainer!: Phaser.GameObjects.Container;
   private temiSprite!: Phaser.GameObjects.Image;
+  private temiWingLeft!: Phaser.GameObjects.Image;
+  private temiWingRight!: Phaser.GameObjects.Image;
   private temiFaceGfx!: Phaser.GameObjects.Graphics;
+  private temiScanGfx!: Phaser.GameObjects.Graphics;
   private temiFloorPool!: Phaser.GameObjects.Image;
   private temiShadow!: Phaser.GameObjects.Image;
   private temiEmoteTag!: Phaser.GameObjects.Text;
   private temiLastMood: TemiMood = 'CALM';
   private temiOverrideMood: TemiMood | null = null;
   private temiMoodUntil = 0;
+  private temiVelX = 0;
 
   private keys!: {
     w: Phaser.Input.Keyboard.Key;
@@ -105,6 +172,7 @@ export class FacilityScene extends Phaser.Scene {
   private pendingInteract:
     | { type: 'CHALLENGE'; id: string; x: number; y: number }
     | { type: 'ELEVATOR'; targetChapter: number; x: number; y: number }
+    | { type: 'GATE_MINIGAME'; gateId: string; x: number; y: number }
     | null = null;
   private moveMarkerRing?: Phaser.GameObjects.Arc;
   private moveMarkerDot?: Phaser.GameObjects.Arc;
@@ -121,6 +189,8 @@ export class FacilityScene extends Phaser.Scene {
       rightPanel: Phaser.GameObjects.Container;
       statusText: Phaser.GameObjects.Text;
       open: boolean;
+      readyGateId: string | null;
+      readyGateTitle: string | null;
       orientation: 'H' | 'V';
       width: number;
       height: number;
@@ -144,6 +214,15 @@ export class FacilityScene extends Phaser.Scene {
   private floorTurbines: AnimatedFloorTurbine[] = [];
   private holoPropOrbs: HoloPropOrb[] = [];
   private shockwaves: ShockwaveRing[] = [];
+  private ceilingLights: Array<{ img: Phaser.GameObjects.Image; baseAlpha: number; phase: number }> = [];
+  private securityCams: SecurityCameraVisual[] = [];
+  private steamVents: SteamVentSource[] = [];
+  private steamPuffs: SteamPuffParticle[] = [];
+  private serverLedBanks: ServerLedBank[] = [];
+  private serverLedGfx?: Phaser.GameObjects.Graphics;
+  private conduitPulses: ConduitCurvePulse[] = [];
+  private conduitPulseGfx?: Phaser.GameObjects.Graphics;
+  private afterimages: AfterimageGhost[] = [];
   private ambientParticles: Array<{ dot: Phaser.GameObjects.Arc; vx: number; vy: number; baseAlpha: number }> = [];
   private vfxBursts: Array<{ dot: Phaser.GameObjects.Arc; vx: number; vy: number; life: number; maxLife: number }> = [];
   private parallaxBg?: Phaser.GameObjects.TileSprite;
@@ -154,13 +233,36 @@ export class FacilityScene extends Phaser.Scene {
   private lastReportedRoom = '';
   private lastPrompt: string | null = null;
   private lastHandledVfxTs = 0;
+  private lastHandledAnomalyTs = 0;
+  private anomalyTintUntil = 0;
+  private anomalyTintColor = 0xff2a5f;
+  private anomalyTintActive = false;
+  private sectorAccentColor = 0x00f0ff;
   private nearestTarget:
     | { type: 'CHALLENGE'; id: string; label: string; x: number; y: number }
     | { type: 'ELEVATOR'; targetChapter: number; label: string; x: number; y: number }
+    | { type: 'GATE_MINIGAME'; gateId: string; label: string; x: number; y: number }
     | null = null;
 
   constructor() {
     super('FacilityScene');
+  }
+
+  private getDoorStatus(
+    door: { unlockAfterObstacle: number },
+    state: FacilityDynamicState
+  ): { open: boolean; readyGateId: string | null; readyGateTitle: string | null } {
+    const obsDone = state.completedObstacles.includes(door.unlockAfterObstacle);
+    if (!obsDone) {
+      return { open: false, readyGateId: null, readyGateTitle: null };
+    }
+    if (state.map.sectorId === 'MOCK_TRAINING_SECTOR') {
+      const mockGate = getMockGateForObstacle(door.unlockAfterObstacle);
+      if (mockGate && !state.completedGateMinigames.includes(mockGate.id)) {
+        return { open: false, readyGateId: mockGate.id, readyGateTitle: mockGate.title };
+      }
+    }
+    return { open: true, readyGateId: null, readyGateTitle: null };
   }
 
   initData(state: FacilityDynamicState, callbacks: FacilitySceneCallbacks) {
@@ -232,32 +334,39 @@ export class FacilityScene extends Phaser.Scene {
    * (ZERO boxy square cube tiles!) so every chamber feels sculpted & realistic.
    */
   private ensureNonCubeTextures() {
-    // 1. LAB: Smooth dark slate architectural terrazzo with subtle radial sheen & diagonal brushed grain
+    // 1. LAB: Polished Aerospace Slate Terrazzo with Brushed Metal Micro-Grain & Recessed Alloy Inlays
     if (!this.textures.exists('deck_LAB')) {
       const w = 160;
       const h = 160;
       const tex = this.textures.createCanvas('deck_LAB', w, h);
       if (tex) {
         const ctx = tex.getContext();
-        const grad = ctx.createRadialGradient(80, 80, 10, 80, 80, 118);
-        grad.addColorStop(0, '#142238');
-        grad.addColorStop(0.65, '#0e192b');
-        grad.addColorStop(1, '#09111f');
+        const grad = ctx.createRadialGradient(80, 80, 8, 80, 80, 120);
+        grad.addColorStop(0, '#182A44');
+        grad.addColorStop(0.58, '#101D32');
+        grad.addColorStop(1, '#091120');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Diagonal micro-brushed metallic weave (not square boxes)
-        ctx.strokeStyle = 'rgba(130, 195, 255, 0.032)';
+        // Fine realistic brushed titanium grain + subtle sheen streak
+        ctx.strokeStyle = 'rgba(150, 210, 255, 0.042)';
         ctx.lineWidth = 1;
-        for (let i = -h; i < w + h; i += 14) {
+        for (let i = -h; i < w + h; i += 10) {
           ctx.beginPath();
           ctx.moveTo(i, 0);
           ctx.lineTo(i + h, h);
           ctx.stroke();
         }
-        // Soft curved acoustic arc inlays
-        ctx.strokeStyle = 'rgba(60, 224, 255, 0.06)';
-        ctx.lineWidth = 1.2;
+        const sheen = ctx.createLinearGradient(0, 0, w, h);
+        sheen.addColorStop(0, 'rgba(200, 240, 255, 0.05)');
+        sheen.addColorStop(0.5, 'rgba(200, 240, 255, 0)');
+        sheen.addColorStop(1, 'rgba(0, 240, 255, 0.04)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft curved acoustic arc inlays & recessed fastener rivets
+        ctx.strokeStyle = 'rgba(60, 224, 255, 0.085)';
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.arc(80, 80, 56, 0, Math.PI * 2);
         ctx.stroke();
@@ -268,11 +377,24 @@ export class FacilityScene extends Phaser.Scene {
         ctx.arc(w, h, 56, Math.PI, Math.PI * 1.5);
         ctx.stroke();
 
+        // Recessed micro-bolts along arc junctions
+        ctx.fillStyle = 'rgba(130, 195, 245, 0.18)';
+        for (const [bx, by] of [
+          [24, 80],
+          [136, 80],
+          [80, 24],
+          [80, 136],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(bx, by, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         // Subtle stone/alloy speckles
-        ctx.fillStyle = 'rgba(180, 220, 255, 0.035)';
-        for (let i = 0; i < 42; i++) {
-          const sx = ((i * 53 + 17) % w);
-          const sy = ((i * 97 + 29) % h);
+        ctx.fillStyle = 'rgba(190, 230, 255, 0.045)';
+        for (let i = 0; i < 48; i++) {
+          const sx = (i * 53 + 17) % w;
+          const sy = (i * 97 + 29) % h;
           ctx.beginPath();
           ctx.arc(sx, sy, (i % 2) + 0.8, 0, Math.PI * 2);
           ctx.fill();
@@ -281,7 +403,7 @@ export class FacilityScene extends Phaser.Scene {
       }
     }
 
-    // 2. STEEL: Seamless Hexagonal Honeycomb Aerospace Decking (zero cubes!)
+    // 2. STEEL: Beveled 3D Hexagonal Honeycomb Aerospace Decking with Metallic Rim Highlights
     if (!this.textures.exists('deck_STEEL')) {
       const r = 26;
       const dx = r * 1.5;
@@ -291,7 +413,7 @@ export class FacilityScene extends Phaser.Scene {
       const tex = this.textures.createCanvas('deck_STEEL', w, h);
       if (tex) {
         const ctx = tex.getContext();
-        ctx.fillStyle = '#0c1524';
+        ctx.fillStyle = '#09111E';
         ctx.fillRect(0, 0, w, h);
 
         const drawHex = (cx: number, cy: number) => {
@@ -305,17 +427,24 @@ export class FacilityScene extends Phaser.Scene {
           }
           ctx.closePath();
           const hg = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-          hg.addColorStop(0, '#16253c');
-          hg.addColorStop(0.55, '#101c2f');
-          hg.addColorStop(1, '#09101d');
+          hg.addColorStop(0, '#1D304D');
+          hg.addColorStop(0.45, '#122138');
+          hg.addColorStop(1, '#080F1C');
           ctx.fillStyle = hg;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(62, 114, 175, 0.24)';
-          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = 'rgba(84, 148, 215, 0.3)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Inner recessed metallic bevel ring
+          ctx.strokeStyle = 'rgba(190, 232, 255, 0.08)';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
           ctx.stroke();
 
           // Tiny central hex core dimple
-          ctx.fillStyle = 'rgba(60, 224, 255, 0.08)';
+          ctx.fillStyle = 'rgba(60, 224, 255, 0.13)';
           ctx.beginPath();
           ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
           ctx.fill();
@@ -337,7 +466,7 @@ export class FacilityScene extends Phaser.Scene {
       }
     }
 
-    // 3. GLASS: Luminous Curved Observation Glass Deck over Deep Sub-Floor Conduits
+    // 3. GLASS: Luminous Armored Observation Glass Deck over Deep Illuminated Fiber-Optic Conduits
     if (!this.textures.exists('deck_GLASS')) {
       const w = 180;
       const h = 180;
@@ -345,15 +474,25 @@ export class FacilityScene extends Phaser.Scene {
       if (tex) {
         const ctx = tex.getContext();
         const grad = ctx.createLinearGradient(0, 0, w, h);
-        grad.addColorStop(0, '#10243d');
-        grad.addColorStop(0.5, '#0c1c31');
-        grad.addColorStop(1, '#091527');
+        grad.addColorStop(0, '#132A48');
+        grad.addColorStop(0.5, '#0D2038');
+        grad.addColorStop(1, '#081527');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Sweeping sine fiber-optic conduits beneath translucent floor
-        ctx.strokeStyle = 'rgba(53, 217, 255, 0.14)';
-        ctx.lineWidth = 2;
+        // Deep sub-floor structural steel beams visible beneath glass
+        ctx.strokeStyle = 'rgba(4, 10, 20, 0.48)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, 90);
+        ctx.lineTo(w, 90);
+        ctx.moveTo(90, 0);
+        ctx.lineTo(90, h);
+        ctx.stroke();
+
+        // Sweeping luminous fiber-optic conduits beneath translucent floor
+        ctx.strokeStyle = 'rgba(53, 225, 255, 0.2)';
+        ctx.lineWidth = 2.2;
         for (const yOff of [45, 135]) {
           ctx.beginPath();
           for (let x = 0; x <= w; x += 6) {
@@ -364,30 +503,41 @@ export class FacilityScene extends Phaser.Scene {
           ctx.stroke();
         }
 
-        // Soft curved glass specular ribbons
-        ctx.strokeStyle = 'rgba(180, 240, 255, 0.05)';
-        ctx.lineWidth = 10;
+        // Crisp curved glass specular reflection ribbons
+        ctx.strokeStyle = 'rgba(200, 246, 255, 0.08)';
+        ctx.lineWidth = 11;
         ctx.beginPath();
-        ctx.moveTo(-20, 40);
-        ctx.quadraticCurveTo(90, 80, 200, 20);
+        ctx.moveTo(-20, 42);
+        ctx.quadraticCurveTo(90, 82, 200, 20);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-10, 140);
+        ctx.quadraticCurveTo(95, 118, 195, 152);
         ctx.stroke();
         tex.refresh();
       }
     }
 
-    // 4. CORRIDOR: Swept Angled Chevron Decking with Braided Cable Channels
+    // 4. CORRIDOR: Swept Angled Chevron Decking with Metallic Traction Ribs & Braided Cable Channels
     if (!this.textures.exists('deck_CORRIDOR')) {
       const w = 128;
       const h = 128;
       const tex = this.textures.createCanvas('deck_CORRIDOR', w, h);
       if (tex) {
         const ctx = tex.getContext();
-        ctx.fillStyle = '#0b1322';
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, '#091120');
+        grad.addColorStop(0.5, '#101C31');
+        grad.addColorStop(1, '#091120');
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Smooth chevron ribs (no cubes!)
-        ctx.strokeStyle = 'rgba(72, 114, 173, 0.16)';
-        ctx.lineWidth = 2;
+        // Smooth brushed metal chevron traction ribs
+        ctx.strokeStyle = 'rgba(88, 138, 204, 0.22)';
+        ctx.lineWidth = 2.4;
         for (let y = -64; y < h + 64; y += 24) {
           ctx.beginPath();
           ctx.moveTo(0, y + 18);
@@ -395,8 +545,8 @@ export class FacilityScene extends Phaser.Scene {
           ctx.lineTo(w, y + 18);
           ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(60, 224, 255, 0.05)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(60, 224, 255, 0.08)';
+        ctx.lineWidth = 1.1;
         for (let y = -64; y < h + 64; y += 24) {
           ctx.beginPath();
           ctx.moveTo(0, y + 21);
@@ -408,7 +558,7 @@ export class FacilityScene extends Phaser.Scene {
       }
     }
 
-    // 5. REACTOR: Deep Obsidian Concentric Ring Containment Deck
+    // 5. REACTOR: Deep Obsidian Concentric Ring Containment Deck with Plasma Core Glow
     if (!this.textures.exists('deck_REACTOR')) {
       const w = 180;
       const h = 180;
@@ -416,21 +566,21 @@ export class FacilityScene extends Phaser.Scene {
       if (tex) {
         const ctx = tex.getContext();
         const grad = ctx.createRadialGradient(90, 90, 8, 90, 90, 128);
-        grad.addColorStop(0, '#1c1b3c');
-        grad.addColorStop(0.55, '#12142d');
-        grad.addColorStop(1, '#090b1b');
+        grad.addColorStop(0, '#222048');
+        grad.addColorStop(0.52, '#141735');
+        grad.addColorStop(1, '#090B1C');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = 'rgba(139, 92, 246, 0.16)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.22)';
+        ctx.lineWidth = 1.6;
         for (const rad of [28, 56, 84]) {
           ctx.beginPath();
           ctx.arc(90, 90, rad, 0, Math.PI * 2);
           ctx.stroke();
         }
-        // Radial spoke ribs
-        ctx.strokeStyle = 'rgba(60, 224, 255, 0.08)';
+        // Radial containment spoke ribs + subtle plasma nodes
+        ctx.strokeStyle = 'rgba(60, 224, 255, 0.11)';
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4;
           ctx.beginPath();
@@ -571,10 +721,20 @@ export class FacilityScene extends Phaser.Scene {
     this.floorTurbines = [];
     this.holoPropOrbs = [];
     this.shockwaves = [];
+    this.ceilingLights = [];
+    this.securityCams = [];
+    this.steamVents = [];
+    this.steamPuffs = [];
+    this.serverLedBanks = [];
+    this.conduitPulses = [];
+    this.afterimages = [];
     this.ambientParticles = [];
     this.vfxBursts = [];
+    this.anomalyTintUntil = 0;
+    this.anomalyTintActive = false;
 
     const accentColor = Phaser.Display.Color.HexStringToColor(map.accentHex).color;
+    this.sectorAccentColor = accentColor;
 
     // 1. Moving Multi-Layer Subterranean Parallax Backdrop + Sector Hull Frame + Sculpted Room Decks
     const viewW = this.scale.width || 1280;
@@ -611,14 +771,50 @@ export class FacilityScene extends Phaser.Scene {
         bgGfx.fillRect(room.x, room.y, room.width, room.height);
       }
 
-      // Soft volumetric overhead lighting ellipses
-      const lightCols = Math.max(1, Math.floor(room.width / 320));
+      // Soft volumetric overhead lighting pools (gently breathing in update loop)
+      const lightCols = Math.max(1, Math.floor(room.width / 300));
       for (let lc = 0; lc < lightCols; lc++) {
         const lx = room.x + ((lc + 0.5) * room.width) / lightCols;
         const ly = room.y + room.height * 0.5;
-        this.add.ellipse(lx, ly, 310, 210, accentColor, 0.055).setDepth(2);
-        this.add.ellipse(lx, ly, 130, 88, 0xffffff, 0.028).setDepth(2);
+        const pool = this.add
+          .image(lx, ly, 'volumetric_ceiling_light')
+          .setScale(1.45, 1.08)
+          .setAlpha(0.55)
+          .setTint(accentColor)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(2.2);
+        this.ceilingLights.push({
+          img: pool,
+          baseAlpha: 0.52,
+          phase: lc * 1.4 + room.x * 0.005,
+        });
       }
+
+      // Realistic mounted corner security camera with sweeping optical scanner cone
+      const camX = room.x + 28;
+      const camY = room.y + 28;
+      const camMount = this.add.graphics().setDepth(26);
+      camMount.fillStyle(0x16243d, 1);
+      camMount.fillCircle(camX, camY, 8);
+      camMount.lineStyle(1.5, 0x4b6b9c, 0.9);
+      camMount.strokeCircle(camX, camY, 8);
+      const camLed = this.add.circle(camX + 2, camY + 2, 2.2, 0xff2a5f, 0.95).setDepth(27);
+      const scanCone = this.add
+        .image(camX, camY, 'security_scan_cone')
+        .setOrigin(0.03, 0.5)
+        .setScale(0.95, 0.78)
+        .setAlpha(0.32)
+        .setTint(accentColor)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(25);
+      this.securityCams.push({
+        cone: scanCone,
+        led: camLed,
+        baseAngle: Math.PI * 0.25,
+        sweepAmp: 0.42,
+        speed: 0.55 + (room.x % 3) * 0.12,
+        phase: room.x * 0.01 + room.y * 0.01,
+      });
 
       // Chamfered octagonal chamber perimeter inlay (replaces boxy square borders!)
       floorDetailGfx.lineStyle(2, accentColor, 0.34);
@@ -755,8 +951,9 @@ export class FacilityScene extends Phaser.Scene {
       walkwayGfx.strokeCircle(hx, hy, 18);
     }
 
-    // Sweeping curved conduit cables linking walkway to each station pad
-    walkwayGfx.lineStyle(1.6, accentColor, 0.24);
+    // Sweeping curved conduit cables linking walkway to each station pad + live data packet streams
+    walkwayGfx.lineStyle(1.6, accentColor, 0.28);
+    let conduitIdx = 0;
     for (const node of map.interactables) {
       const targetY = node.y < 480 ? 250 : 710;
       const midY = (targetY + node.y) * 0.5;
@@ -766,9 +963,17 @@ export class FacilityScene extends Phaser.Scene {
         new Phaser.Math.Vector2(node.x, node.y)
       );
       curve.draw(walkwayGfx, 14);
-      walkwayGfx.fillStyle(accentColor, 0.45);
+      walkwayGfx.fillStyle(accentColor, 0.52);
       walkwayGfx.fillCircle(node.x, targetY, 3.2);
+      this.conduitPulses.push({
+        curve,
+        challengeId: node.challengeId,
+        phase: (conduitIdx * 0.23) % 1,
+        speed: 0.36 + (conduitIdx % 4) * 0.06,
+      });
+      conduitIdx++;
     }
+    this.conduitPulseGfx = this.add.graphics().setDepth(3.6);
 
     // Dynamic live waypoint guide trail + active objective floor beacon + mouse move trail
     this.guidePathGfx = this.add.graphics().setDepth(6);
@@ -876,38 +1081,62 @@ export class FacilityScene extends Phaser.Scene {
         propGfx.lineStyle(1, 0x3ce0ff, 0.65);
         propGfx.strokeEllipse(cx, cy, p.w * 0.42, p.h * 0.36);
 
-        // Animated floating orbital hologram node above table
-        const orbGfx = this.add.graphics().setDepth(17);
+        // Upward volumetric holographic projection beam above table
+        this.add
+          .image(cx, cy - 20, 'holo_beam_cone')
+          .setScale(Math.max(0.45, p.w / 135), 0.58)
+          .setAlpha(0.58)
+          .setTint(accentColor)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(16.2);
+
+        // Animated floating orbital hologram wireframe above table
+        const orbGfx = this.add.graphics().setDepth(17.2);
         this.holoPropOrbs.push({
           gfx: orbGfx,
           cx,
           cy,
-          radius: Math.min(p.w, p.h) * 0.34,
+          radius: Math.min(p.w, p.h) * 0.36,
           phase: cx * 0.01,
         });
       } else if (p.kind === 'TANK') {
-        // Cylindrical Cryo / Bio-Containment Glass Pod
+        // Cylindrical Cryo / Bio-Containment Glass Pod + Realistic Venting Coolant Steam
         const r = Math.min(p.w, p.h) * 0.5;
         propGfx.fillStyle(0x02050c, 0.68);
         propGfx.fillEllipse(cx + 6, cy + 8, r * 2.15, r * 1.95);
-        // Heavy circular titanium base ring
+        // Subtle floor cryo glow pool
+        this.add
+          .circle(cx, cy, r * 1.38, 0x00f0ff, 0.08)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(14.2);
+        // Heavy circular titanium base ring with mounting bolts
         propGfx.fillStyle(0x172840, 1);
         propGfx.fillCircle(cx, cy, r);
-        propGfx.lineStyle(2.5, 0x3a5a87, 0.95);
+        propGfx.lineStyle(2.5, 0x426699, 0.95);
         propGfx.strokeCircle(cx, cy, r);
         // Glowing cryo fluid core
-        propGfx.fillStyle(0x0e3854, 1);
+        propGfx.fillStyle(0x0b3957, 1);
         propGfx.fillCircle(cx, cy, r * 0.78);
-        propGfx.fillStyle(0x3ce0ff, 0.28);
+        propGfx.fillStyle(0x3ce0ff, 0.32);
         propGfx.fillCircle(cx, cy, r * 0.66);
         // Curved glass dome specular highlight + bubbles
-        propGfx.fillStyle(0xc8f6ff, 0.55);
-        propGfx.fillEllipse(cx - r * 0.26, cy - r * 0.26, r * 0.44, r * 0.24);
-        propGfx.fillStyle(0x7ae8ff, 0.7);
-        propGfx.fillCircle(cx + r * 0.2, cy + r * 0.14, 2.5);
-        propGfx.fillCircle(cx - r * 0.08, cy + r * 0.26, 1.8);
-        propGfx.lineStyle(1.6, 0x3ce0ff, 0.85);
+        propGfx.fillStyle(0xd4f8ff, 0.62);
+        propGfx.fillEllipse(cx - r * 0.26, cy - r * 0.26, r * 0.46, r * 0.25);
+        propGfx.fillStyle(0x7ae8ff, 0.75);
+        propGfx.fillCircle(cx + r * 0.2, cy + r * 0.14, 2.6);
+        propGfx.fillCircle(cx - r * 0.08, cy + r * 0.26, 1.9);
+        propGfx.lineStyle(1.6, 0x3ce0ff, 0.88);
         propGfx.strokeCircle(cx, cy, r * 0.78);
+
+        // Register cryo-coolant mist vent source
+        this.steamVents.push({
+          x: cx,
+          y: cy - r * 0.35,
+          dirX: (cx % 2 === 0 ? 1 : -1) * 10,
+          dirY: -22,
+          nextEmitAt: 600 + ((cx * 17 + cy * 13) % 2400),
+          intervalMs: 2100 + ((cx * 7) % 1400),
+        });
       } else if (p.kind === 'RING_BASE') {
         const r = p.w * 0.52;
         propGfx.fillStyle(0x02040a, 0.7);
@@ -921,45 +1150,49 @@ export class FacilityScene extends Phaser.Scene {
         propGfx.fillStyle(0x3ce0ff, 0.3);
         propGfx.fillCircle(cx, cy, 10);
       } else if (p.kind === 'SERVER') {
-        // Curved / Chamfered Tapered Quantum Data Core Bank
+        // Curved / Chamfered Tapered Quantum Data Core Bank + Live Animated LED Matrix
         propGfx.fillStyle(0x02050c, 0.62);
         this.drawChamferedPolygon(propGfx, p.x + 5, p.y + 7, p.w, p.h, 12, true, false);
         propGfx.fillStyle(0x132036, 1);
         this.drawChamferedPolygon(propGfx, p.x, p.y, p.w, p.h, 12, true, false);
-        propGfx.fillStyle(0x1f3354, 1);
+        propGfx.fillStyle(0x213659, 1);
         this.drawChamferedPolygon(propGfx, p.x + 4, p.y + 4, p.w - 8, p.h * 0.42, 8, true, false);
-        propGfx.lineStyle(1.5, 0x3c5d8c, 0.9);
+        propGfx.lineStyle(1.5, 0x45699c, 0.92);
         this.drawChamferedPolygon(propGfx, p.x, p.y, p.w, p.h, 12, false, true);
-        // Glowing plasma fiber optic ribs + circular diagnostic diodes
+        // Glowing plasma fiber optic ribs
         propGfx.lineStyle(2, accentColor, 0.65);
         propGfx.lineBetween(p.x + 14, cy + 5, p.x + p.w - 14, cy + 5);
         propGfx.lineStyle(1.5, 0x8b5cf6, 0.55);
         propGfx.lineBetween(p.x + 18, cy + 12, p.x + p.w - 18, cy + 12);
-        propGfx.fillStyle(0x3ce0ff, 0.95);
-        propGfx.fillCircle(p.x + 16, p.y + 11, 2.5);
-        propGfx.fillStyle(0x4ade80, 0.95);
-        propGfx.fillCircle(p.x + 26, p.y + 11, 2.5);
-        propGfx.fillStyle(0xa78bfa, 0.95);
-        propGfx.fillCircle(p.x + 36, p.y + 11, 2.5);
+
+        this.serverLedBanks.push({
+          x: p.x,
+          y: p.y,
+          w: p.w,
+          h: p.h,
+          seed: p.x * 0.13 + p.y * 0.29,
+        });
       } else if (p.kind === 'DESK') {
-        // Curved Ergonomic Arc Lab Console (zero boxy desk!)
+        // Curved Ergonomic Arc Lab Console with Dual Glowing Monitors & Keyboard Glow
         propGfx.fillStyle(0x02050c, 0.6);
         propGfx.fillEllipse(cx + 5, cy + 8, p.w + 4, p.h + 6);
         propGfx.fillStyle(0x17263f, 1);
         propGfx.fillRoundedRect(p.x, p.y, p.w, p.h, 22);
-        propGfx.fillStyle(0x213659, 1);
+        propGfx.fillStyle(0x23395e, 1);
         propGfx.fillRoundedRect(p.x + 5, p.y + 4, p.w - 10, p.h * 0.45, 14);
-        propGfx.lineStyle(1.5, 0x3ce0ff, 0.52);
+        propGfx.lineStyle(1.5, 0x3ce0ff, 0.56);
         propGfx.strokeRoundedRect(p.x, p.y, p.w, p.h, 22);
-        // Dual angled holographic screen blades
-        propGfx.fillStyle(0x3ce0ff, 0.28);
+        // Dual angled holographic screen blades + backlit touch deck
+        propGfx.fillStyle(0x3ce0ff, 0.32);
         propGfx.fillRoundedRect(cx - 28, cy - 8, 22, 10, 4);
         propGfx.fillRoundedRect(cx + 6, cy - 8, 22, 10, 4);
-        propGfx.lineStyle(1.2, 0x3ce0ff, 0.8);
+        propGfx.lineStyle(1.2, 0x67e8f9, 0.85);
         propGfx.strokeRoundedRect(cx - 28, cy - 8, 22, 10, 4);
         propGfx.strokeRoundedRect(cx + 6, cy - 8, 22, 10, 4);
+        propGfx.fillStyle(0xa78bfa, 0.32);
+        propGfx.fillRoundedRect(cx - 14, cy + 6, 28, 5, 2.5);
       } else if (p.kind === 'CRATE') {
-        // Pressurized Octagonal Energy Capsule / Containment Drum (no square crates!)
+        // Pressurized Octagonal Energy Capsule / Containment Drum with Hazard Accent
         const rx = p.w * 0.48;
         const ry = p.h * 0.48;
         propGfx.fillStyle(0x02050c, 0.62);
@@ -968,10 +1201,13 @@ export class FacilityScene extends Phaser.Scene {
         this.drawChamferedPolygon(propGfx, p.x + 2, p.y + 2, p.w - 4, p.h - 4, 14, true, false);
         propGfx.lineStyle(1.8, 0x4b6b9c, 0.9);
         this.drawChamferedPolygon(propGfx, p.x + 2, p.y + 2, p.w - 4, p.h - 4, 14, false, true);
+        // Subtle industrial amber pressure-seal stripe
+        propGfx.lineStyle(2, 0xf59e0b, 0.6);
+        propGfx.lineBetween(p.x + 12, p.y + p.h - 7, p.x + p.w - 12, p.y + p.h - 7);
         // Circular pressure valve wheel on top
-        propGfx.lineStyle(2, 0x3ce0ff, 0.72);
-        propGfx.strokeCircle(cx, cy, Math.min(rx, ry) * 0.58);
-        propGfx.fillStyle(0x3ce0ff, 0.35);
+        propGfx.lineStyle(2, 0x3ce0ff, 0.78);
+        propGfx.strokeCircle(cx, cy, Math.min(rx, ry) * 0.56);
+        propGfx.fillStyle(0x3ce0ff, 0.4);
         propGfx.fillCircle(cx, cy, 4);
       } else {
         // Fluted Cylindrical / Octagonal Structural Energy Column (PILLAR)
@@ -980,16 +1216,17 @@ export class FacilityScene extends Phaser.Scene {
         propGfx.fillCircle(cx + 6, cy + 9, r + 3);
         propGfx.fillStyle(0x16243d, 1);
         propGfx.fillCircle(cx, cy, r);
-        propGfx.fillStyle(0x253b61, 1);
+        propGfx.fillStyle(0x284069, 1);
         propGfx.fillCircle(cx - 3, cy - 3, r * 0.76);
-        propGfx.lineStyle(2, 0x486a9e, 0.95);
+        propGfx.lineStyle(2, 0x5277b0, 0.95);
         propGfx.strokeCircle(cx, cy, r);
-        propGfx.lineStyle(1.6, accentColor, 0.75);
+        propGfx.lineStyle(1.6, accentColor, 0.78);
         propGfx.strokeCircle(cx, cy, r * 0.52);
-        propGfx.fillStyle(accentColor, 0.35);
+        propGfx.fillStyle(accentColor, 0.4);
         propGfx.fillCircle(cx, cy, 5);
       }
     }
+    this.serverLedGfx = this.add.graphics().setDepth(16.5);
 
     // Chapter 5 colossal counter-rotating Chronosphere gyro-rings
     if (map.chapterNumber === 5) {
@@ -1022,23 +1259,43 @@ export class FacilityScene extends Phaser.Scene {
       }
     }
 
-    // 4. Sculpted Hydraulic Blast Doors (Chamfered Interlocking Iris Leaves)
+    // 4. Sculpted Hydraulic Blast Doors (Chamfered Interlocking Iris Leaves + Floor Hazard Striping)
+    const doorThresholdGfx = this.add.graphics().setDepth(4.2);
     for (const door of map.doors) {
-      const isOpen = this.state.completedObstacles.includes(door.unlockAfterObstacle);
+      const doorStatus = this.getDoorStatus(door, this.state);
+      const isOpen = doorStatus.open;
+      const isGateReady = Boolean(doorStatus.readyGateId);
       const cx = door.x + door.width / 2;
       const cy = door.y + door.height / 2;
 
+      // Realistic industrial black-and-amber caution threshold zone painted on the floor beneath blast door
+      doorThresholdGfx.fillStyle(0x090f1a, 0.75);
+      doorThresholdGfx.fillRect(door.x - 6, door.y - 6, door.width + 12, door.height + 12);
+      doorThresholdGfx.lineStyle(2.5, 0xf59e0b, 0.42);
+      if (door.orientation === 'H') {
+        for (let sx = door.x - 2; sx < door.x + door.width + 2; sx += 14) {
+          doorThresholdGfx.lineBetween(sx, door.y - 4, sx + 6, door.y + 4);
+          doorThresholdGfx.lineBetween(sx, door.y + door.height - 4, sx + 6, door.y + door.height + 4);
+        }
+      } else {
+        for (let sy = door.y - 2; sy < door.y + door.height + 2; sy += 14) {
+          doorThresholdGfx.lineBetween(door.x - 4, sy, door.x + 4, sy + 6);
+          doorThresholdGfx.lineBetween(door.x + door.width - 4, sy, door.x + door.width + 4, sy + 6);
+        }
+      }
+
+      const leafColor = isOpen ? 0x3ce0ff : isGateReady ? 0xf59e0b : 0xff4d73;
       const makeLeaf = (offsetX: number, offsetY: number, leafW: number, leafH: number) => {
         const leaf = this.add.container(cx + offsetX, cy + offsetY).setDepth(18);
         const g = this.add.graphics();
         g.fillStyle(0x132036, 0.97);
         this.drawChamferedPolygon(g, -leafW / 2, -leafH / 2, leafW, leafH, 8, true, false);
-        g.fillStyle(0x223659, 1);
+        g.fillStyle(0x253b61, 1);
         g.fillRoundedRect(-leafW / 2 + 3, -leafH / 2 + 3, Math.max(4, leafW - 6), Math.max(4, Math.min(8, leafH - 6)), 4);
-        g.lineStyle(1.8, isOpen ? 0x3ce0ff : 0xff4d73, 0.9);
+        g.lineStyle(1.8, leafColor, 0.9);
         this.drawChamferedPolygon(g, -leafW / 2 + 1, -leafH / 2 + 1, leafW - 2, leafH - 2, 8, false, true);
         // Center hydraulic lock bar
-        g.lineStyle(2, isOpen ? 0x3ce0ff : 0xff4d73, 0.55);
+        g.lineStyle(2, leafColor, 0.6);
         g.lineBetween(-leafW / 2 + 6, 0, leafW / 2 - 6, 0);
         leaf.add(g);
         if (isOpen) leaf.setAlpha(0.14);
@@ -1054,11 +1311,11 @@ export class FacilityScene extends Phaser.Scene {
         : makeLeaf(0, door.height / 4 + (isOpen ? door.height * 0.38 : 0), door.width, door.height / 2);
 
       const statusText = this.add
-        .text(cx, cy, isOpen ? 'OPEN' : 'SEALED', {
+        .text(cx, cy, isOpen ? 'OPEN' : isGateReady ? 'BREACH GATE' : 'SEALED', {
           fontFamily: 'JetBrains Mono, monospace',
           fontSize: '10px',
           fontStyle: 'bold',
-          color: isOpen ? '#3CE0FF' : '#FF5C7C',
+          color: isOpen ? '#3CE0FF' : isGateReady ? '#FCD34D' : '#FF5C7C',
           backgroundColor: '#050914D8',
           padding: { x: 5, y: 2 },
         })
@@ -1071,6 +1328,8 @@ export class FacilityScene extends Phaser.Scene {
         rightPanel,
         statusText,
         open: isOpen,
+        readyGateId: doorStatus.readyGateId,
+        readyGateTitle: doorStatus.readyGateTitle,
         orientation: door.orientation,
         width: door.width,
         height: door.height,
@@ -1090,18 +1349,18 @@ export class FacilityScene extends Phaser.Scene {
 
       const stationContainer = this.add.container(node.x, node.y).setDepth(22);
 
-      // Circular recessed docking pad + curved sculpted terminal pod (zero square kiosk!)
+      // Circular recessed docking pad + curved sculpted terminal pod
       const pedestal = this.add.graphics();
       pedestal.fillStyle(0x02040a, 0.72);
-      pedestal.fillEllipse(0, 14, 58, 28);
+      pedestal.fillEllipse(0, 14, 60, 29);
       pedestal.fillStyle(0x111e35, 1);
-      pedestal.fillCircle(0, 0, 24);
-      pedestal.lineStyle(1.5, 0x33507d, 0.9);
-      pedestal.strokeCircle(0, 0, 24);
+      pedestal.fillCircle(0, 0, 25);
+      pedestal.lineStyle(1.6, 0x3b5d91, 0.92);
+      pedestal.strokeCircle(0, 0, 25);
       // Curved top terminal visor shell
       pedestal.fillStyle(0x1b2d4d, 1);
       pedestal.fillRoundedRect(-20, -16, 40, 24, 11);
-      pedestal.lineStyle(1.6, stationColor, 0.88);
+      pedestal.lineStyle(1.6, stationColor, 0.9);
       pedestal.strokeRoundedRect(-20, -16, 40, 24, 11);
       // Curved touch console arc
       pedestal.fillStyle(0x263d66, 1);
@@ -1112,6 +1371,15 @@ export class FacilityScene extends Phaser.Scene {
       this.drawStationScreen(screenGfx, resolved, isIncorrect);
       stationContainer.add(screenGfx);
 
+      // Rising volumetric holographic projection cone above console screen
+      const holoBeam = this.add
+        .image(0, -24, 'holo_beam_cone')
+        .setScale(0.46, 0.34)
+        .setTint(stationColor)
+        .setAlpha(resolved ? 0.2 : 0.62)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      stationContainer.add(holoBeam);
+
       const ring = this.add.circle(0, 0, 31, stationColor, resolved ? 0.06 : 0.13);
       ring.setStrokeStyle(1.5, stationColor, resolved ? 0.42 : 0.85);
       const indicator = this.add.circle(15, -10, 4, ledColor, 1);
@@ -1119,7 +1387,7 @@ export class FacilityScene extends Phaser.Scene {
 
       const statusSuffix = !resolved ? '' : isIncorrect ? ' [INCORRECT]' : ' [OK]';
       const statusTag = this.add
-        .text(0, -35, `${node.challengeId} · ${node.label}${statusSuffix}`, {
+        .text(0, -37, `${node.challengeId} · ${node.label}${statusSuffix}`, {
           fontFamily: 'Plus Jakarta Sans, sans-serif',
           fontSize: '10.5px',
           fontStyle: 'bold',
@@ -1143,6 +1411,7 @@ export class FacilityScene extends Phaser.Scene {
         indicator,
         ring,
         screenGfx,
+        holoBeam,
         statusTag,
         x: node.x,
         y: node.y,
@@ -1153,15 +1422,19 @@ export class FacilityScene extends Phaser.Scene {
     if (map.exitElevator) {
       const ev = map.exitElevator;
       const unlocked = this.state.completedObstacles.includes(ev.unlockAfterObstacle);
+      const gateDef = getGateForChapterTransition(map.chapterNumber, ev.targetChapter);
+      const needsGateBreach = Boolean(
+        unlocked && gateDef && !this.state.completedGateMinigames.includes(gateDef.id)
+      );
       const c = this.add.container(ev.x, ev.y).setDepth(20);
       const g = this.add.graphics();
       g.fillStyle(0x030712, 0.72);
       g.fillCircle(4, 6, 52);
       g.fillStyle(0x0d182d, 1);
       g.fillCircle(0, 0, 50);
-      g.lineStyle(2.5, unlocked ? 0x3ce0ff : 0xff4d73, 0.92);
+      g.lineStyle(2.5, unlocked ? (needsGateBreach ? 0xf59e0b : 0x3ce0ff) : 0xff4d73, 0.92);
       g.strokeCircle(0, 0, 50);
-      g.lineStyle(1.4, unlocked ? 0x4ade80 : 0xff4d73, 0.45);
+      g.lineStyle(1.4, unlocked ? (needsGateBreach ? 0xfcd34d : 0x4ade80) : 0xff4d73, 0.45);
       g.strokeCircle(0, 0, 39);
       c.add(g);
 
@@ -1169,14 +1442,19 @@ export class FacilityScene extends Phaser.Scene {
       this.drawElevatorIris(irisGfx, unlocked);
       c.add(irisGfx);
 
-      const ring = this.add.circle(0, 0, 31, unlocked ? 0x3ce0ff : 0xff4d73, 0.16);
-      ring.setStrokeStyle(2, unlocked ? 0x3ce0ff : 0xff4d73, 0.85);
+      const ring = this.add.circle(0, 0, 31, unlocked ? (needsGateBreach ? 0xf59e0b : 0x3ce0ff) : 0xff4d73, 0.16);
+      ring.setStrokeStyle(2, unlocked ? (needsGateBreach ? 0xf59e0b : 0x3ce0ff) : 0xff4d73, 0.85);
+      const labelText = !unlocked
+        ? `${ev.label} [LOCKED]`
+        : needsGateBreach
+          ? `${ev.label} [BREACH GATE]`
+          : `${ev.label} [ACTIVE]`;
       const label = this.add
-        .text(0, -64, unlocked ? `${ev.label} [ACTIVE]` : `${ev.label} [LOCKED]`, {
+        .text(0, -64, labelText, {
           fontFamily: 'JetBrains Mono, monospace',
           fontSize: '11px',
           fontStyle: 'bold',
-          color: unlocked ? '#4ADE80' : '#FF5C7C',
+          color: !unlocked ? '#FF5C7C' : needsGateBreach ? '#FCD34D' : '#4ADE80',
           backgroundColor: '#050914EB',
           padding: { x: 7, y: 2 },
         })
@@ -1188,7 +1466,12 @@ export class FacilityScene extends Phaser.Scene {
         if (this.state.inputLocked || !this.elevatorVisual?.unlocked) return;
         const dist = Phaser.Math.Distance.Between(this.playerContainer.x, this.playerContainer.y, ev.x, ev.y);
         if (dist <= 135) {
-          this.callbacks.onUseElevator(ev.targetChapter);
+          const requiredGate = getGateForChapterTransition(this.state.map.chapterNumber, ev.targetChapter);
+          if (requiredGate && !this.state.completedGateMinigames.includes(requiredGate.id)) {
+            this.callbacks.onInteractGateMinigame?.(requiredGate.id);
+          } else {
+            this.callbacks.onUseElevator(ev.targetChapter);
+          }
         }
       });
 
@@ -1212,16 +1495,16 @@ export class FacilityScene extends Phaser.Scene {
 
     // 7. Playable Realistic 2.5D Operator Character + Directional Volumetric Flashlight Cone
     this.playerContainer = this.add.container(this.state.spawnX, this.state.spawnY).setDepth(35);
-    this.playerAmbientHalo = this.add.circle(0, 0, 118, 0x00f0ff, 0.045);
+    this.playerAmbientHalo = this.add.circle(0, 0, 128, 0x00f0ff, 0.05);
     this.playerFlashlightCone = this.add
-      .image(0, -4, 'op_flashlight_cone')
-      .setOrigin(0.06, 0.5)
-      .setScale(0.92, 0.85)
-      .setAlpha(0.75)
+      .image(0, -5, 'op_flashlight_cone')
+      .setOrigin(0.05, 0.5)
+      .setScale(0.95, 0.86)
+      .setAlpha(0.76)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setRotation(this.facingAngle);
-    this.playerShadow = this.add.image(0, 22, 'char_ground_shadow').setScale(0.56, 0.48).setAlpha(0.82);
-    this.playerSprite = this.add.image(0, -4, 'op_S_0').setScale(0.54);
+    this.playerShadow = this.add.image(0, 23, 'char_ground_shadow').setScale(0.46, 0.38).setAlpha(0.84);
+    this.playerSprite = this.add.image(0, -5, 'op_S_0').setScale(OPERATOR_SCALE);
     this.playerContainer.add([
       this.playerAmbientHalo,
       this.playerFlashlightCone,
@@ -1229,20 +1512,29 @@ export class FacilityScene extends Phaser.Scene {
       this.playerSprite,
     ]);
 
-    // 8. Expressive Realistic Hovering TEMI Android Companion hovering beside Operator
+    // 8. Expressive Realistic Hovering TEMI Android Companion + Articulated Wings + Live Optical Scan Beam
+    this.temiScanGfx = this.add.graphics().setDepth(34.5);
     this.temiContainer = this.add.container(this.state.spawnX - 46, this.state.spawnY - 26).setDepth(37);
-    this.temiShadow = this.add.image(0, 28, 'char_ground_shadow').setScale(0.46, 0.36).setAlpha(0.65);
+    this.temiShadow = this.add.image(0, 30, 'char_ground_shadow').setScale(0.38, 0.3).setAlpha(0.68);
     this.temiFloorPool = this.add
-      .image(0, 26, 'temi_pool_CALM')
-      .setScale(0.72, 0.65)
-      .setAlpha(0.72)
+      .image(0, 28, 'temi_pool_CALM')
+      .setScale(0.68, 0.58)
+      .setAlpha(0.74)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.temiChassisContainer = this.add.container(0, -6);
-    this.temiSprite = this.add.image(0, 0, 'temi_model_CALM').setScale(0.54);
+    this.temiWingLeft = this.add
+      .image(-10, -2, 'temi_wing_CALM')
+      .setOrigin(0.18, 0.24)
+      .setScale(-TEMI_SCALE, TEMI_SCALE);
+    this.temiWingRight = this.add
+      .image(10, -2, 'temi_wing_CALM')
+      .setOrigin(0.18, 0.24)
+      .setScale(TEMI_SCALE, TEMI_SCALE);
+    this.temiSprite = this.add.image(0, 0, 'temi_model_CALM').setScale(TEMI_SCALE);
     this.temiFaceGfx = this.add.graphics();
-    this.temiChassisContainer.add([this.temiSprite, this.temiFaceGfx]);
+    this.temiChassisContainer.add([this.temiWingLeft, this.temiWingRight, this.temiSprite, this.temiFaceGfx]);
     this.temiEmoteTag = this.add
-      .text(0, -46, 'TEMI', {
+      .text(0, -48, 'TEMI', {
         fontFamily: 'JetBrains Mono, monospace',
         fontSize: '9.5px',
         fontStyle: 'bold',
@@ -1308,7 +1600,7 @@ export class FacilityScene extends Phaser.Scene {
 
   private updateOperatorVisual(stride: number, dir: 'N' | 'S' | 'E' | 'W', moving: boolean) {
     if (!this.playerSprite) return;
-    const frameIdx = moving ? 1 + (Math.floor(stride * 1.45) % 5) : 0;
+    const frameIdx = moving ? 1 + (Math.floor(stride * 1.95) % OPERATOR_WALK_FRAMES) : 0;
     const texKey = `op_${dir}_${frameIdx}`;
     if (this.playerSprite.texture.key !== texKey && this.textures.exists(texKey)) {
       this.playerSprite.setTexture(texKey);
@@ -1328,11 +1620,56 @@ export class FacilityScene extends Phaser.Scene {
     return 'CALM';
   }
 
+  private spawnSteamPuff(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    maxScale = 0.72,
+    maxAlpha = 0.28,
+    maxLife = 1.65
+  ) {
+    if (this.steamPuffs.length >= 28) return;
+    if (!this.textures.exists('cryo_steam_puff')) return;
+    const sprite = this.add
+      .image(x, y, 'cryo_steam_puff')
+      .setScale(0.16)
+      .setAlpha(0)
+      .setRotation(Phaser.Math.FloatBetween(0, Math.PI * 2))
+      .setDepth(28);
+    this.steamPuffs.push({
+      sprite,
+      vx,
+      vy,
+      life: 0,
+      maxLife,
+      startScale: 0.16,
+      endScale: maxScale,
+      maxAlpha,
+    });
+  }
+
+  private spawnOperatorAfterimage() {
+    if (!this.playerSprite || !this.playerContainer || this.afterimages.length >= 8) return;
+    const ghost = this.add
+      .image(
+        this.playerContainer.x,
+        this.playerContainer.y - 5,
+        this.playerSprite.texture.key
+      )
+      .setScale(OPERATOR_SCALE)
+      .setRotation(this.playerSprite.rotation)
+      .setTint(0x00f0ff)
+      .setAlpha(0.32)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(33.5);
+    this.afterimages.push({ sprite: ghost, life: 0, maxLife: 0.24 });
+  }
+
   /**
-   * Updates the 2x supersampled PBR-shaded hovering TEMI humanoid android model
-   * and renders crisp live facial expressions directly inside her curved glass visor:
-   * CALM (blinking cyan eyes + catchlights + subtle smile), HAPPY (emerald arched eyes + halo),
-   * ALERT (sharp crimson-lit tactical optics + radar ring), THINKING (scanning violet-cyan optics + holo ring).
+   * Updates the 2.5x supersampled PBR-shaded hovering TEMI humanoid android model,
+   * animates her articulated aerodynamic wings & thruster embers, projects a real-time
+   * optical laser scan cone toward nearby stations, and renders live facial expressions.
    */
   private drawTemiCompanion(t: number) {
     if (!this.temiChassisContainer || !this.temiFaceGfx || !this.temiSprite) return;
@@ -1341,8 +1678,11 @@ export class FacilityScene extends Phaser.Scene {
     if (mood !== this.temiLastMood) {
       this.temiLastMood = mood;
       const modelKey = `temi_model_${mood}`;
+      const wingKey = `temi_wing_${mood}`;
       const poolKey = `temi_pool_${mood}`;
       if (this.textures.exists(modelKey)) this.temiSprite.setTexture(modelKey);
+      if (this.temiWingLeft && this.textures.exists(wingKey)) this.temiWingLeft.setTexture(wingKey);
+      if (this.temiWingRight && this.textures.exists(wingKey)) this.temiWingRight.setTexture(wingKey);
       if (this.temiFloorPool && this.textures.exists(poolKey)) this.temiFloorPool.setTexture(poolKey);
     }
 
@@ -1361,7 +1701,7 @@ export class FacilityScene extends Phaser.Scene {
         : mood === 'ALERT'
           ? 'TEMI !'
           : mood === 'THINKING'
-            ? 'TEMI …'
+            ? 'TEMI SCAN'
             : 'TEMI';
 
     const labelHex =
@@ -1380,117 +1720,164 @@ export class FacilityScene extends Phaser.Scene {
 
     const hoverY =
       mood === 'HAPPY'
-        ? -6 - Math.abs(Math.sin(t * 2.6)) * 6.5
+        ? -6 - Math.abs(Math.sin(t * 2.8)) * 7.2
         : mood === 'ALERT'
-          ? -6 + Math.sin(t * 5.2) * 2
-          : -6 + Math.sin(t * 1.45) * 3.8;
+          ? -6 + Math.sin(t * 5.8) * 2.4
+          : -6 + Math.sin(t * 1.55) * 4.2;
 
-    const xShake = mood === 'ALERT' ? Math.sin(t * 10) * 1.1 : 0;
+    const xShake = mood === 'ALERT' ? Math.sin(t * 11) * 1.2 : 0;
     this.temiChassisContainer.setPosition(xShake, hoverY);
+
+    // Articulated wing flutter & velocity flare
+    const wingFlutter =
+      mood === 'HAPPY'
+        ? 0.22 + Math.sin(t * 5.2) * 0.16
+        : mood === 'ALERT'
+          ? 0.15 + Math.sin(t * 9.5) * 0.12
+          : 0.08 + Math.sin(t * 2.2) * 0.07;
+    const speedFlare = Phaser.Math.Clamp(Math.abs(this.temiVelX) * 0.0012, 0, 0.22);
+    if (this.temiWingLeft) {
+      this.temiWingLeft.rotation = -(wingFlutter + speedFlare);
+    }
+    if (this.temiWingRight) {
+      this.temiWingRight.rotation = wingFlutter + speedFlare;
+    }
 
     // Dynamic ground light pool & shadow scale inversely with hover altitude
     const altitudeFactor = 1 + (hoverY + 6) * 0.025;
     if (this.temiFloorPool) {
-      this.temiFloorPool.setScale(0.74 * altitudeFactor, 0.62 * altitudeFactor);
-      this.temiFloorPool.setAlpha(0.58 + 0.16 * Math.sin(t * 2.4));
+      this.temiFloorPool.setScale(0.68 * altitudeFactor, 0.56 * altitudeFactor);
+      this.temiFloorPool.setAlpha(0.58 + 0.18 * Math.sin(t * 2.6));
     }
     if (this.temiShadow) {
-      this.temiShadow.setScale(0.46 * altitudeFactor, 0.36 * altitudeFactor);
+      this.temiShadow.setScale(0.38 * altitudeFactor, 0.3 * altitudeFactor);
     }
     if (this.temiEmoteTag) {
-      this.temiEmoteTag.y = hoverY - 40;
+      this.temiEmoteTag.y = hoverY - 43;
+    }
+
+    // Live holographic optical scanning beam from TEMI onto nearby console station
+    if (this.temiScanGfx) {
+      this.temiScanGfx.clear();
+      if (this.nearestTarget?.type === 'CHALLENGE' && this.temiContainer) {
+        const sx = this.temiContainer.x;
+        const sy = this.temiContainer.y + hoverY - 12;
+        const tx = this.nearestTarget.x;
+        const ty = this.nearestTarget.y - 6;
+        const ang = Math.atan2(ty - sy, tx - sx);
+        const perpX = -Math.sin(ang) * 20;
+        const perpY = Math.cos(ang) * 20;
+        const pulse = 0.14 + 0.08 * Math.sin(t * 5.5);
+
+        this.temiScanGfx.fillStyle(moodColor, pulse);
+        this.temiScanGfx.fillTriangle(sx, sy, tx + perpX, ty + perpY, tx - perpX, ty - perpY);
+        this.temiScanGfx.lineStyle(1.4, moodColor, 0.65);
+        this.temiScanGfx.lineBetween(sx, sy, tx + perpX * 0.85, ty + perpY * 0.85);
+        this.temiScanGfx.lineBetween(sx, sy, tx - perpX * 0.85, ty - perpY * 0.85);
+
+        // Moving holographic scan wave sweeping down the beam
+        const sweep = (t * 0.7) % 1;
+        const bx = Phaser.Math.Linear(sx, tx, sweep);
+        const by = Phaser.Math.Linear(sy, ty, sweep);
+        this.temiScanGfx.lineStyle(1.8, 0xffffff, 0.55 * (1 - sweep * 0.4));
+        this.temiScanGfx.lineBetween(
+          bx + perpX * sweep,
+          by + perpY * sweep,
+          bx - perpX * sweep,
+          by - perpY * sweep
+        );
+      }
     }
 
     // Render crisp live facial expressions aligned inside TEMI's curved obsidian faceplate
-    // (In 116x136 texture centered at (58,68) scaled by 0.54 -> faceplate center sits around y = -21.2)
     const g = this.temiFaceGfx;
     g.clear();
-    const fy = -21.2;
+    const fy = TEMI_FACE_OFFSET_Y;
 
     if (mood === 'CALM') {
       const blinkCycle = t % 4.0;
       const isBlinking = blinkCycle > 3.84;
+      const lookX = Phaser.Math.Clamp(this.temiVelX * 0.008, -1.5, 1.5);
       if (isBlinking) {
         g.fillStyle(moodColor, 0.95);
-        g.fillRoundedRect(-6.2, fy - 1.2, 4.2, 1.3, 0.6);
-        g.fillRoundedRect(2.0, fy - 1.2, 4.2, 1.3, 0.6);
+        g.fillRoundedRect(-6.5, fy - 1.2, 4.4, 1.35, 0.65);
+        g.fillRoundedRect(2.1, fy - 1.2, 4.4, 1.35, 0.65);
       } else {
-        // Luminous realistic glowing iris + specular white pupil catchlight
-        g.fillStyle(moodColor, 0.32);
-        g.fillCircle(-4.1, fy - 0.8, 3.1);
-        g.fillCircle(4.1, fy - 0.8, 3.1);
+        g.fillStyle(moodColor, 0.34);
+        g.fillCircle(-4.3 + lookX, fy - 0.8, 3.3);
+        g.fillCircle(4.3 + lookX, fy - 0.8, 3.3);
         g.fillStyle(moodColor, 1);
-        g.fillEllipse(-4.1, fy - 0.8, 4.0, 3.2);
-        g.fillEllipse(4.1, fy - 0.8, 4.0, 3.2);
-        g.fillStyle(0xffffff, 0.92);
-        g.fillCircle(-4.7, fy - 1.5, 0.95);
-        g.fillCircle(3.5, fy - 1.5, 0.95);
+        g.fillEllipse(-4.3 + lookX, fy - 0.8, 4.2, 3.4);
+        g.fillEllipse(4.3 + lookX, fy - 0.8, 4.2, 3.4);
+        g.fillStyle(0xffffff, 0.95);
+        g.fillCircle(-4.9 + lookX, fy - 1.5, 1.0);
+        g.fillCircle(3.7 + lookX, fy - 1.5, 1.0);
       }
-      // Gentle calm holographic smile
-      g.lineStyle(1.3, moodColor, 0.88);
+      g.lineStyle(1.35, moodColor, 0.9);
       g.beginPath();
-      g.arc(0, fy + 2.2, 2.7, 0.22, Math.PI - 0.22, false);
+      g.arc(0, fy + 2.3, 2.9, 0.22, Math.PI - 0.22, false);
       g.strokePath();
     } else if (mood === 'HAPPY') {
-      // Joyful emerald-cyan arched eyes + warm radiant smile + orbiting motes
-      g.lineStyle(2.1, moodColor, 1);
+      g.lineStyle(2.2, moodColor, 1);
       g.beginPath();
-      g.arc(-4.1, fy + 0.5, 2.7, Math.PI + 0.28, -0.28, false);
+      g.arc(-4.3, fy + 0.5, 2.8, Math.PI + 0.28, -0.28, false);
       g.strokePath();
       g.beginPath();
-      g.arc(4.1, fy + 0.5, 2.7, Math.PI + 0.28, -0.28, false);
+      g.arc(4.3, fy + 0.5, 2.8, Math.PI + 0.28, -0.28, false);
       g.strokePath();
-      g.lineStyle(1.5, 0xffffff, 0.9);
+      g.lineStyle(1.5, 0xffffff, 0.92);
       g.beginPath();
-      g.arc(0, fy + 2.0, 3.2, 0.16, Math.PI - 0.16, false);
+      g.arc(0, fy + 2.1, 3.4, 0.16, Math.PI - 0.16, false);
       g.strokePath();
 
-      for (let i = 0; i < 3; i++) {
-        const ang = t * 2.4 + (i * Math.PI * 2) / 3;
-        g.fillStyle(i === 0 ? 0x00ff9d : 0x00f0ff, 0.9);
-        g.fillCircle(Math.cos(ang) * 23, Math.sin(ang) * 11 - 12, 1.8);
+      // Celebratory orbiting emerald-cyan holo ribbons
+      g.lineStyle(1.2, 0x00ff9d, 0.45);
+      g.strokeEllipse(0, -14, 48, 18);
+      for (let i = 0; i < 4; i++) {
+        const ang = t * 2.8 + (i * Math.PI * 2) / 4;
+        g.fillStyle(i % 2 === 0 ? 0x00ff9d : 0x00f0ff, 0.95);
+        g.fillCircle(Math.cos(ang) * 24, Math.sin(ang) * 10 - 14, 2.0);
       }
     } else if (mood === 'ALERT') {
-      // Fierce crimson-lit tactical optics + pulsing alert halo
       g.fillStyle(moodColor, 1);
-      g.fillTriangle(-6.8, fy - 2.6, -1.6, fy - 0.3, -5.6, fy + 0.9);
-      g.fillTriangle(6.8, fy - 2.6, 1.6, fy - 0.3, 5.6, fy + 0.9);
-      g.fillStyle(0xffffff, 0.85);
-      g.fillCircle(-4.2, fy - 0.8, 0.8);
-      g.fillCircle(4.2, fy - 0.8, 0.8);
-      g.lineStyle(1.3, moodColor, 0.95);
-      g.lineBetween(-3.2, fy + 3.2, -1.2, fy + 2.1);
-      g.lineBetween(-1.2, fy + 2.1, 0, fy + 3.2);
-      g.lineBetween(0, fy + 3.2, 1.2, fy + 2.1);
-      g.lineBetween(1.2, fy + 2.1, 3.2, fy + 3.2);
+      g.fillTriangle(-7.0, fy - 2.7, -1.6, fy - 0.3, -5.8, fy + 1.0);
+      g.fillTriangle(7.0, fy - 2.7, 1.6, fy - 0.3, 5.8, fy + 1.0);
+      g.fillStyle(0xffffff, 0.88);
+      g.fillCircle(-4.4, fy - 0.8, 0.85);
+      g.fillCircle(4.4, fy - 0.8, 0.85);
+      g.lineStyle(1.35, moodColor, 0.95);
+      g.lineBetween(-3.4, fy + 3.2, -1.3, fy + 2.1);
+      g.lineBetween(-1.3, fy + 2.1, 0, fy + 3.2);
+      g.lineBetween(0, fy + 3.2, 1.3, fy + 2.1);
+      g.lineBetween(1.3, fy + 2.1, 3.4, fy + 3.2);
 
-      const pulseR = 19 + ((t * 16) % 16);
-      g.lineStyle(1.5, 0xff2a5f, Math.max(0, 1 - (pulseR - 19) / 16));
+      const pulseR = 20 + ((t * 18) % 18);
+      g.lineStyle(1.6, 0xff2a5f, Math.max(0, 1 - (pulseR - 20) / 18));
       g.strokeCircle(0, -10, pulseR);
     } else {
-      // THINKING: Smoothly scanning cyan-violet optics + orbiting holographic data ring above crown
-      const glance = Math.sin(t * 2.2) * 2.1;
-      g.fillStyle(moodColor, 0.35);
-      g.fillCircle(-4.0 + glance, fy - 0.8, 2.8);
-      g.fillCircle(4.0 + glance, fy - 0.8, 2.8);
+      const glance = Math.sin(t * 2.4) * 2.3;
+      g.fillStyle(moodColor, 0.38);
+      g.fillCircle(-4.2 + glance, fy - 0.8, 3.0);
+      g.fillCircle(4.2 + glance, fy - 0.8, 3.0);
       g.fillStyle(moodColor, 1);
-      g.fillCircle(-4.0 + glance, fy - 0.8, 1.85);
-      g.fillCircle(4.0 + glance, fy - 0.8, 1.85);
-      g.fillStyle(0xffffff, 0.9);
-      g.fillCircle(-4.4 + glance, fy - 1.3, 0.75);
-      g.fillCircle(3.6 + glance, fy - 1.3, 0.75);
+      g.fillCircle(-4.2 + glance, fy - 0.8, 1.95);
+      g.fillCircle(4.2 + glance, fy - 0.8, 1.95);
+      g.fillStyle(0xffffff, 0.92);
+      g.fillCircle(-4.6 + glance, fy - 1.3, 0.8);
+      g.fillCircle(3.8 + glance, fy - 1.3, 0.8);
 
-      g.fillStyle(moodColor, 0.85);
-      g.fillCircle(-2.5, fy + 2.8, 0.95);
-      g.fillCircle(0, fy + 2.8, 0.95);
-      g.fillCircle(2.5, fy + 2.8, 0.95);
+      g.fillStyle(moodColor, 0.88);
+      g.fillCircle(-2.6, fy + 2.9, 1.0);
+      g.fillCircle(0, fy + 2.9, 1.0);
+      g.fillCircle(2.6, fy + 2.9, 1.0);
 
-      g.lineStyle(1.2, 0xc4b5fd, 0.55);
-      g.strokeEllipse(0, -35, 28, 7);
+      // Orbiting twin holographic data rings above crown
+      g.lineStyle(1.2, 0xc4b5fd, 0.62);
+      g.strokeEllipse(0, -38, 30, 7.5);
       for (let i = 0; i < 3; i++) {
-        const ang = t * 2.2 + (i * Math.PI * 2) / 3;
+        const ang = t * 2.5 + (i * Math.PI * 2) / 3;
         g.fillStyle(i === 0 ? 0x00f0ff : 0xc4b5fd, 0.95);
-        g.fillCircle(Math.cos(ang) * 14, -35 + Math.sin(ang) * 3.5, 1.8);
+        g.fillCircle(Math.cos(ang) * 15, -38 + Math.sin(ang) * 3.8, 1.9);
       }
     }
   }
@@ -1523,28 +1910,80 @@ export class FacilityScene extends Phaser.Scene {
     if (ev.type === 'CORRECT') {
       this.temiOverrideMood = 'HAPPY';
       this.temiMoodUntil = this.time.now + 5500;
-      this.spawnVfxBurst(x, y, 0x3ce0ff, 26);
-      this.spawnVfxBurst(x, y, 0x4ade80, 16);
-      this.spawnShockwave(x, y, 0x4ade80, 120);
-      this.cameras.main.flash(180, 53, 217, 255, false);
+      this.spawnVfxBurst(x, y, 0x00f0ff, 38);
+      this.spawnVfxBurst(x, y, 0x00ff9d, 26);
+      this.spawnVfxBurst(x, y, 0xffffff, 12);
+      this.spawnShockwave(x, y, 0x00ff9d, 150);
+      this.time.delayedCall(90, () => {
+        this.spawnShockwave(x, y, 0x00f0ff, 210);
+      });
+      this.cameras.main.shake(120, 0.0028);
+      this.cameras.main.flash(180, 0, 240, 255, false);
     } else if (ev.type === 'BYPASS') {
       this.temiOverrideMood = 'ALERT';
       this.temiMoodUntil = this.time.now + 5000;
-      this.spawnVfxBurst(x, y, 0xfbbf24, 18);
-      this.spawnShockwave(x, y, 0xff4d73, 145);
+      this.spawnVfxBurst(x, y, 0xffb800, 24);
+      this.spawnShockwave(x, y, 0xffb800, 155);
     } else if (ev.type === 'INCORRECT') {
       this.temiOverrideMood = 'ALERT';
       this.temiMoodUntil = this.time.now + 4800;
-      this.spawnVfxBurst(x, y, 0xff4d73, 20);
-      this.spawnShockwave(x, y, 0xff4d73, 155);
-      this.cameras.main.shake(170, 0.004);
+      this.spawnVfxBurst(x, y, 0xff2a5f, 30);
+      this.spawnShockwave(x, y, 0xff2a5f, 165);
+      this.time.delayedCall(75, () => {
+        this.spawnShockwave(x, y, 0xff8fa8, 110);
+      });
+      this.cameras.main.shake(210, 0.0055);
     } else if (ev.type === 'DOOR_UNLOCK') {
       this.temiOverrideMood = 'HAPPY';
       this.temiMoodUntil = this.time.now + 6000;
-      this.spawnVfxBurst(x, y, 0x3ce0ff, 30);
-      this.spawnShockwave(x, y, 0x3ce0ff, 160);
-      this.cameras.main.shake(240, 0.005);
-      this.cameras.main.flash(210, 53, 217, 255, false);
+      this.spawnVfxBurst(x, y, 0x00f0ff, 44);
+      this.spawnVfxBurst(x, y, 0xffb800, 24);
+      this.spawnVfxBurst(x, y, 0x00ff9d, 22);
+      this.spawnShockwave(x, y, 0x00f0ff, 195);
+      this.time.delayedCall(100, () => {
+        this.spawnShockwave(x, y, 0xffb800, 255);
+      });
+      this.cameras.main.shake(260, 0.006);
+      this.cameras.main.flash(220, 0, 245, 255, false);
+    }
+  }
+
+  private triggerWorldAnomaly(pulse: WorldAnomalyPulse) {
+    const px = this.playerContainer?.x ?? this.state?.spawnX ?? 300;
+    const py = this.playerContainer?.y ?? this.state?.spawnY ?? 300;
+
+    if (pulse.type === 'ECHO_INTERFERENCE') {
+      this.anomalyTintColor = 0xff2a5f;
+      this.anomalyTintUntil = this.time.now + 1350;
+      this.anomalyTintActive = true;
+      this.temiOverrideMood = 'ALERT';
+      this.temiMoodUntil = this.time.now + 1450;
+
+      this.spawnShockwave(px, py, 0xff2a5f, 195);
+      this.spawnVfxBurst(px, py, 0xff2a5f, 14);
+      this.cameras.main.shake(140, 0.0024);
+
+      // TEMI projects a counter-stabilizer cyan shield wave 1.3s later
+      this.time.delayedCall(1300, () => {
+        if (!this.sys || !this.sys.isActive() || !this.temiContainer) return;
+        const tx = this.temiContainer.x;
+        const ty = this.temiContainer.y;
+        this.anomalyTintColor = 0x00f0ff;
+        this.anomalyTintUntil = this.time.now + 720;
+        this.anomalyTintActive = true;
+        this.temiOverrideMood = 'HAPPY';
+        this.temiMoodUntil = this.time.now + 2800;
+        this.spawnShockwave(tx, ty, 0x00f0ff, 170);
+        this.spawnShockwave(tx, ty, 0x00ff9d, 118);
+        this.spawnVfxBurst(tx, ty, 0x00f0ff, 22);
+      });
+    } else if (pulse.type === 'DOOR_SURGE') {
+      this.anomalyTintColor = 0x00ff9d;
+      this.anomalyTintUntil = this.time.now + 1450;
+      this.anomalyTintActive = true;
+      this.spawnShockwave(px, py, 0x00ff9d, 235);
+      this.spawnVfxBurst(px, py, 0x00ff9d, 22);
+      this.spawnVfxBurst(px, py, 0x00f0ff, 14);
     }
   }
 
@@ -1570,8 +2009,18 @@ export class FacilityScene extends Phaser.Scene {
       this.clearMouseMove();
       if (this.nearestTarget.type === 'CHALLENGE') {
         this.callbacks.onInteractChallenge(this.nearestTarget.id);
+      } else if (this.nearestTarget.type === 'GATE_MINIGAME') {
+        this.callbacks.onInteractGateMinigame?.(this.nearestTarget.gateId);
       } else if (this.nearestTarget.type === 'ELEVATOR') {
-        this.callbacks.onUseElevator(this.nearestTarget.targetChapter);
+        const requiredGate = getGateForChapterTransition(
+          this.state.map.chapterNumber,
+          this.nearestTarget.targetChapter
+        );
+        if (requiredGate && !this.state.completedGateMinigames.includes(requiredGate.id)) {
+          this.callbacks.onInteractGateMinigame?.(requiredGate.id);
+        } else {
+          this.callbacks.onUseElevator(this.nearestTarget.targetChapter);
+        }
       }
     };
 
@@ -1608,8 +2057,27 @@ export class FacilityScene extends Phaser.Scene {
           this.mouseTarget = { x: node.x, y: node.y };
           this.mouseHolding = false;
           this.blockedTime = 0;
-          this.showMoveMarker(node.x, node.y);
+          this.showMoveMarker(node.x, node.y, true);
           return;
+        }
+      }
+
+      // Click on a Mock Bulkhead Gate that is ready for Gate-Breaker minigame
+      for (const entry of this.doorGraphics.values()) {
+        if (!entry.open && entry.readyGateId) {
+          if (Phaser.Math.Distance.Between(wx, wy, entry.cx, entry.cy) <= 68) {
+            if (Phaser.Math.Distance.Between(px, py, entry.cx, entry.cy) <= 125) {
+              this.clearMouseMove();
+              this.callbacks.onInteractGateMinigame?.(entry.readyGateId);
+              return;
+            }
+            this.pendingInteract = { type: 'GATE_MINIGAME', gateId: entry.readyGateId, x: entry.cx, y: entry.cy };
+            this.mouseTarget = { x: entry.cx, y: entry.cy };
+            this.mouseHolding = false;
+            this.blockedTime = 0;
+            this.showMoveMarker(entry.cx, entry.cy, true);
+            return;
+          }
         }
       }
 
@@ -1617,7 +2085,15 @@ export class FacilityScene extends Phaser.Scene {
         if (Phaser.Math.Distance.Between(wx, wy, this.elevatorVisual.x, this.elevatorVisual.y) <= 62) {
           if (Phaser.Math.Distance.Between(px, py, this.elevatorVisual.x, this.elevatorVisual.y) <= 106) {
             this.clearMouseMove();
-            this.callbacks.onUseElevator(this.elevatorVisual.targetChapter);
+            const requiredGate = getGateForChapterTransition(
+              this.state.map.chapterNumber,
+              this.elevatorVisual.targetChapter
+            );
+            if (requiredGate && !this.state.completedGateMinigames.includes(requiredGate.id)) {
+              this.callbacks.onInteractGateMinigame?.(requiredGate.id);
+            } else {
+              this.callbacks.onUseElevator(this.elevatorVisual.targetChapter);
+            }
             return;
           }
           this.pendingInteract = {
@@ -1629,7 +2105,7 @@ export class FacilityScene extends Phaser.Scene {
           this.mouseTarget = { x: this.elevatorVisual.x, y: this.elevatorVisual.y };
           this.mouseHolding = false;
           this.blockedTime = 0;
-          this.showMoveMarker(this.elevatorVisual.x, this.elevatorVisual.y);
+          this.showMoveMarker(this.elevatorVisual.x, this.elevatorVisual.y, true);
           return;
         }
       }
@@ -1638,7 +2114,7 @@ export class FacilityScene extends Phaser.Scene {
       this.mouseTarget = { x: wx, y: wy };
       this.mouseHolding = true;
       this.blockedTime = 0;
-      this.showMoveMarker(wx, wy);
+      this.showMoveMarker(wx, wy, true);
     });
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -1647,7 +2123,7 @@ export class FacilityScene extends Phaser.Scene {
       this.pendingInteract = null;
       this.mouseTarget = { x: wx, y: wy };
       this.blockedTime = 0;
-      this.showMoveMarker(wx, wy);
+      this.showMoveMarker(wx, wy, false);
     });
 
     this.input.on('pointerup', () => {
@@ -1655,9 +2131,12 @@ export class FacilityScene extends Phaser.Scene {
     });
   }
 
-  private showMoveMarker(x: number, y: number) {
+  private showMoveMarker(x: number, y: number, withRipple = false) {
     if (this.moveMarkerRing) this.moveMarkerRing.setPosition(x, y).setVisible(true);
     if (this.moveMarkerDot) this.moveMarkerDot.setPosition(x, y).setVisible(true);
+    if (withRipple) {
+      this.spawnShockwave(x, y, 0x00f0ff, 36);
+    }
   }
 
   private clearMouseMove() {
@@ -1680,13 +2159,33 @@ export class FacilityScene extends Phaser.Scene {
     this.guidePathGfx.clear();
 
     let target: { x: number; y: number; color: number } | null = null;
-    const nextOpen = this.state.map.interactables.find(
-      (n) => !this.state.completedChallenges.includes(n.challengeId)
-    );
-    if (nextOpen) {
-      target = { x: nextOpen.x, y: nextOpen.y, color: 0x3ce0ff };
-    } else if (this.elevatorVisual?.unlocked) {
-      target = { x: this.elevatorVisual.x, y: this.elevatorVisual.y, color: 0x4ade80 };
+    // If a Mock bulkhead gate is ready to breach, guide directly to it first
+    for (const entry of this.doorGraphics.values()) {
+      if (!entry.open && entry.readyGateId) {
+        target = { x: entry.cx, y: entry.cy, color: 0xf59e0b };
+        break;
+      }
+    }
+    if (!target) {
+      const nextOpen = this.state.map.interactables.find(
+        (n) => !this.state.completedChallenges.includes(n.challengeId)
+      );
+      if (nextOpen) {
+        target = { x: nextOpen.x, y: nextOpen.y, color: 0x3ce0ff };
+      } else if (this.elevatorVisual?.unlocked) {
+        const requiredGate = getGateForChapterTransition(
+          this.state.map.chapterNumber,
+          this.elevatorVisual.targetChapter
+        );
+        const needsBreach = Boolean(
+          requiredGate && !this.state.completedGateMinigames.includes(requiredGate.id)
+        );
+        target = {
+          x: this.elevatorVisual.x,
+          y: this.elevatorVisual.y,
+          color: needsBreach ? 0xf59e0b : 0x4ade80,
+        };
+      }
     }
 
     if (!target) {
@@ -1770,6 +2269,11 @@ export class FacilityScene extends Phaser.Scene {
       this.triggerVfx(next.lastVfxEvent);
     }
 
+    if (next.worldAnomalyPulse && next.worldAnomalyPulse.ts !== this.lastHandledAnomalyTs) {
+      this.lastHandledAnomalyTs = next.worldAnomalyPulse.ts;
+      this.triggerWorldAnomaly(next.worldAnomalyPulse);
+    }
+
     for (const node of next.map.interactables) {
       const badge = this.stationBadges.get(node.challengeId);
       if (!badge) continue;
@@ -1783,6 +2287,7 @@ export class FacilityScene extends Phaser.Scene {
       badge.indicator.setFillStyle(ledColor, 1);
       badge.ring.setFillStyle(stationColor, resolved ? 0.06 : 0.13);
       badge.ring.setStrokeStyle(1.5, stationColor, resolved ? 0.42 : 0.85);
+      badge.holoBeam.setTint(stationColor).setAlpha(resolved ? 0.2 : 0.62);
       this.drawStationScreen(badge.screenGfx, resolved, isIncorrect);
 
       const suffix = !resolved ? '' : isIncorrect ? ' [INCORRECT]' : ' [OK]';
@@ -1793,13 +2298,29 @@ export class FacilityScene extends Phaser.Scene {
     for (const door of next.map.doors) {
       const entry = this.doorGraphics.get(door.id);
       if (!entry) continue;
-      const shouldBeOpen = next.completedObstacles.includes(door.unlockAfterObstacle);
-      if (shouldBeOpen && !entry.open) {
+      const doorStatus = this.getDoorStatus(door, next);
+      entry.readyGateId = doorStatus.readyGateId;
+      entry.readyGateTitle = doorStatus.readyGateTitle;
+
+      if (doorStatus.open && !entry.open) {
         entry.open = true;
         entry.statusText.setText('OPEN');
         entry.statusText.setColor('#3CE0FF');
-        this.spawnVfxBurst(entry.cx, entry.cy, 0x3ce0ff, 22);
-        this.spawnShockwave(entry.cx, entry.cy, 0x3ce0ff, 140);
+        this.spawnVfxBurst(entry.cx, entry.cy, 0x3ce0ff, 26);
+        this.spawnShockwave(entry.cx, entry.cy, 0x3ce0ff, 155);
+        // Realistic pneumatic hydraulic steam hiss venting from both sides of the blast door
+        for (let s = 0; s < 6; s++) {
+          const ang = (s / 6) * Math.PI * 2 + 0.3;
+          this.spawnSteamPuff(
+            entry.cx + Math.cos(ang) * 14,
+            entry.cy + Math.sin(ang) * 14,
+            Math.cos(ang) * 34,
+            Math.sin(ang) * 34,
+            1.05,
+            0.46,
+            1.45
+          );
+        }
         const shift = entry.orientation === 'H' ? entry.width * 0.4 : entry.height * 0.4;
         this.tweens.add({
           targets: entry.leftPanel,
@@ -1817,19 +2338,29 @@ export class FacilityScene extends Phaser.Scene {
           duration: 520,
           ease: 'Cubic.easeOut',
         });
+      } else if (!doorStatus.open && doorStatus.readyGateId) {
+        entry.statusText.setText('BREACH GATE');
+        entry.statusText.setColor('#FCD34D');
       }
     }
 
     if (this.elevatorVisual && next.map.exitElevator) {
       const unlocked = next.completedObstacles.includes(next.map.exitElevator.unlockAfterObstacle);
+      const gateDef = getGateForChapterTransition(next.map.chapterNumber, next.map.exitElevator.targetChapter);
+      const needsGateBreach = Boolean(unlocked && gateDef && !next.completedGateMinigames.includes(gateDef.id));
       this.elevatorVisual.unlocked = unlocked;
-      this.elevatorVisual.ring.setFillStyle(unlocked ? 0x3ce0ff : 0xff4d73, 0.2);
-      this.elevatorVisual.ring.setStrokeStyle(2, unlocked ? 0x3ce0ff : 0xff4d73, 0.9);
+      const ringColor = !unlocked ? 0xff4d73 : needsGateBreach ? 0xf59e0b : 0x3ce0ff;
+      this.elevatorVisual.ring.setFillStyle(ringColor, 0.2);
+      this.elevatorVisual.ring.setStrokeStyle(2, ringColor, 0.9);
       this.drawElevatorIris(this.elevatorVisual.irisGfx, unlocked);
       this.elevatorVisual.label.setText(
-        unlocked ? `${next.map.exitElevator.label} [ACTIVE]` : `${next.map.exitElevator.label} [LOCKED]`
+        !unlocked
+          ? `${next.map.exitElevator.label} [LOCKED]`
+          : needsGateBreach
+            ? `${next.map.exitElevator.label} [BREACH GATE]`
+            : `${next.map.exitElevator.label} [ACTIVE]`
       );
-      this.elevatorVisual.label.setColor(unlocked ? '#4ADE80' : '#FF5C7C');
+      this.elevatorVisual.label.setColor(!unlocked ? '#FF5C7C' : needsGateBreach ? '#FCD34D' : '#4ADE80');
     }
   }
 
@@ -1855,24 +2386,164 @@ export class FacilityScene extends Phaser.Scene {
       ft.gfx.rotation += dt * ft.speed;
     }
 
-    // Animate floating holographic projection nodes above elliptical holo-tables
+    // Gently breathe overhead volumetric ceiling light pools (with live anomaly tint override)
+    const isAnomalyTint = time < this.anomalyTintUntil;
+    const isCrimsonAnomaly = isAnomalyTint && this.anomalyTintColor === 0xff2a5f;
+    for (const cl of this.ceilingLights) {
+      if (isAnomalyTint) {
+        cl.img.setTint(this.anomalyTintColor);
+        const surgeAlpha = isCrimsonAnomaly
+          ? cl.baseAlpha + 0.16 + Math.sin(tSec * 14 + cl.phase) * 0.1
+          : cl.baseAlpha + 0.2 + Math.sin(tSec * 7 + cl.phase) * 0.08;
+        cl.img.setAlpha(Phaser.Math.Clamp(surgeAlpha, 0.2, 0.92));
+      } else {
+        if (this.anomalyTintActive) {
+          cl.img.setTint(this.sectorAccentColor);
+        }
+        cl.img.setAlpha(cl.baseAlpha + Math.sin(tSec * 1.15 + cl.phase) * 0.08);
+      }
+    }
+
+    // Sweep corner security surveillance cameras smoothly (accelerates & turns crimson during ECHO interference)
+    for (const cam of this.securityCams) {
+      const sweepMult = isCrimsonAnomaly ? 2.4 : 1;
+      cam.cone.setRotation(cam.baseAngle + Math.sin(tSec * cam.speed * sweepMult + cam.phase) * cam.sweepAmp);
+      if (isAnomalyTint) {
+        cam.cone.setTint(this.anomalyTintColor);
+        cam.cone.setAlpha(isCrimsonAnomaly ? 0.56 : 0.44);
+      } else if (this.anomalyTintActive) {
+        cam.cone.setTint(this.sectorAccentColor);
+        cam.cone.setAlpha(0.32);
+      }
+      cam.led.setAlpha(Math.sin(tSec * (isCrimsonAnomaly ? 16 : 4.2) + cam.phase) > 0 ? 0.95 : 0.25);
+    }
+
+    if (!isAnomalyTint && this.anomalyTintActive) {
+      this.anomalyTintActive = false;
+    }
+
+    // Periodic cryo-coolant mist puffs venting from containment tanks
+    for (const vent of this.steamVents) {
+      if (time >= vent.nextEmitAt) {
+        vent.nextEmitAt = time + vent.intervalMs;
+        this.spawnSteamPuff(
+          vent.x + Phaser.Math.FloatBetween(-5, 5),
+          vent.y,
+          vent.dirX + Phaser.Math.FloatBetween(-6, 6),
+          vent.dirY + Phaser.Math.FloatBetween(-6, 4),
+          0.74,
+          0.26,
+          1.85
+        );
+      }
+    }
+
+    // Update drifting cryo-steam & pneumatic door puffs
+    for (let i = this.steamPuffs.length - 1; i >= 0; i--) {
+      const sp = this.steamPuffs[i];
+      sp.life += dt;
+      const p = sp.life / sp.maxLife;
+      if (p >= 1) {
+        sp.sprite.destroy();
+        this.steamPuffs.splice(i, 1);
+      } else {
+        sp.sprite.x += sp.vx * dt;
+        sp.sprite.y += sp.vy * dt;
+        sp.vx *= 0.985;
+        sp.vy *= 0.985;
+        sp.sprite.rotation += dt * 0.32;
+        const scale = Phaser.Math.Linear(sp.startScale, sp.endScale, p);
+        const alpha = p < 0.22 ? (p / 0.22) * sp.maxAlpha : (1 - (p - 0.22) / 0.78) * sp.maxAlpha;
+        sp.sprite.setScale(scale).setAlpha(Math.max(0, alpha));
+      }
+    }
+
+    // Twinkling live quantum server rack diagnostic LEDs
+    if (this.serverLedGfx && this.serverLedBanks.length > 0) {
+      this.serverLedGfx.clear();
+      const palette = [0x00f0ff, 0x4ade80, 0xa78bfa, 0xfbbf24];
+      for (const bank of this.serverLedBanks) {
+        const cols = Math.max(3, Math.floor((bank.w - 22) / 11));
+        for (let c = 0; c < cols; c++) {
+          const wave = Math.sin(tSec * (3.2 + (c % 3) * 1.1) + bank.seed + c * 1.7);
+          const color = palette[(c + Math.floor(bank.seed)) % palette.length];
+          this.serverLedGfx.fillStyle(color, wave > -0.15 ? 0.95 : 0.2);
+          this.serverLedGfx.fillCircle(bank.x + 15 + c * 11, bank.y + 11, 2.2);
+        }
+      }
+    }
+
+    // Flowing fiber-optic energy packets traveling along curved floor conduits into consoles
+    if (this.conduitPulseGfx && this.conduitPulses.length > 0) {
+      this.conduitPulseGfx.clear();
+      for (const cp of this.conduitPulses) {
+        const resolved = this.state.completedChallenges.includes(cp.challengeId);
+        const color = resolved ? 0x3ce0ff : 0xa78bfa;
+        const u = (cp.phase + tSec * cp.speed) % 1;
+        const pt = cp.curve.getPoint(u);
+        this.conduitPulseGfx.fillStyle(color, resolved ? 0.42 : 0.82);
+        this.conduitPulseGfx.fillCircle(pt.x, pt.y, resolved ? 2.1 : 2.9);
+        this.conduitPulseGfx.fillStyle(0xffffff, resolved ? 0.35 : 0.72);
+        this.conduitPulseGfx.fillCircle(pt.x, pt.y, 1.2);
+      }
+    }
+
+    // Animate floating 3D-feel holographic wireframes above elliptical holo-tables
     for (const orb of this.holoPropOrbs) {
       orb.gfx.clear();
-      const ox = orb.cx + Math.cos(tSec * 1.4 + orb.phase) * orb.radius * 0.65;
-      const oy = orb.cy + Math.sin(tSec * 1.4 + orb.phase) * orb.radius * 0.38;
-      orb.gfx.fillStyle(0x3ce0ff, 0.35);
-      orb.gfx.fillCircle(orb.cx, orb.cy, 4 + Math.sin(tSec * 3 + orb.phase) * 1.2);
-      orb.gfx.fillStyle(0xa78bfa, 0.85);
-      orb.gfx.fillCircle(ox, oy, 3);
+      const hoverLift = -14 + Math.sin(tSec * 2.1 + orb.phase) * 3.5;
+      const hx = orb.cx;
+      const hy = orb.cy + hoverLift;
+      const ox1 = hx + Math.cos(tSec * 1.6 + orb.phase) * orb.radius * 0.72;
+      const oy1 = hy + Math.sin(tSec * 1.6 + orb.phase) * orb.radius * 0.36;
+      const ox2 = hx + Math.cos(-tSec * 2.1 + orb.phase + 2.1) * orb.radius * 0.56;
+      const oy2 = hy + Math.sin(-tSec * 2.1 + orb.phase + 2.1) * orb.radius * 0.28;
+
+      orb.gfx.lineStyle(1.1, 0x3ce0ff, 0.42);
+      orb.gfx.strokeEllipse(hx, hy, orb.radius * 1.45, orb.radius * 0.72);
+      orb.gfx.lineStyle(1, 0xa78bfa, 0.36);
+      orb.gfx.strokeEllipse(hx, hy, orb.radius * 0.95, orb.radius * 0.95);
+      orb.gfx.fillStyle(0x3ce0ff, 0.55);
+      orb.gfx.fillCircle(hx, hy, 4.2 + Math.sin(tSec * 3.4 + orb.phase) * 1.2);
+      orb.gfx.fillStyle(0xffffff, 0.85);
+      orb.gfx.fillCircle(hx, hy, 1.8);
+      orb.gfx.fillStyle(0xa78bfa, 0.92);
+      orb.gfx.fillCircle(ox1, oy1, 2.8);
+      orb.gfx.fillStyle(0x00f0ff, 0.92);
+      orb.gfx.fillCircle(ox2, oy2, 2.3);
       orb.gfx.lineStyle(1, 0x3ce0ff, 0.45);
-      orb.gfx.lineBetween(orb.cx, orb.cy, ox, oy);
+      orb.gfx.lineBetween(hx, hy, ox1, oy1);
+      orb.gfx.lineBetween(hx, hy, ox2, oy2);
+    }
+
+    // Subtle holographic breathing on active console projection cones
+    for (const [id, badge] of this.stationBadges.entries()) {
+      const resolved = this.state.completedChallenges.includes(id);
+      if (!resolved) {
+        const pulse = 0.52 + 0.16 * Math.sin(tSec * 3.4 + badge.x * 0.02);
+        badge.holoBeam.setAlpha(pulse);
+        badge.holoBeam.setScale(0.46, 0.32 + 0.04 * Math.sin(tSec * 2.8 + badge.y * 0.02));
+      }
     }
 
     // Rotate central Chronosphere rings & active elevator iris
-    if (this.temporalOuterRing) this.temporalOuterRing.rotation += dt * 0.32;
-    if (this.temporalInnerRing) this.temporalInnerRing.rotation -= dt * 0.52;
+    if (this.temporalOuterRing) this.temporalOuterRing.rotation += dt * 0.34;
+    if (this.temporalInnerRing) this.temporalInnerRing.rotation -= dt * 0.56;
     if (this.elevatorVisual?.unlocked) {
-      this.elevatorVisual.irisGfx.rotation += dt * 0.7;
+      this.elevatorVisual.irisGfx.rotation += dt * 0.72;
+    }
+
+    // Fade out sprint afterimage ghosts
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      const ghost = this.afterimages[i];
+      ghost.life += dt;
+      const ratio = 1 - ghost.life / ghost.maxLife;
+      if (ratio <= 0) {
+        ghost.sprite.destroy();
+        this.afterimages.splice(i, 1);
+      } else {
+        ghost.sprite.setAlpha(ratio * 0.3);
+      }
     }
 
     // Update expanding shockwaves
@@ -1917,18 +2588,18 @@ export class FacilityScene extends Phaser.Scene {
       if (p.dot.x > this.state.map.width - 55) p.dot.x = 55;
     }
 
-    // Smoothly hover expressive realistic TEMI companion beside operator with aerodynamic banking tilt
+    // Smoothly hover expressive realistic TEMI companion beside operator with aerodynamic banking & thruster embers
     if (this.temiContainer) {
-      const offsetX = this.facing === 'E' ? -46 : this.facing === 'W' ? 46 : -42;
+      const offsetX = this.facing === 'E' ? -48 : this.facing === 'W' ? 48 : -44;
       const offsetY = this.facing === 'S' ? -26 : 24;
       const targetX = this.playerContainer.x + offsetX;
       const targetY = this.playerContainer.y + offsetY;
       const prevX = this.temiContainer.x;
       this.temiContainer.x = Phaser.Math.Linear(this.temiContainer.x, targetX, Math.min(1, dt * 4.8));
       this.temiContainer.y = Phaser.Math.Linear(this.temiContainer.y, targetY, Math.min(1, dt * 4.8));
-      const velX = (this.temiContainer.x - prevX) / Math.max(dt, 0.008);
+      this.temiVelX = (this.temiContainer.x - prevX) / Math.max(dt, 0.008);
       if (this.temiChassisContainer) {
-        const desiredTilt = Phaser.Math.Clamp(velX * 0.0009, -0.2, 0.2);
+        const desiredTilt = Phaser.Math.Clamp(this.temiVelX * 0.00095, -0.22, 0.22);
         this.temiChassisContainer.rotation = Phaser.Math.Linear(
           this.temiChassisContainer.rotation,
           desiredTilt,
@@ -1936,12 +2607,37 @@ export class FacilityScene extends Phaser.Scene {
         );
       }
       this.drawTemiCompanion(tSec * 2.4);
+
+      // Subtle downward anti-gravity ion thruster ember particles beneath TEMI
+      if (time - this.lastTemiThrusterAt > 120 && this.vfxBursts.length < 110) {
+        this.lastTemiThrusterAt = time;
+        const mood = this.getActiveTemiMood();
+        const emberColor =
+          mood === 'HAPPY' ? 0x00ff9d : mood === 'ALERT' ? 0xff2a5f : mood === 'THINKING' ? 0xc4b5fd : 0x00f0ff;
+        const ember = this.add
+          .circle(
+            this.temiContainer.x + Phaser.Math.FloatBetween(-5, 5),
+            this.temiContainer.y + 18,
+            Phaser.Math.FloatBetween(1.1, 2.0),
+            emberColor,
+            0.62
+          )
+          .setDepth(36);
+        this.vfxBursts.push({
+          dot: ember,
+          vx: -this.temiVelX * 0.08 + Phaser.Math.FloatBetween(-6, 6),
+          vy: Phaser.Math.FloatBetween(16, 30),
+          life: 0,
+          maxLife: 0.36,
+        });
+      }
     }
 
     if (this.state.inputLocked) {
       if (this.mouseTarget) this.clearMouseMove();
       if (this.playerSprite) {
-        this.playerSprite.setScale(0.54, 0.54 + Math.sin(tSec * 2.4) * 0.009);
+        this.playerSprite.setScale(OPERATOR_SCALE, OPERATOR_SCALE + Math.sin(tSec * 2.4) * 0.008);
+        this.playerSprite.rotation = Phaser.Math.Linear(this.playerSprite.rotation, 0, Math.min(1, dt * 8));
       }
       return;
     }
@@ -1968,13 +2664,21 @@ export class FacilityScene extends Phaser.Scene {
           this.pendingInteract.x,
           this.pendingInteract.y
         );
-        if (distToTarget <= 98) {
+        const arriveRadius = this.pendingInteract.type === 'GATE_MINIGAME' ? 116 : 98;
+        if (distToTarget <= arriveRadius) {
           const target = this.pendingInteract;
           this.clearMouseMove();
           if (target.type === 'CHALLENGE') {
             this.callbacks.onInteractChallenge(target.id);
+          } else if (target.type === 'GATE_MINIGAME') {
+            this.callbacks.onInteractGateMinigame?.(target.gateId);
           } else {
-            this.callbacks.onUseElevator(target.targetChapter);
+            const requiredGate = getGateForChapterTransition(this.state.map.chapterNumber, target.targetChapter);
+            if (requiredGate && !this.state.completedGateMinigames.includes(requiredGate.id)) {
+              this.callbacks.onInteractGateMinigame?.(requiredGate.id);
+            } else {
+              this.callbacks.onUseElevator(target.targetChapter);
+            }
           }
           return;
         }
@@ -2035,27 +2739,49 @@ export class FacilityScene extends Phaser.Scene {
         movedThisFrame = true;
         this.blockedTime = 0;
         soundEngine.playFootstep(sprinting);
-        this.walkPhase += dt * (sprinting ? 14.5 : 9.8);
+        this.walkPhase += dt * (sprinting ? 14.8 : 9.8);
         this.updateOperatorVisual(this.walkPhase, this.facing, true);
 
-        // Subtle grounded footstep energy dust when sprinting
-        if (sprinting && time - this.lastFootDustAt > 115) {
+        // Dynamic aerodynamic sprint lean & subtle stride shadow squash
+        if (this.playerSprite) {
+          const leanTarget = vx * (sprinting ? 0.095 : 0.045);
+          this.playerSprite.rotation = Phaser.Math.Linear(
+            this.playerSprite.rotation,
+            leanTarget,
+            Math.min(1, dt * 12)
+          );
+        }
+        if (this.playerShadow) {
+          const stridePulse = 1 - Math.abs(Math.sin(this.walkPhase * 1.4)) * 0.08;
+          this.playerShadow.setScale(0.46 * stridePulse, 0.38 * stridePulse);
+        }
+        if (this.playerFlashlightCone) {
+          this.playerFlashlightCone.setAlpha(sprinting ? 0.88 : 0.76);
+        }
+
+        // Crisp cyan sprint afterimage ghost + grounded footstep dust puffs
+        if (sprinting && time - this.lastAfterimageAt > 78) {
+          this.lastAfterimageAt = time;
+          this.spawnOperatorAfterimage();
+        }
+        const dustCooldown = sprinting ? 95 : 235;
+        if (time - this.lastFootDustAt > dustCooldown) {
           this.lastFootDustAt = time;
           const dust = this.add
             .circle(
-              this.playerContainer.x - vx * 10 + Phaser.Math.FloatBetween(-4, 4),
-              this.playerContainer.y + 18 + Phaser.Math.FloatBetween(-2, 2),
-              Phaser.Math.FloatBetween(1.6, 2.8),
-              0x00f0ff,
-              0.38
+              this.playerContainer.x - vx * 10 + Phaser.Math.FloatBetween(-5, 5),
+              this.playerContainer.y + 19 + Phaser.Math.FloatBetween(-2, 2),
+              sprinting ? Phaser.Math.FloatBetween(1.8, 3.0) : Phaser.Math.FloatBetween(1.2, 2.0),
+              sprinting ? 0x00f0ff : 0x94c5f5,
+              sprinting ? 0.42 : 0.22
             )
             .setDepth(32);
           this.vfxBursts.push({
             dot: dust,
-            vx: -vx * 22 + Phaser.Math.FloatBetween(-10, 10),
-            vy: -vy * 22 - 8,
+            vx: -vx * (sprinting ? 26 : 12) + Phaser.Math.FloatBetween(-10, 10),
+            vy: -vy * (sprinting ? 26 : 12) - 7,
             life: 0,
-            maxLife: 0.34,
+            maxLife: sprinting ? 0.36 : 0.28,
           });
         }
       } else if (!usingKeyboard && this.mouseTarget) {
@@ -2066,12 +2792,19 @@ export class FacilityScene extends Phaser.Scene {
       }
     }
 
-    // Subtle idle breathing & standing pose when stationary
+    // Subtle idle breathing, posture settle & standing pose when stationary
     if (!movedThisFrame && this.playerSprite) {
       this.updateOperatorVisual(0, this.facing, false);
-      this.playerSprite.setScale(0.54, 0.54 + Math.sin(tSec * 2.6) * 0.009);
+      this.playerSprite.setScale(OPERATOR_SCALE, OPERATOR_SCALE + Math.sin(tSec * 2.6) * 0.008);
+      this.playerSprite.rotation = Phaser.Math.Linear(this.playerSprite.rotation, 0, Math.min(1, dt * 10));
+      if (this.playerShadow) {
+        this.playerShadow.setScale(0.46, 0.38);
+      }
+      if (this.playerFlashlightCone) {
+        this.playerFlashlightCone.setAlpha(0.72 + Math.sin(tSec * 2.1) * 0.04);
+      }
     } else if (this.playerSprite) {
-      this.playerSprite.setScale(0.54, 0.54);
+      this.playerSprite.setScale(OPERATOR_SCALE, OPERATOR_SCALE);
     }
 
     // Room discovery tracking
@@ -2119,16 +2852,41 @@ export class FacilityScene extends Phaser.Scene {
       }
     }
 
+    // Detect ready Mock Gate-Breaker bulkhead doors
+    for (const entry of this.doorGraphics.values()) {
+      if (!entry.open && entry.readyGateId) {
+        const d = Phaser.Math.Distance.Between(px, py, entry.cx, entry.cy);
+        if (d < 126) {
+          found = {
+            type: 'GATE_MINIGAME',
+            gateId: entry.readyGateId,
+            x: entry.cx,
+            y: entry.cy,
+            label: `[E] Breach ${entry.readyGateTitle ?? 'Bulkhead Gate'} (+Bonus & +Battery)`,
+          };
+        }
+      }
+    }
+
     if (this.elevatorVisual) {
       const d = Phaser.Math.Distance.Between(px, py, this.elevatorVisual.x, this.elevatorVisual.y);
       if (d < 98) {
         if (this.elevatorVisual.unlocked) {
+          const gateDef = getGateForChapterTransition(
+            this.state.map.chapterNumber,
+            this.elevatorVisual.targetChapter
+          );
+          const needsGateBreach = Boolean(
+            gateDef && !this.state.completedGateMinigames.includes(gateDef.id)
+          );
           found = {
             type: 'ELEVATOR',
             targetChapter: this.elevatorVisual.targetChapter,
             x: this.elevatorVisual.x,
             y: this.elevatorVisual.y,
-            label: `[E] Enter ${this.state.map.exitElevator?.label} → Chapter ${this.elevatorVisual.targetChapter}`,
+            label: needsGateBreach
+              ? `[E] Breach ${gateDef?.title ?? 'Sector Gate'} (+Bonus & +Battery)`
+              : `[E] Enter ${this.state.map.exitElevator?.label} → Chapter ${this.elevatorVisual.targetChapter}`,
           };
         } else {
           found = null;

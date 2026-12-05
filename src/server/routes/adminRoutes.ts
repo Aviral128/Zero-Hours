@@ -33,6 +33,12 @@ import {
 } from '../auth.ts';
 import { ensureAdminRosterSeeded } from '../adminRoster.ts';
 import {
+  canManageAdminTarget,
+  hasSovereignPowers,
+  sortAdminTeam,
+} from '../adminHierarchy.ts';
+import { normalizeQuestionSet, TOTAL_QUESTION_SETS } from '../puzzles/questionSets.ts';
+import {
   approveCompetitionQualifiers,
   buildCsv,
   computeOfficialRankings,
@@ -46,7 +52,14 @@ import {
   startConnectedBatchStopwatches,
 } from '../competition.ts';
 import { realtimeHub } from '../realtime.ts';
+import {
+  generatePatternAccessCodes,
+  parseValidIdArray,
+  sanitizeBatchCode,
+  sanitizeCustomAccessCode,
+} from '../codeUtils.ts';
 import { adminGodRouter } from './adminGodRoutes.ts';
+import { adminMockRouter } from './adminMockRoutes.ts';
 import { questionStudioRouter } from './questionStudioRoutes.ts';
 import {
   DEFAULT_BATCH_DURATION_MINUTES,
@@ -157,6 +170,7 @@ adminRouter.post('/login', async (req, res) => {
         email: admin.email,
         displayName: admin.displayName,
         role: admin.role,
+        specialOps: hasSovereignPowers(admin),
       },
     });
   } catch (err) {
@@ -187,6 +201,7 @@ adminRouter.post('/logout', async (req, res) => {
 
 adminRouter.use(requireAdmin);
 adminRouter.use(adminGodRouter);
+adminRouter.use(adminMockRouter);
 adminRouter.use(questionStudioRouter);
 
 adminRouter.post('/heartbeat', async (req: AdminAuthRequest, res) => {
@@ -210,7 +225,15 @@ adminRouter.post('/heartbeat', async (req: AdminAuthRequest, res) => {
 });
 
 adminRouter.get('/me', (req: AdminAuthRequest, res) => {
-  return res.json({ admin: req.adminUser, inactivityTimeoutMs: ADMIN_INACTIVITY_TIMEOUT_MS });
+  return res.json({
+    admin: req.adminUser
+      ? {
+          ...req.adminUser,
+          specialOps: hasSovereignPowers(req.adminUser),
+        }
+      : null,
+    inactivityTimeoutMs: ADMIN_INACTIVITY_TIMEOUT_MS,
+  });
 });
 
 adminRouter.get('/overview', async (_req: AdminAuthRequest, res) => {
@@ -315,6 +338,7 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
       15,
       Math.min(360, Number.isFinite(rawDuration) ? Math.round(rawDuration) : DEFAULT_BATCH_DURATION_MINUTES)
     );
+    const questionSet = normalizeQuestionSet(req.body?.questionSet ?? 1);
 
     if (!batchCode || !name) {
       return res.status(400).json({ error: 'Batch code and name are required.' });
@@ -326,6 +350,7 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
         batchCode,
         name,
         durationMinutes,
+        questionSet,
         status: 'DRAFT',
       })
       .returning();
@@ -336,7 +361,7 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
       action: 'BATCH_CREATED',
       targetType: 'BATCH',
       targetId: batchCode,
-      details: { name, durationMinutes },
+      details: { name, durationMinutes, questionSet },
     });
 
     return res.status(201).json({ batch: serializeBatch(inserted[0]) });
@@ -350,10 +375,10 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
   }
 });
 
-adminRouter.patch('/batches/:id', async (req: AdminAuthRequest, res) => {
+adminRouter.patch('/batches/:id', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
   try {
     const batchId = Number(req.params.id);
-    if (!Number.isInteger(batchId)) {
+    if (!Number.isInteger(batchId) || batchId <= 0) {
       return res.status(400).json({ error: 'Invalid batch ID.' });
     }
     const existing = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
@@ -362,6 +387,11 @@ adminRouter.patch('/batches/:id', async (req: AdminAuthRequest, res) => {
     }
 
     const updates: Partial<typeof batches.$inferInsert> = {};
+    if (req.body?.batchCode !== undefined) {
+      const checked = sanitizeBatchCode(req.body.batchCode);
+      if (!checked.ok) return res.status(400).json({ error: checked.error });
+      updates.batchCode = checked.batchCode;
+    }
     if (req.body?.name !== undefined) {
       const name = String(req.body.name).trim();
       if (!name) return res.status(400).json({ error: 'Batch name cannot be empty.' });
@@ -374,6 +404,16 @@ adminRouter.patch('/batches/:id', async (req: AdminAuthRequest, res) => {
       }
       updates.durationMinutes = Math.round(dur);
     }
+    if (req.body?.questionSet !== undefined) {
+      const qs = Number(req.body.questionSet);
+      if (!Number.isInteger(qs) || qs < 1 || qs > TOTAL_QUESTION_SETS) {
+        return res.status(400).json({ error: `Question set must be between 1 and ${TOTAL_QUESTION_SETS}.` });
+      }
+      updates.questionSet = qs;
+    }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'No batch changes provided.' });
+    }
 
     const updatedRows = await db
       .update(batches)
@@ -382,6 +422,9 @@ adminRouter.patch('/batches/:id', async (req: AdminAuthRequest, res) => {
       .returning();
 
     const updated = updatedRows[0];
+    const serialized = serializeBatch(updated);
+    realtimeHub.broadcastBatchUpdate(batchId, serialized);
+
     await logAudit({
       actorType: 'ADMIN',
       actorId: req.adminUser!.email,
@@ -391,10 +434,56 @@ adminRouter.patch('/batches/:id', async (req: AdminAuthRequest, res) => {
       details: updates,
     });
 
-    return res.json({ batch: serializeBatch(updated) });
-  } catch (err) {
+    return res.json({ batch: serialized });
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string };
+    if (pgErr?.code === '23505') {
+      return res.status(409).json({ error: 'Another batch already uses that batch code.' });
+    }
     console.error('Update batch error:', err);
     return res.status(500).json({ error: 'Failed to update batch.' });
+  }
+});
+
+// Accessible to BOTH Admins and S Admins: assign/switch Question Set (1..5) for any batch
+adminRouter.patch('/batches/:id/question-set', async (req: AdminAuthRequest, res) => {
+  try {
+    const batchId = Number(req.params.id);
+    if (!Number.isInteger(batchId) || batchId <= 0) {
+      return res.status(400).json({ error: 'Invalid batch ID.' });
+    }
+    const qs = Number(req.body?.questionSet);
+    if (!Number.isInteger(qs) || qs < 1 || qs > TOTAL_QUESTION_SETS) {
+      return res.status(400).json({ error: `Question Set must be between 1 and ${TOTAL_QUESTION_SETS}.` });
+    }
+    const existing = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
+    if (!existing.length) {
+      return res.status(404).json({ error: 'Batch not found.' });
+    }
+    const updatedRows = await db
+      .update(batches)
+      .set({ questionSet: qs })
+      .where(eq(batches.id, batchId))
+      .returning();
+
+    const updated = updatedRows[0];
+    const serialized = serializeBatch(updated);
+    realtimeHub.broadcastBatchUpdate(batchId, serialized);
+    realtimeHub.broadcastAdminEvent('batch:changed', { batchId, questionSet: qs, status: updated.status });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'BATCH_QUESTION_SET_CHANGED',
+      targetType: 'BATCH',
+      targetId: updated.batchCode,
+      details: { previousSet: existing[0].questionSet ?? 1, questionSet: qs },
+    });
+
+    return res.json({ batch: serialized });
+  } catch (err) {
+    console.error('Update batch question set error:', err);
+    return res.status(500).json({ error: 'Failed to change batch question set.' });
   }
 });
 
@@ -703,7 +792,11 @@ adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
 
     let issuedAccessCode: string | undefined;
     if (req.body?.accessCode && String(req.body.accessCode).trim()) {
-      issuedAccessCode = String(req.body.accessCode).trim().toUpperCase();
+      const checked = sanitizeCustomAccessCode(req.body.accessCode);
+      if (!checked.ok) {
+        return res.status(400).json({ error: checked.error });
+      }
+      issuedAccessCode = checked.code;
       updates.accessCodeHash = hashAccessCode(issuedAccessCode);
       updates.accessCodeEnc = encryptAccessCode(issuedAccessCode);
     }
@@ -1056,6 +1149,417 @@ adminRouter.post('/students/:id/reset-code', async (req: AdminAuthRequest, res) 
   } catch (err) {
     console.error('Reset access code error:', err);
     return res.status(500).json({ error: 'Could not regenerate access code.' });
+  }
+});
+
+// Super Admin: Set custom access code inline for an official student
+adminRouter.post('/students/:id/set-code', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
+
+    const useRandom = Boolean(req.body?.generateRandom);
+    let finalCode: string;
+    if (useRandom) {
+      finalCode = generateReadableAccessCode();
+    } else {
+      const checked = sanitizeCustomAccessCode(req.body?.accessCode);
+      if (!checked.ok) {
+        return res.status(400).json({ error: checked.error });
+      }
+      finalCode = checked.code;
+    }
+
+    const updated = await db
+      .update(students)
+      .set({
+        accessCodeHash: hashAccessCode(finalCode),
+        accessCodeEnc: encryptAccessCode(finalCode),
+      })
+      .where(eq(students.id, id))
+      .returning();
+
+    if (!updated.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+
+    if (req.body?.revokeSession) {
+      await pauseStudentStopwatch(id, new Date());
+      await db
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(eq(sessions.studentId, id), ne(sessions.status, 'COMPLETED')));
+      realtimeHub.sendSessionCommand(id, {
+        action: 'KICK',
+        reason: 'Your access code was updated by an Administrator. Sign in again with your new code.',
+      });
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: useRandom ? 'ACCESS_CODE_ROTATED' : 'ACCESS_CODE_CUSTOM_SET',
+      targetType: 'STUDENT',
+      targetId: updated[0].competitionId,
+      details: { revokedSession: Boolean(req.body?.revokeSession) },
+    });
+
+    return res.json({
+      id: updated[0].id,
+      competitionId: updated[0].competitionId,
+      fullName: updated[0].fullName,
+      accessCode: finalCode,
+    });
+  } catch (err) {
+    console.error('Set custom access code error:', err);
+    return res.status(500).json({ error: 'Failed to update access code.' });
+  }
+});
+
+// Super Admin: Bulk power actions for selected students (or an entire batch)
+adminRouter.post('/students/bulk-action', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const action = String(req.body?.action ?? '').trim().toUpperCase();
+    let targetIds = parseValidIdArray(req.body?.studentIds, 500);
+
+    // Optional: target an entire batch directly if batchScopeId is passed and studentIds is empty
+    if (targetIds.length === 0 && req.body?.batchScopeId) {
+      const scopeBatchId = Number(req.body.batchScopeId);
+      if (Number.isInteger(scopeBatchId) && scopeBatchId > 0) {
+        const batchStudents = await db
+          .select({ id: students.id })
+          .from(students)
+          .where(eq(students.batchId, scopeBatchId))
+          .orderBy(asc(students.competitionId));
+        targetIds = batchStudents.map((s) => s.id);
+      }
+    }
+
+    if (targetIds.length === 0) {
+      return res.status(400).json({ error: 'Select at least one student to run a bulk action.' });
+    }
+
+    const foundStudents = await db
+      .select()
+      .from(students)
+      .where(inArray(students.id, targetIds))
+      .orderBy(asc(students.competitionId));
+
+    if (foundStudents.length === 0) {
+      return res.status(404).json({ error: 'No matching students found.' });
+    }
+
+    const foundIds = foundStudents.map((s) => s.id);
+    const now = new Date();
+
+    if (action === 'ROTATE_CODES') {
+      const updatedCodes: Array<{ id: number; competitionId: string; accessCode: string }> = [];
+      await db.transaction(async (tx) => {
+        for (const st of foundStudents) {
+          const code = generateReadableAccessCode();
+          await tx
+            .update(students)
+            .set({
+              accessCodeHash: hashAccessCode(code),
+              accessCodeEnc: encryptAccessCode(code),
+            })
+            .where(eq(students.id, st.id));
+          updatedCodes.push({ id: st.id, competitionId: st.competitionId, accessCode: code });
+        }
+      });
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'STUDENTS_BULK_CODES_ROTATED',
+        targetType: 'STUDENT',
+        targetId: 'BULK',
+        details: { count: updatedCodes.length },
+      });
+
+      return res.json({
+        ok: true,
+        affectedCount: updatedCodes.length,
+        message: `Generated fresh access codes for ${updatedCodes.length} student${updatedCodes.length === 1 ? '' : 's'}.`,
+      });
+    }
+
+    if (action === 'SET_CUSTOM_CODE') {
+      const mode = String(req.body?.codeMode ?? 'PATTERN').trim().toUpperCase();
+      let assignedCodes: string[] = [];
+
+      if (mode === 'EXACT') {
+        const checked = sanitizeCustomAccessCode(req.body?.customCode);
+        if (!checked.ok) {
+          return res.status(400).json({ error: checked.error });
+        }
+        assignedCodes = foundStudents.map(() => checked.code);
+      } else {
+        const generated = generatePatternAccessCodes(
+          foundStudents.length,
+          req.body?.prefix ?? 'MVA',
+          req.body?.startNumber ?? 101,
+          req.body?.padLength ?? 3
+        );
+        if (!generated.ok) {
+          return res.status(400).json({ error: generated.error });
+        }
+        assignedCodes = generated.codes;
+      }
+
+      await db.transaction(async (tx) => {
+        for (let i = 0; i < foundStudents.length; i++) {
+          const code = assignedCodes[i];
+          await tx
+            .update(students)
+            .set({
+              accessCodeHash: hashAccessCode(code),
+              accessCodeEnc: encryptAccessCode(code),
+            })
+            .where(eq(students.id, foundStudents[i].id));
+        }
+      });
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'STUDENTS_BULK_CODES_CUSTOM',
+        targetType: 'STUDENT',
+        targetId: 'BULK',
+        details: {
+          count: foundStudents.length,
+          mode,
+          ...(mode === 'PATTERN' ? { prefix: String(req.body?.prefix ?? '').toUpperCase() } : {}),
+        },
+      });
+
+      return res.json({
+        ok: true,
+        affectedCount: foundStudents.length,
+        message:
+          mode === 'EXACT'
+            ? `Updated custom access code for ${foundStudents.length} student${foundStudents.length === 1 ? '' : 's'}.`
+            : `Assigned sequential access codes (${assignedCodes[0]} → ${assignedCodes[assignedCodes.length - 1]}) to ${foundStudents.length} students.`,
+      });
+    }
+
+    if (action === 'ASSIGN_BATCH') {
+      const rawTargetBatch = req.body?.targetBatchId;
+      let targetBatchId: number | null = null;
+      let targetBatchCode = 'UNASSIGNED';
+
+      if (rawTargetBatch !== null && rawTargetBatch !== '' && rawTargetBatch !== undefined) {
+        const parsed = Number(rawTargetBatch);
+        if (!Number.isInteger(parsed) || parsed <= 0) {
+          return res.status(400).json({ error: 'Invalid target batch ID.' });
+        }
+        const batchRows = await db.select().from(batches).where(eq(batches.id, parsed)).limit(1);
+        if (!batchRows.length) {
+          return res.status(404).json({ error: 'Target batch not found.' });
+        }
+        targetBatchId = parsed;
+        targetBatchCode = batchRows[0].batchCode;
+      }
+
+      await db.transaction(async (tx) => {
+        await tx.update(students).set({ batchId: targetBatchId }).where(inArray(students.id, foundIds));
+        if (targetBatchId !== null) {
+          await tx
+            .update(playerProgress)
+            .set({ batchId: targetBatchId })
+            .where(inArray(playerProgress.studentId, foundIds));
+        }
+      });
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'STUDENTS_BULK_BATCH_ASSIGNED',
+        targetType: 'BATCH',
+        targetId: targetBatchCode,
+        details: { count: foundIds.length, targetBatchId },
+      });
+
+      return res.json({
+        ok: true,
+        affectedCount: foundIds.length,
+        message: `Assigned ${foundIds.length} student${foundIds.length === 1 ? '' : 's'} to ${targetBatchCode}.`,
+      });
+    }
+
+    if (action === 'SET_ACTIVE') {
+      const isActive = Boolean(req.body?.isActive);
+      await db.update(students).set({ isActive }).where(inArray(students.id, foundIds));
+
+      if (!isActive) {
+        for (const sid of foundIds) {
+          await pauseStudentStopwatch(sid, now);
+        }
+        await db
+          .update(sessions)
+          .set({ status: 'REVOKED', connected: false })
+          .where(and(inArray(sessions.studentId, foundIds), ne(sessions.status, 'COMPLETED')));
+        for (const sid of foundIds) {
+          realtimeHub.sendSessionCommand(sid, {
+            action: 'KICK',
+            reason: 'Your account was deactivated by an Administrator.',
+          });
+        }
+      }
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: isActive ? 'STUDENTS_BULK_ENABLED' : 'STUDENTS_BULK_DISABLED',
+        targetType: 'STUDENT',
+        targetId: 'BULK',
+        details: { count: foundIds.length, isActive },
+      });
+
+      return res.json({
+        ok: true,
+        affectedCount: foundIds.length,
+        message: `${isActive ? 'Enabled' : 'Disabled'} ${foundIds.length} student account${foundIds.length === 1 ? '' : 's'}.`,
+      });
+    }
+
+    if (action === 'RECOVER_SESSIONS') {
+      for (const sid of foundIds) {
+        await pauseStudentStopwatch(sid, now);
+      }
+      await db
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(inArray(sessions.studentId, foundIds), ne(sessions.status, 'COMPLETED')));
+      for (const sid of foundIds) {
+        realtimeHub.sendSessionCommand(sid, {
+          action: 'KICK',
+          reason: 'An Administrator unlocked your session. You may sign in again immediately.',
+        });
+      }
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'STUDENTS_BULK_SESSIONS_RECOVERED',
+        targetType: 'STUDENT',
+        targetId: 'BULK',
+        details: { count: foundIds.length },
+      });
+
+      return res.json({
+        ok: true,
+        affectedCount: foundIds.length,
+        message: `Unlocked workstation sessions for ${foundIds.length} student${foundIds.length === 1 ? '' : 's'}.`,
+      });
+    }
+
+    if (action === 'UNLOCK_PROCTOR') {
+      await db
+        .update(playerProgress)
+        .set({
+          proctorLocked: false,
+          proctorWarningsCount: 0,
+          proctorLockedAt: null,
+          proctorLastViolation: null,
+          updatedAt: now,
+        })
+        .where(inArray(playerProgress.studentId, foundIds));
+
+      for (const sid of foundIds) {
+        realtimeHub.sendSessionCommand(sid, {
+          action: 'SYNC',
+          reason: 'An Administrator unlocked your proctoring hold and reset warnings.',
+        });
+      }
+
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'STUDENTS_BULK_PROCTOR_UNLOCKED',
+        targetType: 'STUDENT',
+        targetId: 'BULK',
+        details: { count: foundIds.length },
+      });
+
+      return res.json({
+        ok: true,
+        affectedCount: foundIds.length,
+        message: `Cleared proctoring lockouts & warnings for ${foundIds.length} student${foundIds.length === 1 ? '' : 's'}.`,
+      });
+    }
+
+    return res.status(400).json({ error: 'Unsupported bulk student action.' });
+  } catch (err) {
+    console.error('Bulk student action error:', err);
+    return res.status(500).json({ error: 'Failed to execute bulk student action.' });
+  }
+});
+
+// Super Admin: Export Official Student Credentials & Access Codes CSV
+adminRouter.get('/students/export.csv', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    const filterBatchId = req.query.batchId ? Number(req.query.batchId) : null;
+    const filterClass = req.query.className ? String(req.query.className).trim() : '';
+
+    const [allStudents, allBatches] = await Promise.all([
+      db.select().from(students).orderBy(asc(students.competitionId)),
+      db.select().from(batches),
+    ]);
+    const batchMap = new Map(allBatches.map((b) => [b.id, b.batchCode]));
+
+    const filtered = allStudents.filter((s) => {
+      if (filterBatchId && Number.isInteger(filterBatchId) && s.batchId !== filterBatchId) {
+        return false;
+      }
+      if (filterClass && s.className !== filterClass) {
+        return false;
+      }
+      return true;
+    });
+
+    const rows = filtered.map((s) => {
+      let code = '';
+      if (s.accessCodeEnc) {
+        try {
+          code = decryptAccessCode(s.accessCodeEnc) || '';
+        } catch {
+          code = '';
+        }
+      }
+      return [
+        s.competitionId,
+        s.fullName,
+        s.className,
+        s.section,
+        (s.batchId != null ? batchMap.get(s.batchId) : '') || 'UNASSIGNED',
+        s.isActive ? 'ACTIVE' : 'DISABLED',
+        code,
+      ];
+    });
+
+    const csv = buildCsv(
+      ['Competition ID', 'Full Name', 'Class', 'Section', 'Batch', 'Status', 'Access Code'],
+      rows
+    );
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'STUDENTS_CREDENTIALS_EXPORTED',
+      targetType: 'STUDENT',
+      targetId: 'CSV',
+      details: { count: rows.length, filterBatchId, filterClass },
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-official-credentials.csv"');
+    return res.send(csv);
+  } catch (err) {
+    console.error('Official credentials CSV export error:', err);
+    return res.status(500).json({ error: 'Failed to export student credentials CSV.' });
   }
 });
 
@@ -1588,6 +2092,10 @@ adminRouter.post('/passwords', requireSuperAdmin, async (req: AdminAuthRequest, 
     }
 
     const admin = found[0];
+    const perm = canManageAdminTarget(req.adminUser, admin, 'PASSWORD');
+    if (!perm.allowed) {
+      return res.status(403).json({ error: perm.error || 'Action not permitted.' });
+    }
     if (admin.passwordHash && (await verifyPasswordAsync(newPassword, admin.passwordHash))) {
       return res.status(409).json({ error: 'That password is already active for this administrator.' });
     }
@@ -1706,8 +2214,10 @@ adminRouter.get('/team', requireSuperAdmin, async (req: AdminAuthRequest, res) =
       sessionsByAdmin.set(s.adminId, list);
     }
 
+    const sortedRows = sortAdminTeam(rows);
+
     return res.json({
-      admins: rows.map((r) => {
+      admins: sortedRows.map((r) => {
         const deviceSessions = sessionsByAdmin.get(r.id) || [];
         return {
           id: r.id,
@@ -1719,6 +2229,8 @@ adminRouter.get('/team', requireSuperAdmin, async (req: AdminAuthRequest, res) =
           activeSessions: deviceSessions.length,
           sessions: deviceSessions,
           createdAt: r.createdAt.toISOString(),
+          canManage: canManageAdminTarget(req.adminUser, r, 'UPDATE').allowed,
+          canDemoteOrDelete: canManageAdminTarget(req.adminUser, r, 'DELETE').allowed,
         };
       }),
     });
@@ -1806,22 +2318,25 @@ adminRouter.delete('/team/:id/sessions/:sessionId', requireSuperAdmin, async (re
       return res.status(400).json({ error: 'Invalid administrator or session ID.' });
     }
 
-    const [targetRows, deletedRows] = await Promise.all([
-      db.select().from(administrators).where(eq(administrators.id, adminId)).limit(1),
-      db
-        .delete(adminSessions)
-        .where(and(eq(adminSessions.id, sessionId), eq(adminSessions.adminId, adminId)))
-        .returning(),
-    ]);
-
+    const targetRows = await db.select().from(administrators).where(eq(administrators.id, adminId)).limit(1);
     if (!targetRows.length) {
       return res.status(404).json({ error: 'Administrator not found.' });
     }
+    const target = targetRows[0];
+    const perm = canManageAdminTarget(req.adminUser, target, 'REVOKE_SESSIONS');
+    if (!perm.allowed) {
+      return res.status(403).json({ error: perm.error || 'Action not permitted.' });
+    }
+
+    const deletedRows = await db
+      .delete(adminSessions)
+      .where(and(eq(adminSessions.id, sessionId), eq(adminSessions.adminId, adminId)))
+      .returning();
+
     if (!deletedRows.length) {
       return res.status(404).json({ error: 'Device session not found or already signed out.' });
     }
 
-    const target = targetRows[0];
     const revoked = deletedRows[0];
     const info =
       revoked.deviceInfo && typeof revoked.deviceInfo === 'object'
@@ -1932,6 +2447,19 @@ adminRouter.patch('/team/:id', requireSuperAdmin, async (req: AdminAuthRequest, 
       return res.status(404).json({ error: 'Administrator not found.' });
     }
     const target = found[0];
+    const isDemoting =
+      typeof req.body?.role === 'string' &&
+      target.role === 'SUPER_ADMIN' &&
+      req.body.role.trim().toUpperCase() !== 'SUPER_ADMIN';
+    const mutationKind = isDemoting
+      ? 'DEMOTE'
+      : typeof req.body?.password === 'string' && req.body.password.length > 0
+        ? 'PASSWORD'
+        : 'UPDATE';
+    const perm = canManageAdminTarget(req.adminUser, target, mutationKind);
+    if (!perm.allowed) {
+      return res.status(403).json({ error: perm.error || 'Action not permitted.' });
+    }
 
     const updates: Partial<typeof administrators.$inferInsert> = {};
 
@@ -1945,7 +2473,7 @@ adminRouter.patch('/team/:id', requireSuperAdmin, async (req: AdminAuthRequest, 
         return res.status(400).json({ error: 'Role must be SUPER_ADMIN or ADMIN.' });
       }
       if (target.id === req.adminUser!.id && nextRole !== 'SUPER_ADMIN') {
-        return res.status(400).json({ error: 'You cannot demote your own Super Admin account.' });
+        return res.status(400).json({ error: 'You cannot demote your own S Admin account.' });
       }
       if (target.role === 'SUPER_ADMIN' && nextRole !== 'SUPER_ADMIN') {
         const superAdmins = await db
@@ -1953,7 +2481,7 @@ adminRouter.patch('/team/:id', requireSuperAdmin, async (req: AdminAuthRequest, 
           .from(administrators)
           .where(eq(administrators.role, 'SUPER_ADMIN'));
         if (superAdmins.length <= 1) {
-          return res.status(400).json({ error: 'At least one Super Admin must remain active.' });
+          return res.status(400).json({ error: 'At least one S Admin must remain active.' });
         }
       }
       updates.role = nextRole;
@@ -2019,6 +2547,10 @@ adminRouter.post('/team/:id/revoke-sessions', requireSuperAdmin, async (req: Adm
       return res.status(404).json({ error: 'Administrator not found.' });
     }
     const target = found[0];
+    const perm = canManageAdminTarget(req.adminUser, target, 'REVOKE_SESSIONS');
+    if (!perm.allowed) {
+      return res.status(403).json({ error: perm.error || 'Action not permitted.' });
+    }
     const excludeCurrent = Boolean(req.body?.excludeCurrent) && req.adminUser?.id === id && Boolean(req.adminUser?.sessionId);
 
     if (excludeCurrent && req.adminUser?.sessionId) {
@@ -2063,13 +2595,17 @@ adminRouter.delete('/team/:id', requireSuperAdmin, async (req: AdminAuthRequest,
       return res.status(404).json({ error: 'Administrator not found.' });
     }
     const target = found[0];
+    const perm = canManageAdminTarget(req.adminUser, target, 'DELETE');
+    if (!perm.allowed) {
+      return res.status(403).json({ error: perm.error || 'Action not permitted.' });
+    }
     if (target.role === 'SUPER_ADMIN') {
       const superAdmins = await db
         .select({ id: administrators.id })
         .from(administrators)
         .where(eq(administrators.role, 'SUPER_ADMIN'));
       if (superAdmins.length <= 1) {
-        return res.status(400).json({ error: 'Cannot delete the last remaining Super Admin.' });
+        return res.status(400).json({ error: 'Cannot delete the last remaining S Admin.' });
       }
     }
 

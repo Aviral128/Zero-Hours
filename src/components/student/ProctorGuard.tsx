@@ -41,6 +41,54 @@ function isBrowserFullscreenOrKiosk(): boolean {
   }
 }
 
+interface WindowSizeCheck {
+  shrunk: boolean;
+  widthPct: number;
+  heightPct: number;
+}
+
+/**
+ * Checks if the browser window has been shrunk/unmaximized even slightly
+ * relative to the available desktop workspace (screen.availWidth/availHeight)
+ * or relative to the largest window size seen during this session.
+ */
+function checkBrowserWindowShrunk(
+  baselineOuter?: { w: number; h: number } | null
+): WindowSizeCheck {
+  if (typeof window === 'undefined' || typeof window.screen === 'undefined') {
+    return { shrunk: false, widthPct: 100, heightPct: 100 };
+  }
+  if (isBrowserFullscreenOrKiosk()) {
+    return { shrunk: false, widthPct: 100, heightPct: 100 };
+  }
+
+  const availW = window.screen.availWidth || window.screen.width || 0;
+  const availH = window.screen.availHeight || window.screen.height || 0;
+  const outerW = window.outerWidth || 0;
+  const outerH = window.outerHeight || 0;
+
+  // Only enforce on desktop/laptop screens where window resizing applies
+  if (availW < 760 || availH < 520 || outerW <= 0 || outerH <= 0) {
+    return { shrunk: false, widthPct: 100, heightPct: 100 };
+  }
+
+  const widthPct = Math.min(100, Math.round((outerW / availW) * 100));
+  const heightPct = Math.min(100, Math.round((outerH / availH) * 100));
+
+  // A maximized window fills ~97–100% of availWidth and ~94–100% of availHeight.
+  // Shrinking width below 93% or height below 90% (or pulling inward by >= 55px from peak size) triggers immediately.
+  const belowMaximizedThreshold = outerW < availW * 0.93 || outerH < availH * 0.9;
+  const pulledInFromBaseline =
+    Boolean(baselineOuter && baselineOuter.w > 0 && baselineOuter.h > 0) &&
+    (baselineOuter!.w - outerW >= 55 || baselineOuter!.h - outerH >= 55);
+
+  return {
+    shrunk: belowMaximizedThreshold || pulledInFromBaseline,
+    widthPct,
+    heightPct,
+  };
+}
+
 async function lockEscapeKeyInFullscreen(): Promise<void> {
   try {
     const nav = navigator as Navigator & {
@@ -118,12 +166,14 @@ interface ProctorGuardProps {
 }
 
 export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
+  const activeMode = useGameStore((s) => s.activeMode);
   const screen = useGameStore((s) => s.screen);
   const bootstrap = useGameStore((s) => s.bootstrap);
   const authToken = useGameStore((s) => s.authToken);
   const updateProgress = useGameStore((s) => s.updateProgress);
   const closeChallenge = useGameStore((s) => s.closeChallenge);
   const refreshSession = useGameStore((s) => s.refreshSession);
+  const isMockMode = (bootstrap?.mode ?? activeMode) === 'MOCK';
 
   // Strict server-logged proctoring (warnings, live admin alerts, lockout) runs during active competition
   const isProctoringActive =
@@ -138,12 +188,23 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
 
   const [inFullscreen, setInFullscreen] = useState<boolean>(() => isBrowserFullscreenOrKiosk());
   const [fullscreenBlockedByEmbed, setFullscreenBlockedByEmbed] = useState(false);
+  const [windowSizeState, setWindowSizeState] = useState<WindowSizeCheck>(() =>
+    checkBrowserWindowShrunk(null)
+  );
+  const [shrinkNotice, setShrinkNotice] = useState<string | null>(null);
   const [activeWarning, setActiveWarning] = useState<ActiveWarningBanner | null>(null);
   const [enteringFs, setEnteringFs] = useState(false);
 
   const wasFullscreenRef = useRef(isBrowserFullscreenOrKiosk());
+  const wasShrunkRef = useRef(windowSizeState.shrunk);
+  const baselineOuterRef = useRef<{ w: number; h: number } | null>(
+    typeof window !== 'undefined' && window.outerWidth > 0 && window.outerHeight > 0
+      ? { w: window.outerWidth, h: window.outerHeight }
+      : null
+  );
   const lastReportAtRef = useRef(0);
   const blurTimerRef = useRef<number | null>(null);
+  const resizeCheckTimerRef = useRef<number | null>(null);
   const mountedAtRef = useRef(Date.now());
   const prevLockedRef = useRef(proctorLocked);
 
@@ -156,6 +217,9 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
         wasFullscreenRef.current = true;
         void lockEscapeKeyInFullscreen();
       }
+      const sizeCheck = checkBrowserWindowShrunk(baselineOuterRef.current);
+      setWindowSizeState(sizeCheck);
+      wasShrunkRef.current = sizeCheck.shrunk;
     } else {
       setActiveWarning(null);
     }
@@ -191,8 +255,8 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
   const reportViolation = useCallback(
     async (reason: ProctorViolationReason, detail?: string) => {
       if (!isProctoringActive || proctorLocked) return;
-      // 1.5s startup grace right after entering PLAYING so initial focus transition isn't penalized
-      if (Date.now() - mountedAtRef.current < 1500) return;
+      // 4.0s startup grace right after login / entering PLAYING or fullscreen so browser transitions never trigger a false warning
+      if (Date.now() - mountedAtRef.current < 4000) return;
 
       const now = Date.now();
       if (now - lastReportAtRef.current < 2600) return;
@@ -203,7 +267,11 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
       try {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (authToken) headers.Authorization = `Bearer ${authToken}`;
-        const res = await fetch('/api/student/proctor/violation', {
+        const violationUrl =
+          bootstrap?.mode === 'MOCK'
+            ? '/api/mock/proctor/violation'
+            : '/api/student/proctor/violation';
+        const res = await fetch(violationUrl, {
           method: 'POST',
           headers,
           credentials: 'include',
@@ -231,38 +299,92 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
         });
       }
     },
-    [authToken, isProctoringActive, proctorLocked, updateProgress, warningsCount]
+    [authToken, bootstrap?.mode, isProctoringActive, proctorLocked, updateProgress, warningsCount]
   );
 
-  // Track fullscreen state from the very start across ALL student screens (Title, Login, Waiting, Playing, etc.)
+  // Track fullscreen AND browser window size across ALL student screens (Title, Login, Waiting, Playing, etc.)
   useEffect(() => {
-    const syncFullscreenState = () => {
+    const evaluateWindowAndFullscreen = (fromResizeOrPoll = false) => {
       const nowFs = isBrowserFullscreenOrKiosk();
       setInFullscreen(nowFs);
       if (nowFs) {
         wasFullscreenRef.current = true;
         setFullscreenBlockedByEmbed(false);
+        setWindowSizeState({ shrunk: false, widthPct: 100, heightPct: 100 });
+        setShrinkNotice(null);
+        wasShrunkRef.current = false;
         void lockEscapeKeyInFullscreen();
-      } else {
-        unlockEscapeKey();
-        if (wasFullscreenRef.current && isProctoringActive && !proctorLocked) {
-          void reportViolation('FULLSCREEN_EXIT', 'Pressed Esc or exited fullscreen mode');
+        return;
+      }
+
+      unlockEscapeKey();
+      if (!fromResizeOrPoll && wasFullscreenRef.current && isProctoringActive && !proctorLocked) {
+        void reportViolation('FULLSCREEN_EXIT', 'Pressed Esc or exited fullscreen mode');
+      }
+
+      // Keep track of the largest browser window size seen so pulling edges inward even slightly is detected
+      if (typeof window !== 'undefined' && window.outerWidth > 0 && window.outerHeight > 0) {
+        if (!baselineOuterRef.current) {
+          baselineOuterRef.current = { w: window.outerWidth, h: window.outerHeight };
+        } else {
+          baselineOuterRef.current = {
+            w: Math.max(baselineOuterRef.current.w, window.outerWidth),
+            h: Math.max(baselineOuterRef.current.h, window.outerHeight),
+          };
         }
+      }
+
+      const sizeCheck = checkBrowserWindowShrunk(baselineOuterRef.current);
+      setWindowSizeState(sizeCheck);
+
+      if (!sizeCheck.shrunk) {
+        setShrinkNotice(null);
+        wasShrunkRef.current = false;
+        return;
+      }
+
+      // Trigger an immediate proctoring strike if the student shrinks the browser window during active gameplay
+      if (sizeCheck.shrunk && !wasShrunkRef.current && isProctoringActive && !proctorLocked) {
+        wasShrunkRef.current = true;
+        void reportViolation(
+          'WINDOW_MINIMIZE',
+          `Browser window shrunk below full size (${sizeCheck.widthPct}% × ${sizeCheck.heightPct}%)`
+        );
+      } else if (sizeCheck.shrunk) {
+        wasShrunkRef.current = true;
       }
     };
 
-    document.addEventListener('fullscreenchange', syncFullscreenState);
-    document.addEventListener('webkitfullscreenchange', syncFullscreenState as EventListener);
-    window.addEventListener('resize', syncFullscreenState);
+    const handleFullscreenChange = () => evaluateWindowAndFullscreen(false);
+    const handleWindowResize = () => {
+      if (resizeCheckTimerRef.current !== null) {
+        window.clearTimeout(resizeCheckTimerRef.current);
+      }
+      resizeCheckTimerRef.current = window.setTimeout(() => {
+        evaluateWindowAndFullscreen(true);
+      }, 140);
+    };
+
+    evaluateWindowAndFullscreen(true);
+    const sizePollId = window.setInterval(() => evaluateWindowAndFullscreen(true), 650);
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange as EventListener);
+    window.addEventListener('resize', handleWindowResize);
 
     return () => {
-      document.removeEventListener('fullscreenchange', syncFullscreenState);
-      document.removeEventListener('webkitfullscreenchange', syncFullscreenState as EventListener);
-      window.removeEventListener('resize', syncFullscreenState);
+      if (resizeCheckTimerRef.current !== null) {
+        window.clearTimeout(resizeCheckTimerRef.current);
+        resizeCheckTimerRef.current = null;
+      }
+      window.clearInterval(sizePollId);
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange as EventListener);
+      window.removeEventListener('resize', handleWindowResize);
     };
   }, [isProctoringActive, proctorLocked, reportViolation]);
 
-  // Active competition proctoring listeners: tab switch, window minimize/blur, shrink, DevTools & new-tab shortcuts
+  // Active competition proctoring listeners: tab switch, window minimize/blur, DevTools & new-tab shortcuts
   useEffect(() => {
     if (!isProctoringActive || proctorLocked) return;
 
@@ -285,21 +407,6 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
       if (blurTimerRef.current !== null) {
         clearTimeout(blurTimerRef.current);
         blurTimerRef.current = null;
-      }
-    };
-
-    const handleResize = () => {
-      if (isBrowserFullscreenOrKiosk()) return;
-      if (
-        fullscreenBlockedByEmbed &&
-        typeof window.screen !== 'undefined' &&
-        window.screen.availWidth >= 900 &&
-        window.outerWidth > 0 &&
-        window.outerHeight > 0 &&
-        (window.outerWidth < window.screen.availWidth * 0.78 ||
-          window.outerHeight < window.screen.availHeight * 0.74)
-      ) {
-        void reportViolation('WINDOW_MINIMIZE', 'Window resized / minimized below maximized size');
       }
     };
 
@@ -364,7 +471,6 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
-    window.addEventListener('resize', handleResize);
     window.addEventListener('keydown', handleProctorKeydown, { capture: true });
 
     return () => {
@@ -373,26 +479,42 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
-      window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleProctorKeydown, { capture: true });
     };
-  }, [fullscreenBlockedByEmbed, isProctoringActive, proctorLocked, reportViolation]);
+  }, [isProctoringActive, proctorLocked, reportViolation]);
 
   const handleEnterFullscreen = async () => {
     setEnteringFs(true);
+    setShrinkNotice(null);
+    mountedAtRef.current = Date.now();
     soundEngine.unlockNow();
     const ok = await requestBrowserFullscreen();
     setEnteringFs(false);
     if (ok) {
+      mountedAtRef.current = Date.now();
       wasFullscreenRef.current = true;
       setInFullscreen(true);
       setFullscreenBlockedByEmbed(false);
+      setWindowSizeState({ shrunk: false, widthPct: 100, heightPct: 100 });
+      wasShrunkRef.current = false;
       setActiveWarning(null);
       soundEngine.playMenuConfirm();
     } else {
-      // Embedded iframe preview policy prevented Fullscreen API; keep active anti-tab/minimize protection enabled
+      // Embedded iframe preview policy prevented Fullscreen API; enforce maximized browser window size
+      const sizeCheck = checkBrowserWindowShrunk(null);
+      setWindowSizeState(sizeCheck);
       setFullscreenBlockedByEmbed(true);
-      setActiveWarning(null);
+      if (sizeCheck.shrunk) {
+        soundEngine.playReject();
+        setShrinkNotice(
+          `Your browser window is currently ${sizeCheck.widthPct}% × ${sizeCheck.heightPct}% of screen size. Maximize the browser window to full size before continuing.`
+        );
+      } else {
+        baselineOuterRef.current = { w: window.outerWidth, h: window.outerHeight };
+        wasShrunkRef.current = false;
+        setActiveWarning(null);
+        soundEngine.playMenuConfirm();
+      }
     }
   };
 
@@ -453,14 +575,14 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
             </div>
 
             <div className="rounded-xl bg-[#14070D] border border-[#FFB800]/45 px-4 py-3 text-xs sm:text-sm text-[#FFE5A3] leading-relaxed">
-              <strong className="text-white">Super Administrator Unlock Required:</strong> Stay seated and call an
-              invigilator. Only a <strong className="text-[#FFD166]">Super Administrator</strong> can unlock this
-              workstation from the Super Admin Panel. Your screen will resume automatically once unlocked.
+              <strong className="text-white">Administrator Unlock Required:</strong> Stay seated and call an
+              invigilator. An <strong className="text-[#FFD166]">Administrator</strong> can unlock this
+              workstation from the Admin Panel. Your screen will resume automatically once unlocked.
             </div>
 
             <div className="font-mono text-[11px] text-[#8F7A87] flex items-center justify-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#FF2A5F] animate-ping" />
-              <span>Awaiting live unlock signal from Super Admin Panel...</span>
+              <span>Awaiting live unlock signal from Admin Panel...</span>
             </div>
           </div>
         </div>
@@ -521,7 +643,7 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
                 <span>
                   You have used <strong className="text-[#FF6B8E]">2 of 2 warnings</strong>. One more tab switch,
                   minimize, or fullscreen exit will <strong className="text-white">lock your workstation</strong> until
-                  a <strong className="text-[#FFD166]">Super Administrator</strong> unlocks it.
+                  an <strong className="text-[#FFD166]">Administrator</strong> unlocks it.
                 </span>
               ) : (
                 <span>
@@ -530,6 +652,12 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
                 </span>
               )}
             </div>
+
+            {shrinkNotice && (
+              <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 px-4 py-2.5 text-xs text-[#FFD5E0] font-medium">
+                {shrinkNotice}
+              </div>
+            )}
 
             <button
               type="button"
@@ -547,9 +675,10 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
   }
 
   /* ============================================================================
-   * 3. MANDATORY FULLSCREEN GATE (ENFORCED FROM START ACROSS ALL STUDENT SCREENS)
+   * 3. MANDATORY FULLSCREEN / MAXIMIZED WINDOW GATE (ENFORCED ACROSS ALL SCREENS)
    * ========================================================================== */
-  if (!inFullscreen && !fullscreenBlockedByEmbed) {
+  const showWindowShrunkGate = !inFullscreen && fullscreenBlockedByEmbed && windowSizeState.shrunk;
+  if ((!inFullscreen && !fullscreenBlockedByEmbed) || showWindowShrunkGate) {
     const isPreLogin = screen === 'TITLE' || screen === 'LOGIN';
     return (
       <div
@@ -558,43 +687,112 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
         aria-labelledby="proctor-fs-title"
         className="fixed inset-0 z-[85] bg-[#02050D]/95 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6"
       >
-        <div className="w-full max-w-lg rounded-2xl border border-[#00F0FF]/55 bg-[#070D1B] shadow-[0_0_75px_rgba(0,240,255,0.24)] overflow-hidden">
-          <div className="px-5 py-3.5 bg-[#00F0FF]/12 border-b border-[#00F0FF]/30 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.2em] text-[#00F0FF]">
-              <ShieldCheck className="w-4 h-4" />
-              <span>MANDATORY FULLSCREEN MODE</span>
+        <div
+          className={`w-full max-w-lg rounded-2xl border bg-[#070D1B] overflow-hidden ${
+            showWindowShrunkGate
+              ? 'border-[#FFB800]/75 shadow-[0_0_75px_rgba(255,184,0,0.28)]'
+              : 'border-[#00F0FF]/55 shadow-[0_0_75px_rgba(0,240,255,0.24)]'
+          }`}
+        >
+          <div
+            className={`px-5 py-3.5 border-b flex items-center justify-between gap-2 ${
+              showWindowShrunkGate
+                ? 'bg-[#FFB800]/16 border-[#FFB800]/40'
+                : isMockMode
+                  ? 'bg-[#F59E0B]/15 border-[#F59E0B]/35'
+                  : 'bg-[#00F0FF]/12 border-[#00F0FF]/30'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.2em] ${
+                showWindowShrunkGate
+                  ? 'text-[#FFD166]'
+                  : isMockMode
+                    ? 'text-[#FCD34D]'
+                    : 'text-[#00F0FF]'
+              }`}
+            >
+              {showWindowShrunkGate ? (
+                <AlertTriangle className="w-4 h-4" />
+              ) : (
+                <ShieldCheck className="w-4 h-4" />
+              )}
+              <span>
+                {showWindowShrunkGate
+                  ? 'WINDOW RESIZE WARNING'
+                  : isMockMode
+                    ? 'MOCK ARENA · FULLSCREEN'
+                    : 'MANDATORY FULLSCREEN MODE'}
+              </span>
             </div>
-            {isProctoringActive ? (
+            {showWindowShrunkGate ? (
+              <span className="font-mono text-[11px] font-bold text-[#FFD166]">
+                SIZE: {windowSizeState.widthPct}% × {windowSizeState.heightPct}%
+              </span>
+            ) : isProctoringActive ? (
               <span className="font-mono text-[11px] text-[#9EB4CE]">
                 Warnings: {warningsCount}/{PROCTOR_MAX_WARNINGS}
               </span>
             ) : (
-              <span className="font-mono text-[11px] text-[#00FF9D]">
-                EXAM LOCKDOWN
+              <span className={`font-mono text-[11px] ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00FF9D]'}`}>
+                {isMockMode ? '20-QUESTION PRACTICE' : 'EXAM LOCKDOWN'}
               </span>
             )}
           </div>
 
           <div className="p-6 sm:p-7 space-y-5 text-center">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#00F0FF]/15 border border-[#00F0FF]/45 flex items-center justify-center text-[#00F0FF]">
-              <Maximize2 className="w-7 h-7" />
+            <div
+              className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center ${
+                showWindowShrunkGate
+                  ? 'bg-[#FFB800]/15 border-[#FFB800]/55 text-[#FFD166]'
+                  : 'bg-[#00F0FF]/15 border-[#00F0FF]/45 text-[#00F0FF]'
+              }`}
+            >
+              {showWindowShrunkGate ? (
+                <AlertTriangle className="w-7 h-7" />
+              ) : (
+                <Maximize2 className="w-7 h-7" />
+              )}
             </div>
 
             <div className="space-y-2">
               <h2 id="proctor-fs-title" className="font-display text-2xl font-bold text-white">
-                {isProctoringActive ? 'Return to Fullscreen to Continue' : 'Enter Fullscreen to Launch CHRONOSPHERE'}
+                {showWindowShrunkGate
+                  ? 'Browser Window Shrunk — Maximize to Continue'
+                  : isProctoringActive
+                    ? 'Return to Fullscreen to Continue'
+                    : 'Enter Fullscreen to Launch CHRONOSPHERE'}
               </h2>
               <p className="text-sm text-[#C8D7EA] leading-relaxed">
-                CHRONOSPHERE runs in <strong className="text-white">Full Borderless Browser Mode</strong> from start to
-                finish — hiding the URL bar, tabs, and toolbar. Minimizing, exiting fullscreen, or switching tabs triggers
-                an instant admin alert.
+                {showWindowShrunkGate ? (
+                  <>
+                    Your browser window was resized to{' '}
+                    <strong className="text-[#FFD166]">
+                      {windowSizeState.widthPct}% × {windowSizeState.heightPct}%
+                    </strong>{' '}
+                    of the screen. Shrinking or split-screening the window is not permitted during CHRONOSPHERE.
+                    Expand your browser to full screen to resume immediately.
+                  </>
+                ) : (
+                  <>
+                    CHRONOSPHERE runs in <strong className="text-white">Full Borderless Browser Mode</strong> from
+                    start to finish — hiding the URL bar, tabs, and toolbar. Minimizing, resizing, exiting fullscreen,
+                    or switching tabs triggers an instant admin alert.
+                  </>
+                )}
               </p>
             </div>
 
+            {shrinkNotice && (
+              <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 px-4 py-2.5 text-xs text-[#FFD5E0] font-medium">
+                {shrinkNotice}
+              </div>
+            )}
+
             <div className="rounded-xl bg-[#040812] border border-white/10 p-3.5 text-left text-xs text-[#BFD0E5] space-y-1.5">
-              <div>• <strong className="text-white">Zero Browser Chrome:</strong> Fullscreen hides the address bar, tabs, and OS bar completely.</div>
-              <div>• <strong className="text-[#FFD166]">2-Warning Limit:</strong> During gameplay, 2 violations issue warnings and the 3rd locks your workstation.</div>
-              <div>• <strong className="text-[#FF6B8E]">Super Admin Unlock Only:</strong> Locked workstations can only be opened by a Super Admin.</div>
+              <div>• <strong className="text-white">Full Screen Required:</strong> Keep the browser maximized or in borderless fullscreen at all times.</div>
+              <div>• <strong className="text-[#FFD166]">2-Warning Limit:</strong> During gameplay, shrinking, minimizing, or switching tabs triggers warnings and locks on the 3rd strike.</div>
+              <div>• <strong className="text-[#FF6B8E]">Admin Unlock Only:</strong> Locked workstations can only be opened by an Admin.</div>
             </div>
 
             <button
@@ -606,10 +804,12 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
               <Maximize2 className="w-4 h-4" />
               <span>
                 {enteringFs
-                  ? 'Entering Fullscreen...'
-                  : isProctoringActive
-                    ? 'Enter Fullscreen & Resume'
-                    : 'Enter Fullscreen & Continue'}
+                  ? 'Checking Fullscreen...'
+                  : showWindowShrunkGate
+                    ? 'I Maximized My Window — Resume'
+                    : isProctoringActive
+                      ? 'Enter Fullscreen & Resume'
+                      : 'Enter Fullscreen & Continue'}
               </span>
             </button>
 

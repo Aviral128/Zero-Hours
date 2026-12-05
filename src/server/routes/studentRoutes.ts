@@ -41,18 +41,26 @@ import {
 import { toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.ts';
 import { getShuffledChallengeForStudent } from '../puzzles/shuffle.ts';
 import { validateChallengeSubmission } from '../puzzles/validators.ts';
-import { CUTSCENES, getCutsceneForChapterStart } from '../../shared/cutscenes.ts';
+import { CUTSCENES, getCutsceneForChapterStart, getMidCutsceneForObstacle } from '../../shared/cutscenes.ts';
+import {
+  GATE_REWARD_CONFIG,
+  batteryPctToMs,
+  getGateForChapterTransition,
+  getGateMinigameById,
+} from '../../shared/gateMinigames.ts';
 import {
   CHALLENGES_PER_CHAPTER,
   CHALLENGES_PER_OBSTACLE,
   PROCTOR_MAX_WARNINGS,
   TOTAL_CHALLENGES,
   type ChallengeOutcome,
+  type GateMinigameCompletionRecord,
   type ProctorViolationReason,
   type StudentProgressSnapshot,
 } from '../../shared/types.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { realtimeHub } from '../realtime.ts';
+import { getActiveGameMode } from '../systemMode.ts';
 
 export const studentRouter = Router();
 
@@ -75,7 +83,7 @@ const PROCTOR_REASON_LABELS: Record<ProctorViolationReason, string> = {
 };
 
 const PROCTOR_LOCK_MESSAGE =
-  'Workstation locked after exceeding 2 proctoring warnings. A Super Administrator must unlock your session from the Super Admin Panel.';
+  'Workstation locked after exceeding 2 proctoring warnings. An Administrator must unlock your session from the Admin Panel.';
 
 // 3-second server-side debounce prevents simultaneous blur + visibilitychange + fullscreenchange from double-counting
 const lastProctorViolationAt = new Map<number, number>();
@@ -221,6 +229,21 @@ async function resolveChallengeCompletion(params: {
           startedAt: now,
         })
         .onConflictDoNothing();
+    } else if (obstacleCleared) {
+      const midCs = getMidCutsceneForObstacle(def.obstacleNumber, false);
+      if (midCs && !progress.completedCutscenes.includes(midCs)) {
+        triggeredCutscene = midCs;
+        await tx
+          .insert(cutsceneCheckpoints)
+          .values({
+            studentId,
+            cutsceneId: midCs,
+            requiredDurationSec: CUTSCENES[midCs].durationSec,
+            status: 'STARTED',
+            startedAt: now,
+          })
+          .onConflictDoNothing();
+      }
     }
   });
 
@@ -240,6 +263,13 @@ async function resolveChallengeCompletion(params: {
 
 studentRouter.post('/login', async (req, res) => {
   try {
+    const modeSnap = await getActiveGameMode();
+    if (modeSnap.mode !== 'REAL') {
+      return res.status(403).json({
+        error: 'System is currently in Mock Practice Mode (15 Stations). Please sign in using your Mock Operator ID.',
+        activeMode: modeSnap.mode,
+      });
+    }
     await ensureChallengesSeeded();
     const competitionId = String(req.body?.competitionId ?? '').trim().toUpperCase();
     const accessCode = String(req.body?.accessCode ?? '').trim().toUpperCase();
@@ -427,6 +457,8 @@ studentRouter.post('/login', async (req, res) => {
     return res.json({
       token: rawToken,
       bootstrap: {
+        mode: 'REAL',
+        totalChallenges: TOTAL_CHALLENGES,
         student: {
           id: student.id,
           competitionId: student.competitionId,
@@ -458,6 +490,14 @@ studentRouter.post('/login', async (req, res) => {
 
 studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
   try {
+    const modeSnap = await getActiveGameMode();
+    if (modeSnap.mode !== 'REAL') {
+      return res.json({
+        authenticated: false,
+        modeMismatch: true,
+        activeMode: modeSnap.mode,
+      });
+    }
     const resolved = await resolveStudentSession(req);
     if (!resolved.ok) {
       return res.json({
@@ -502,6 +542,8 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
 
     return res.json({
       authenticated: true,
+      mode: 'REAL',
+      totalChallenges: TOTAL_CHALLENGES,
       student: {
         id: s.studentId,
         competitionId: s.competitionId,
@@ -557,7 +599,7 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
     await ensureChallengesSeeded();
     const s = req.studentSession!;
     const challengeId = String(req.params.id).toUpperCase();
-    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId);
+    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId, s.batchQuestionSet);
     if (!shuffled) {
       return res.status(404).json({ error: 'Challenge station not found.' });
     }
@@ -610,7 +652,7 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
     await ensureChallengesSeeded();
     const s = req.studentSession!;
     const challengeId = String(req.params.id).toUpperCase();
-    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId);
+    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId, s.batchQuestionSet);
 
     if (!shuffled) {
       return res.status(404).json({ error: 'Challenge station not found.' });
@@ -733,7 +775,7 @@ studentRouter.post('/challenges/:id/bypass', requireStudent, async (req: Student
     await ensureChallengesSeeded();
     const s = req.studentSession!;
     const challengeId = String(req.params.id).toUpperCase();
-    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId);
+    const shuffled = getShuffledChallengeForStudent(s.studentId, challengeId, s.batchQuestionSet);
 
     if (!shuffled) {
       return res.status(404).json({ error: 'Challenge station not found.' });
@@ -853,6 +895,116 @@ studentRouter.post('/checkpoint', requireStudent, async (req: StudentAuthRequest
   }
 });
 
+studentRouter.post('/gate-minigame/complete', requireStudent, async (req: StudentAuthRequest, res) => {
+  try {
+    const s = req.studentSession!;
+    const gateId = String(req.body?.gateId ?? '').trim().toUpperCase();
+    const attempts = Math.max(1, Math.min(20, Math.round(Number(req.body?.attempts ?? 1))));
+    const usedOverride = Boolean(req.body?.usedOverride);
+
+    const gate = getGateMinigameById(gateId);
+    if (!gate || gate.mode !== 'REAL') {
+      return res.status(400).json({ error: 'Unknown sector gate minigame.' });
+    }
+
+    const progress = await buildProgressSnapshot(s.studentId, s.batchId);
+    if (progress.proctorLocked) {
+      return res.status(423).json({ error: PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+    }
+
+    const prereqChapter = gate.targetChapter ? gate.targetChapter - 1 : 0;
+    const hasClearedPrereq =
+      progress.completedObstacles.includes(gate.requiredObstacle) ||
+      (prereqChapter > 0 && progress.completedChapters.includes(prereqChapter));
+    if (!hasClearedPrereq) {
+      return res.status(403).json({ error: 'Resolve all stations in this sector before breaching the gate.' });
+    }
+
+    const existingList = Array.isArray(progress.completedGateMinigames)
+      ? [...progress.completedGateMinigames]
+      : [];
+    const existingRecord = existingList.find((g) => g.gateId === gate.id);
+    if (existingRecord) {
+      return res.json({
+        ok: true,
+        alreadyCleared: true,
+        reward: {
+          bonusPoints: 0,
+          batteryBoostPct: 0,
+          totalBonusPoints: progress.minigameBonusPoints ?? 0,
+        },
+        progress,
+      });
+    }
+
+    const clearedCleanly = !usedOverride && attempts <= 1;
+    const bonusPoints = usedOverride
+      ? GATE_REWARD_CONFIG.OVERRIDE_POINTS
+      : clearedCleanly
+        ? GATE_REWARD_CONFIG.CLEAN_FIRST_TRY_POINTS
+        : GATE_REWARD_CONFIG.RETRY_CLEAR_POINTS;
+    const batteryBoostPct = usedOverride
+      ? GATE_REWARD_CONFIG.OVERRIDE_BATTERY_PCT
+      : clearedCleanly
+        ? GATE_REWARD_CONFIG.CLEAN_FIRST_TRY_BATTERY_PCT
+        : GATE_REWARD_CONFIG.RETRY_CLEAR_BATTERY_PCT;
+    const batteryBoostDeltaMs = batteryPctToMs(batteryBoostPct);
+
+    const now = new Date();
+    const record: GateMinigameCompletionRecord = {
+      gateId: gate.id,
+      minigameType: gate.minigameType,
+      clearedCleanly,
+      usedOverride,
+      attempts,
+      bonusPoints,
+      batteryBoostPct,
+      completedAt: now.toISOString(),
+    };
+
+    const nextCompleted = [...existingList, record];
+    const nextBonusPoints = (progress.minigameBonusPoints ?? 0) + bonusPoints;
+    const nextBatteryBonusMs = (progress.batteryBonusMs ?? 0) + batteryBoostDeltaMs;
+    const nextUnlocked = Array.from(new Set([...progress.unlockedPathways, `gate_${gate.id}`]));
+
+    await db
+      .update(playerProgress)
+      .set({
+        completedGateMinigames: nextCompleted,
+        minigameBonusPoints: nextBonusPoints,
+        batteryBonusMs: nextBatteryBonusMs,
+        unlockedPathways: nextUnlocked,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, s.studentId));
+
+    const updated = await buildProgressSnapshot(s.studentId, s.batchId);
+    realtimeHub.broadcastAdminEvent('student:progress', {
+      studentId: s.studentId,
+      competitionId: s.competitionId,
+      completedChallenges: updated.completedChallenges.length,
+      correctChallenges: updated.correctChallenges.length,
+      incorrectChallenges: updated.incorrectChallenges.length,
+      minigameBonusPoints: updated.minigameBonusPoints ?? 0,
+      currentChapter: updated.currentChapter,
+    });
+
+    return res.json({
+      ok: true,
+      alreadyCleared: false,
+      reward: {
+        bonusPoints,
+        batteryBoostPct,
+        totalBonusPoints: nextBonusPoints,
+      },
+      progress: updated,
+    });
+  } catch (err) {
+    console.error('Gate minigame complete error:', err);
+    return res.status(500).json({ error: 'Could not record gate breach.' });
+  }
+});
+
 studentRouter.post('/advance-chapter', requireStudent, async (req: StudentAuthRequest, res) => {
   try {
     const s = req.studentSession!;
@@ -868,6 +1020,20 @@ studentRouter.post('/advance-chapter', requireStudent, async (req: StudentAuthRe
 
     if (targetChapter > 1 && !progress.completedChapters.includes(targetChapter - 1)) {
       return res.status(403).json({ error: 'Previous chapter must be fully resolved before advancing.' });
+    }
+
+    // Require Gate-Breaker minigame clearance before first forward entry into chapters 2..5
+    if (targetChapter > progress.currentChapter) {
+      const requiredGate = getGateForChapterTransition(targetChapter - 1, targetChapter);
+      const alreadyBreached = (progress.completedGateMinigames ?? []).some(
+        (g) => g.gateId === requiredGate?.id,
+      );
+      if (requiredGate && !alreadyBreached) {
+        return res.status(403).json({
+          error: 'Complete the Sector Gate-Breaker minigame to open this elevator.',
+          requiresGateMinigame: requiredGate.id,
+        });
+      }
     }
 
     const sectorId = SECTOR_BY_CHAPTER[targetChapter];
@@ -962,7 +1128,7 @@ studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuth
     const progCheck = await getOrCreateProgress(s.studentId, s.batchId);
     if (progCheck.proctorLocked) {
       return res.status(423).json({
-        error: 'Your workstation is locked due to proctoring violations. A Super Administrator must unlock it.',
+        error: 'Your workstation is locked due to proctoring violations. An Administrator must unlock it.',
         code: 'PROCTOR_LOCKED',
       });
     }
@@ -1008,6 +1174,7 @@ studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuth
           completedChallenges: rec.completedChallenges,
           correctChallenges: rec.correctChallenges,
           incorrectChallenges: rec.incorrectChallenges,
+          minigameBonusPoints: rec.minigameBonusPoints ?? 0,
           officialElapsedMs: rec.officialElapsedMs,
           status: rec.status,
           recordedAt: rec.recordedAt.toISOString(),

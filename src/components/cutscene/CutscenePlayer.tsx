@@ -33,12 +33,18 @@ function resolveSceneBackdrop(cutsceneId: CutsceneDef['id'], cue?: CutsceneBeat[
   if (cue === 'MIRA_TRANSMISSION') return ART.ARCHIVES;
   if (cue === 'EMERGENCY_LIGHTS') return ART.TITLE_LAB;
   if (cue === 'ECHO_APPEAR' || cue === 'CORRUPT_STATIC') {
-    return cutsceneId === 'CS02' ? ART.COMMS : cutsceneId === 'CS03' ? ART.ARCHIVES : ART.TEMPORAL;
+    return cutsceneId.startsWith('CS02')
+      ? ART.COMMS
+      : cutsceneId.startsWith('CS03')
+        ? ART.ARCHIVES
+        : cutsceneId.startsWith('CS01')
+          ? ART.LAB
+          : ART.TEMPORAL;
   }
-  if (cutsceneId === 'CS02') return ART.COMMS;
-  if (cutsceneId === 'CS03') return ART.ARCHIVES;
-  if (cutsceneId === 'CS04') return ART.TEMPORAL;
-  if (cutsceneId === 'CS05' || cutsceneId === 'CS06') return ART.CHAMBER;
+  if (cutsceneId.startsWith('CS02')) return ART.COMMS;
+  if (cutsceneId.startsWith('CS03')) return ART.ARCHIVES;
+  if (cutsceneId.startsWith('CS04')) return ART.TEMPORAL;
+  if (cutsceneId === 'CS05' || cutsceneId === 'CS06' || cutsceneId === 'MCS02A') return ART.CHAMBER;
   return ART.LAB;
 }
 
@@ -431,6 +437,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     bootstrap?.progress.accumulatedElapsedMs,
     bootstrap?.progress.activeTimerStartedAt,
     bootstrap?.progress.completedGameAt,
+    bootstrap?.progress.batteryBonusMs,
     bootstrap?.batch.startedAt,
     bootstrap?.batch.deadlineAt,
     bootstrap?.batch.durationMinutes,
@@ -465,10 +472,13 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     return () => clearInterval(id);
   }, [currentBeatIdx, cutsceneId]);
 
+  const isMockCutscene = cutsceneId.startsWith('MCS');
+  const mockNarrationSpeed = isMockCutscene ? 1.18 : 1;
   const beatText = personalizeDialogue(beat.text, bootstrap?.student.fullName);
+  const charsPerSec = isMockCutscene ? 58 : 44;
   const visibleChars = reducedMotion
     ? beatText.length
-    : Math.min(beatText.length, Math.floor(beatElapsedSec * 44) + 2);
+    : Math.min(beatText.length, Math.floor(beatElapsedSec * charsPerSec) + 2);
   const displayedText = beatText.slice(0, visibleChars);
   const isTyping = visibleChars < beatText.length;
 
@@ -482,6 +492,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     const shouldDictate = beat.visualCue !== 'CHAPTER_TITLE' && beat.speaker !== 'TITLE';
     const voiceSpeaker =
       beat.speaker === 'TITLE' || beat.speaker === 'SYSTEM' ? 'NARRATOR' : beat.speaker;
+    const voiceOpts = isMockCutscene ? { speedMultiplier: mockNarrationSpeed } : undefined;
 
     const markNarrationDone = () => {
       if (!active) return;
@@ -492,27 +503,27 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     if (beat.visualCue === 'CORRUPT_STATIC' || beat.visualCue === 'TEMI_GLITCH') {
       soundEngine.playGlitch();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beatText, voiceSpeaker, markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, voiceSpeaker, markNarrationDone, voiceOpts);
       }
       setGlitchFlash(true);
       timers.push(window.setTimeout(() => { if (active) setGlitchFlash(false); }, 320));
     } else if (beat.speaker === 'TEMI') {
       soundEngine.playTemiCue();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beatText, 'TEMI', markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, 'TEMI', markNarrationDone, voiceOpts);
       }
     } else if (beat.speaker === 'ECHO') {
       soundEngine.playEchoCue();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beatText, 'ECHO', markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, 'ECHO', markNarrationDone, voiceOpts);
       }
     } else if (beat.speaker === 'MIRA') {
       soundEngine.playMiraCue();
       if (shouldDictate) {
-        speechStarted = soundEngine.speakDialogue(beatText, 'MIRA', markNarrationDone);
+        speechStarted = soundEngine.speakDialogue(beatText, 'MIRA', markNarrationDone, voiceOpts);
       }
     } else if (shouldDictate) {
-      speechStarted = soundEngine.speakDialogue(beatText, voiceSpeaker, markNarrationDone);
+      speechStarted = soundEngine.speakDialogue(beatText, voiceSpeaker, markNarrationDone, voiceOpts);
     }
 
     // Preload the next beat's Indian-accented voice audio slightly after current beat starts
@@ -523,23 +534,26 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       timers.push(
         window.setTimeout(() => {
           if (active) soundEngine.prefetchDialogue(nextText, nextSpeaker);
-        }, 1800)
+        }, isMockCutscene ? 1000 : 1800)
       );
     }
 
     if (speechStarted) {
       // Minimum natural hold so abnormally fast TTS errors never make the beat instantly skippable
-      const minFloorMs = Math.min(2400, Math.max(1000, Math.round(beatText.length * 24)));
+      const baseFloorMs = Math.min(2400, Math.max(1000, Math.round(beatText.length * 24)));
+      const minFloorMs = Math.round(baseFloorMs / mockNarrationSpeed);
       timers.push(window.setTimeout(() => { if (active) setMinHoldComplete(true); }, minFloorMs));
 
       // Safety upper-bound fallback in case a browser speech engine hangs without firing onend
-      const maxFallbackMs = Math.max(4800, Math.round(beatText.length * 115) + 3200);
+      const baseFallbackMs = Math.max(4800, Math.round(beatText.length * 115) + 3200);
+      const maxFallbackMs = Math.round(baseFallbackMs / mockNarrationSpeed);
       timers.push(window.setTimeout(() => { if (active) setNarrationComplete(true); }, maxFallbackMs));
     } else {
       // Silent title card or Voice OFF / Muted: enforce natural reading duration before OK unlocks
-      const readMs = shouldDictate
+      const baseReadMs = shouldDictate
         ? Math.max(2200, Math.min(7800, Math.round(Math.max(beatText.length * 52, (beat.durationSec || 3) * 800))))
         : Math.max(1800, Math.min(3500, Math.round((beat.durationSec || 2.5) * 750)));
+      const readMs = Math.round(baseReadMs / mockNarrationSpeed);
       timers.push(
         window.setTimeout(() => {
           if (!active) return;
@@ -554,7 +568,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       timers.forEach((t) => clearTimeout(t));
       soundEngine.stopSpeech();
     };
-  }, [beat.durationSec, beat.speaker, beatText, beat.visualCue, bootstrap?.student.fullName, currentBeatIdx, cutsceneId, def.beats]);
+  }, [beat.durationSec, beat.speaker, beatText, beat.visualCue, bootstrap?.student.fullName, currentBeatIdx, cutsceneId, def.beats, isMockCutscene, mockNarrationSpeed]);
 
   const canProceed = sceneLoaded && !isTyping && narrationComplete && minHoldComplete && !finalizing;
   const isNarrating = !isTyping && (!narrationComplete || !minHoldComplete);
@@ -988,7 +1002,9 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                     : isLastBeat
                       ? cutsceneId === 'CS06'
                         ? 'OK · Finish Mission →'
-                        : 'OK · Continue to Sector →'
+                        : cutsceneId === 'MCS02'
+                          ? 'OK · Complete Mock Run →'
+                          : 'OK · Continue to Sector →'
                       : 'OK · Next →'}
             </button>
           </div>

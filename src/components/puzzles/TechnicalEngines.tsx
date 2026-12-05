@@ -271,6 +271,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || phase !== 'DONE'}
           onClick={handleSubmit}
           className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
@@ -327,6 +328,7 @@ export function PhysicsEngine({ challenge, onSubmit, disabled }: EngineProps) {
         </div>
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || !val.trim()}
           onClick={async () => {
             setSubmitting(true);
@@ -394,6 +396,7 @@ export function MathematicsEngine({ challenge, onSubmit, disabled }: EngineProps
       <div className="flex justify-end">
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || inputs.some((v) => !v.trim())}
           onClick={async () => {
             setSubmitting(true);
@@ -473,6 +476,7 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
           </div>
           <button
             type="button"
+            data-challenge-submit="true"
             disabled={disabled || submitting || !outputVal.trim()}
             onClick={async () => {
               setSubmitting(true);
@@ -519,9 +523,13 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
         />
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-mono text-[11px] text-slate-500">
+          Tip: Press Ctrl+Enter (or Cmd+Enter) to deploy code patch
+        </span>
         <button
           type="button"
+          data-challenge-submit="true"
           disabled={disabled || submitting || !code.trim()}
           onClick={async () => {
             setSubmitting(true);

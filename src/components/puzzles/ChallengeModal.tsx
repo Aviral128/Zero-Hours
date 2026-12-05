@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
   CheckCircle2,
   FileText,
+  Flame,
   SkipForward,
   Terminal,
   X,
   XCircle,
 } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore.ts';
+import { condenseChallengePrompt } from '../../shared/promptFormatter.ts';
 import {
   HiddenObjectEngine,
   LockAndKeyEngine,
@@ -35,11 +37,16 @@ import { TOTAL_CHALLENGES } from '../../shared/types.ts';
 
 export function ChallengeModal() {
   const challenge = useGameStore((s) => s.activeChallenge);
-  const completedCount = useGameStore((s) => s.bootstrap?.progress.completedChallenges.length ?? 0);
+  const bootstrap = useGameStore((s) => s.bootstrap);
+  const completedCount = bootstrap?.progress.completedChallenges.length ?? 0;
+  const totalChallenges = bootstrap?.totalChallenges ?? TOTAL_CHALLENGES;
+  const isMockMode = bootstrap?.mode === 'MOCK';
   const alreadySolved = useGameStore((s) => s.activeChallengeAlreadySolved);
   const outcome = useGameStore((s) => s.activeChallengeOutcome);
   const attempts = useGameStore((s) => s.activeChallengeAttempts);
   const feedback = useGameStore((s) => s.challengeFeedback);
+  const currentStreak = useGameStore((s) => s.currentStreak);
+  const overdriveActive = useGameStore((s) => s.overdriveActive);
   const closeChallenge = useGameStore((s) => s.closeChallenge);
   const submitChallenge = useGameStore((s) => s.submitChallenge);
   const bypassChallenge = useGameStore((s) => s.bypassChallenge);
@@ -47,15 +54,47 @@ export function ChallengeModal() {
 
   const [confirmBypass, setConfirmBypass] = useState(false);
   const [bypassing, setBypassing] = useState(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setConfirmBypass(false);
     setBypassing(false);
   }, [challenge?.id]);
 
+  // Enter key submits the active challenge answer cleanly across all 12 puzzle engines.
+  useEffect(() => {
+    if (!challenge || alreadySolved) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing) return;
+      const root = modalRef.current;
+      if (!root) return;
+
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('[data-modal-chrome="true"]')) {
+        return;
+      }
+
+      // Inside multiline Python code textarea, keep plain Enter for newlines and submit on Ctrl/Cmd+Enter.
+      if (target && target.tagName === 'TEXTAREA') {
+        if (!e.ctrlKey && !e.metaKey) return;
+      }
+
+      const submitBtn = root.querySelector<HTMLButtonElement>('button[data-challenge-submit="true"]:not([disabled])');
+      if (!submitBtn) return;
+
+      e.preventDefault();
+      submitBtn.click();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [challenge, alreadySolved]);
+
   if (!challenge) return null;
 
-  const progressPct = Math.round((completedCount / TOTAL_CHALLENGES) * 100);
+  const progressPct = Math.round((completedCount / Math.max(1, totalChallenges)) * 100);
+  const crispPrompt = condenseChallengePrompt(challenge.instructions);
   const handleSubmit = (payload: Record<string, unknown>) => submitChallenge(challenge.id, payload);
 
   const handleConfirmBypass = async () => {
@@ -121,6 +160,15 @@ export function ChallengeModal() {
           ? 'from-transparent via-[#FFB800]/80 to-transparent'
           : 'from-transparent via-[#00F0FF]/55 to-transparent';
 
+  const reticleColor =
+    feedback?.type === 'SUCCESS'
+      ? 'border-[#00FF9D]/90'
+      : feedback?.type === 'NEUTRAL_REJECT'
+        ? 'border-[#FF2A5F]/90'
+        : feedback?.type === 'BYPASSED' || isMockMode
+          ? 'border-[#FCD34D]/85'
+          : 'border-[#00F0FF]/85';
+
   return (
     <div
       className="fixed inset-0 z-40 bg-[#020408]/86 backdrop-blur-md flex items-center justify-center p-4"
@@ -129,8 +177,20 @@ export function ChallengeModal() {
       aria-label={`${challenge.id} ${challenge.title}`}
     >
       <div
-        className={`relative w-full max-w-4xl max-h-[93vh] chrono-glass rounded-2xl modal-pop-in flex flex-col overflow-hidden transition-all duration-300 ${borderGlowClass}`}
+        ref={modalRef}
+        className={`relative w-full max-w-4xl max-h-[93vh] chrono-glass rounded-2xl modal-pop-in flex flex-col overflow-hidden transition-all duration-300 ${borderGlowClass} ${
+          feedback?.type === 'NEUTRAL_REJECT' ? 'kinetic-glitch-hit' : ''
+        }`}
       >
+        {/* State-Reactive Pragmata Corner Reticles */}
+        <span aria-hidden="true" className={`pointer-events-none absolute top-2 left-2 w-3.5 h-3.5 border-t-2 border-l-2 z-30 transition-colors ${reticleColor}`} />
+        <span aria-hidden="true" className={`pointer-events-none absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 z-30 transition-colors ${reticleColor}`} />
+        <span aria-hidden="true" className={`pointer-events-none absolute bottom-2 left-2 w-3.5 h-3.5 border-b-2 border-l-2 z-30 opacity-70 transition-colors ${reticleColor}`} />
+        <span aria-hidden="true" className={`pointer-events-none absolute bottom-2 right-2 w-3.5 h-3.5 border-b-2 border-r-2 z-30 opacity-70 transition-colors ${reticleColor}`} />
+
+        {/* Animated Pragmata Horizontal Laser Scanline */}
+        <div aria-hidden="true" className={`pragmata-scan-line z-20 ${isMockMode ? 'pragmata-scan-line-amber' : ''}`} />
+
         {/* Top Specular Hairline */}
         <div
           aria-hidden="true"
@@ -146,21 +206,28 @@ export function ChallengeModal() {
         </div>
 
         {/* Frosted Obsidian Terminal Header with Live Expressive TEMI */}
-        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#03050A]/90 flex items-center justify-between gap-4 shrink-0">
+        <div
+          data-modal-chrome="true"
+          className="px-6 py-4 border-b border-white/[0.08] bg-[#03050A]/90 flex items-center justify-between gap-4 shrink-0"
+        >
           <div className="flex items-center gap-3.5 min-w-0">
             <TemiLiveAvatar mood={modalTemiMood} size="sm" speaking={Boolean(feedback)} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#9FB0C8]">
-                <span className="font-mono font-bold text-[#00F0FF]">{challenge.id}</span>
+                <span className={`font-mono font-bold ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+                  {challenge.id}
+                </span>
                 <span className="text-white/25" aria-hidden="true">·</span>
-                <span className="font-semibold text-[#D6E2F0]">Chapter {challenge.chapterNumber}</span>
+                <span className={`font-semibold ${isMockMode ? 'text-[#FDE68A]' : 'text-[#D6E2F0]'}`}>
+                  {isMockMode ? 'Mock Arena' : `Chapter ${challenge.chapterNumber}`}
+                </span>
                 <span className="text-white/25" aria-hidden="true">·</span>
                 <span className="font-mono text-xs text-[#00FF9D] tabular-nums">
-                  {completedCount}/{TOTAL_CHALLENGES} Done
+                  {completedCount}/{totalChallenges} Done
                 </span>
                 <span className="text-white/25" aria-hidden="true">·</span>
                 <span className="truncate">
-                  Obstacle {challenge.obstacleNumber}: {challenge.obstacleTitle}
+                  {isMockMode ? challenge.obstacleTitle : `Obstacle ${challenge.obstacleNumber}: ${challenge.obstacleTitle}`}
                 </span>
                 {challenge.category === 'PYTHON_DEBUG' && (
                   <>
@@ -178,6 +245,18 @@ export function ChallengeModal() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {currentStreak >= 2 && (
+              <div
+                className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs font-extrabold tracking-wider whitespace-nowrap shrink-0 ${
+                  overdriveActive
+                    ? 'bg-[#FFB800]/16 border-[#FFB800]/75 text-[#FFD166] shadow-[0_0_20px_rgba(255,184,0,0.3)]'
+                    : 'bg-[#00FF9D]/14 border-[#00FF9D]/65 text-[#6EFFC5]'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5" />
+                <span>{overdriveActive ? `OVERDRIVE ×${currentStreak}` : `STREAK ×${currentStreak}`}</span>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setJournalOpen(true)}
@@ -198,10 +277,10 @@ export function ChallengeModal() {
         </div>
 
         {/* Body */}
-        <div className="p-6 sm:p-7 overflow-y-auto space-y-5">
-          {/* Instructions */}
-          <p className="text-base sm:text-[17px] leading-relaxed text-[#F2F7FD] font-medium">
-            {challenge.instructions}
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+          {/* Crisp Scannable Question Directive (Story lives exclusively in cutscenes) */}
+          <p className="text-base sm:text-[17px] leading-snug text-[#F5F9FF] font-semibold">
+            {crispPrompt}
           </p>
 
           {/* Reference Evidence Assets */}
@@ -243,7 +322,13 @@ export function ChallengeModal() {
               ) : (
                 <AlertCircle className="w-5 h-5 text-[#FF5C85] shrink-0" />
               )}
-              <span>{feedback.message}</span>
+              <span className="flex-1">{feedback.message}</span>
+              {feedback.type === 'SUCCESS' && currentStreak >= 2 && (
+                <span className="font-mono text-xs font-extrabold tracking-wider text-[#FFD166] whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                  <Flame className="w-3.5 h-3.5" />
+                  {overdriveActive ? `OVERDRIVE ×${currentStreak}` : `STREAK ×${currentStreak}`}
+                </span>
+              )}
             </div>
           )}
 
@@ -275,7 +360,10 @@ export function ChallengeModal() {
 
           {/* Allow finishing with some wrong answers: after >= 1 attempt, operator may log Incorrect & Continue */}
           {!alreadySolved && attempts > 0 && (
-            <div className="pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div
+              data-modal-chrome="true"
+              className="pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
               <div className="text-sm text-[#B8C6D8] tabular-nums">
                 Wrong attempts on this station:{' '}
                 <span className="font-mono text-[#FF5C85] font-bold">{attempts}</span>

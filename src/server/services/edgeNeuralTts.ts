@@ -431,15 +431,35 @@ async function synthesizeOnce(text: string, opts: EdgeSynthOptions): Promise<Buf
   });
 }
 
-export async function synthesizeEdgeNeuralMp3(text: string, opts: EdgeSynthOptions): Promise<Buffer> {
-  try {
-    return await synthesizeOnce(text, opts);
-  } catch (err) {
-    const status = (err as Error & { statusCode?: number })?.statusCode;
-    if (status === 403) {
-      // Retry once after clock skew adjustment
-      return await synthesizeOnce(text, opts);
-    }
-    throw err;
+function isRetryableEdgeError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as Error & { statusCode?: number; code?: string };
+  if (e.statusCode === 403 || (typeof e.statusCode === 'number' && e.statusCode >= 500)) {
+    return true;
   }
+  const msg = String(e.message || '');
+  return /closed before delivering audio|returned empty audio|timed out|econnreset|etimedout|epipe|eai_again|socket hang up|unexpected server response: 5/i.test(
+    msg,
+  );
+}
+
+export async function synthesizeEdgeNeuralMp3(text: string, opts: EdgeSynthOptions): Promise<Buffer> {
+  const maxAttempts = 3;
+  let lastErr: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await synthesizeOnce(text, opts);
+    } catch (err) {
+      lastErr = err;
+      if (attempt >= maxAttempts || !isRetryableEdgeError(err)) {
+        throw err;
+      }
+      const baseDelayMs = attempt === 1 ? 250 : 650;
+      const jitterMs = Math.floor(Math.random() * 150);
+      await new Promise((resolve) => setTimeout(resolve, baseDelayMs + jitterMs));
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Edge Neural TTS synthesis failed.');
 }

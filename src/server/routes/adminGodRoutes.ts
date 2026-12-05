@@ -27,6 +27,12 @@ import {
   startConnectedBatchStopwatches,
 } from '../competition.ts';
 import { CHALLENGE_BY_ID, SERVER_CHALLENGES } from '../puzzles/catalog.ts';
+import {
+  buildAdminQuestionBankPayload,
+  getChallengeByIdForSet,
+  normalizeQuestionSet,
+} from '../puzzles/questionSets.ts';
+import { hasSovereignPowers } from '../adminHierarchy.ts';
 import { getStudentSlotMapping } from '../puzzles/shuffle.ts';
 import { generateAllQuestionsPdfBuffer } from '../puzzles/questionsPdf.ts';
 import { generateOfficialBrochurePdfBuffer } from '../puzzles/brochurePdf.ts';
@@ -49,29 +55,48 @@ const SUPER_ADMIN_ONLY_CLI_COMMANDS = new Set([
   'kick',
   'teleport',
   'reset-progress',
-  'unlock',
 ]);
 
 /* ============================================================================
- * 0. OFFICIAL 100-QUESTION BANK PDF EXPORT (ADMIN-AUTHENTICATED ONLY)
+ * 0. 500-QUESTION SET-WISE BANK API & PDF EXPORT (ADMINS + S ADMINS)
  * ========================================================================== */
+adminGodRouter.get('/question-sets', async (req: AdminAuthRequest, res) => {
+  try {
+    const rawSet = String(req.query?.set ?? '').trim().toLowerCase();
+    const setFilter = rawSet && rawSet !== 'all' ? normalizeQuestionSet(Number(rawSet)) : undefined;
+    const payload = buildAdminQuestionBankPayload(setFilter);
+    return res.json(payload);
+  } catch (err) {
+    console.error('500-question set bank error:', err);
+    return res.status(500).json({ error: 'Failed to load set-wise question bank.' });
+  }
+});
+
 adminGodRouter.get('/questions/pdf', async (req: AdminAuthRequest, res) => {
   try {
     const includeAnswers = String(req.query?.answers ?? 'true').toLowerCase() !== 'false';
-    const pdfBuffer = await generateAllQuestionsPdfBuffer({ includeAnswers });
+    const rawSet = String(req.query?.set ?? '1').trim().toLowerCase();
+    const setNumber: number | 'ALL' = rawSet === 'all' ? 'ALL' : normalizeQuestionSet(Number(rawSet));
+    const pdfBuffer = await generateAllQuestionsPdfBuffer({ includeAnswers, setNumber });
 
+    const setTag = setNumber === 'ALL' ? 'ALL_5_SETS_500Q' : `SET_${setNumber}_100Q`;
     await logAudit({
       actorType: 'ADMIN',
       actorId: req.adminUser!.email,
-      action: includeAnswers ? 'EXPORT_100Q_PDF_MASTER_KEY' : 'EXPORT_100Q_PDF_QUESTIONS_ONLY',
+      action: includeAnswers ? 'EXPORT_QUESTIONS_PDF_MASTER_KEY' : 'EXPORT_QUESTIONS_PDF_BOOKLET',
       targetType: 'CATALOG',
-      targetId: `Q01-Q${TOTAL_CHALLENGES}`,
-      details: { includeAnswers, bytes: pdfBuffer.length },
+      targetId: setTag,
+      details: { includeAnswers, setNumber, bytes: pdfBuffer.length },
     });
 
-    const filename = includeAnswers
-      ? 'CHRONOSPHERE_100_QUESTIONS_MASTER_KEY.pdf'
-      : 'CHRONOSPHERE_100_QUESTIONS_BOOKLET.pdf';
+    const filename =
+      setNumber === 'ALL'
+        ? includeAnswers
+          ? 'CHRONOSPHERE_ALL_500_QUESTIONS_MASTER_KEY.pdf'
+          : 'CHRONOSPHERE_ALL_500_QUESTIONS_BOOKLET.pdf'
+        : includeAnswers
+          ? `CHRONOSPHERE_SET_${setNumber}_100_QUESTIONS_MASTER_KEY.pdf`
+          : `CHRONOSPHERE_SET_${setNumber}_100_QUESTIONS_BOOKLET.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -79,20 +104,19 @@ adminGodRouter.get('/questions/pdf', async (req: AdminAuthRequest, res) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.send(pdfBuffer);
   } catch (err) {
-    console.error('100-question PDF generation error:', err);
-    return res.status(500).json({ error: 'Failed to generate 100-question PDF.' });
+    console.error('Questions PDF generation error:', err);
+    return res.status(500).json({ error: 'Failed to generate questions PDF.' });
   }
 });
 
 /* ============================================================================
- * 0B. OFFICIAL 10-PAGE EVENT BROCHURE PDF (SUPER ADMIN `aviralsultaniya` ONLY)
+ * 0B. OFFICIAL 10-PAGE EVENT BROCHURE PDF (SPECIAL OPS CLEARANCE)
  * ========================================================================== */
 adminGodRouter.get('/brochure/pdf', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
   try {
-    const username = String(req.adminUser?.username ?? '').trim().toLowerCase();
-    if (username !== 'aviralsultaniya') {
+    if (!hasSovereignPowers(req.adminUser)) {
       return res.status(403).json({
-        error: 'Official brochure PDF export is restricted exclusively to Super Admin aviralsultaniya.',
+        error: 'Access denied.',
       });
     }
 
@@ -688,6 +712,7 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
         batchCode: batches.batchCode,
         batchName: batches.name,
         batchStatus: batches.status,
+        batchQuestionSet: batches.questionSet,
       })
       .from(students)
       .leftJoin(batches, eq(students.batchId, batches.id))
@@ -699,6 +724,7 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
     }
 
     const st = found[0];
+    const activeQuestionSet = normalizeQuestionSet(st.batchQuestionSet ?? 1);
     const [progRows, sessRows, compRows, attemptRows] = await Promise.all([
       db.select().from(playerProgress).where(eq(playerProgress.studentId, id)).limit(1),
       db.select().from(sessions).where(eq(sessions.studentId, id)).orderBy(desc(sessions.createdAt)).limit(5),
@@ -729,7 +755,7 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
     const stationMatrix = SERVER_CHALLENGES.map((def) => {
       const rec = outcomeMap.get(def.id);
       const sourceId = slotMap.get(def.id) || def.id;
-      const contentDef = CHALLENGE_BY_ID[sourceId] || def;
+      const contentDef = getChallengeByIdForSet(activeQuestionSet, sourceId) || CHALLENGE_BY_ID[sourceId] || def;
       return {
         id: def.id,
         sourceId,
@@ -752,6 +778,7 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
         batchId: st.batchId,
         batchCode: st.batchCode,
         batchName: st.batchName,
+        questionSet: activeQuestionSet,
         isActive: st.isActive,
         accessCode: decryptAccessCode(st.accessCodeEnc),
       },
@@ -794,6 +821,85 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
   } catch (err) {
     console.error('Student dossier error:', err);
     return res.status(500).json({ error: 'Failed to load operator dossier.' });
+  }
+});
+
+/* ============================================================================
+ * 3B. PROCTORING LOCKOUT UNLOCK (AVAILABLE TO ALL AUTHENTICATED ADMINS)
+ * ========================================================================== */
+adminGodRouter.post('/students/:id/unlock-proctor', async (req: AdminAuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
+
+    const found = await db.select().from(students).where(eq(students.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+    const st = found[0];
+    const now = new Date();
+    const actorName = req.adminUser!.username || req.adminUser!.email;
+
+    if (st.batchId) {
+      await getOrCreateProgress(id, st.batchId);
+    }
+    await db
+      .update(playerProgress)
+      .set({
+        proctorLocked: false,
+        proctorLockedAt: null,
+        proctorWarningsCount: 0,
+        proctorLastViolation: null,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, id));
+
+    await db
+      .update(technicalIncidents)
+      .set({
+        status: 'RESOLVED',
+        resolution: `Unlocked by Admin (${actorName})`,
+        resolvedAt: now,
+      })
+      .where(
+        and(
+          eq(technicalIncidents.studentId, id),
+          eq(technicalIncidents.category, 'PROCTORING'),
+          eq(technicalIncidents.status, 'OPEN')
+        )
+      );
+
+    const pushed = realtimeHub.sendSessionCommand(id, {
+      action: 'SYNC',
+      reason: 'Workstation unlocked by Administrator. Return to Fullscreen to continue.',
+    });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'ADMIN_UNLOCK_PROCTOR',
+      targetType: 'STUDENT',
+      targetId: st.competitionId,
+      details: { pushedSockets: pushed, role: req.adminUser!.role },
+    });
+
+    realtimeHub.broadcastAdminEvent('student:proctor_unlocked', {
+      studentId: id,
+      competitionId: st.competitionId,
+      fullName: st.fullName,
+      unlockedBy: actorName,
+      admin: actorName,
+    });
+
+    return res.json({
+      ok: true,
+      message: `Unlocked workstation for ${st.fullName} (${st.competitionId}) and reset proctoring strikes to 0.`,
+    });
+  } catch (err) {
+    console.error('Admin unlock proctor error:', err);
+    return res.status(500).json({ error: 'Failed to unlock student workstation.' });
   }
 });
 
@@ -912,11 +1018,12 @@ adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: A
         })
         .where(eq(playerProgress.studentId, id));
 
+      const actorName = req.adminUser!.username || req.adminUser!.email;
       await db
         .update(technicalIncidents)
         .set({
           status: 'RESOLVED',
-          resolution: `Unlocked by Super Admin (${req.adminUser!.username || req.adminUser!.email})`,
+          resolution: `Unlocked by Admin (${actorName})`,
           resolvedAt: now,
         })
         .where(
@@ -929,7 +1036,7 @@ adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: A
 
       const pushed = realtimeHub.sendSessionCommand(id, {
         action: 'SYNC',
-        reason: 'Workstation unlocked by Super Administrator. Return to Fullscreen to continue.',
+        reason: 'Workstation unlocked by Administrator. Return to Fullscreen to continue.',
       });
 
       await logAudit({
@@ -945,7 +1052,8 @@ adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: A
         studentId: id,
         competitionId: st.competitionId,
         fullName: st.fullName,
-        admin: req.adminUser!.username || req.adminUser!.email,
+        unlockedBy: actorName,
+        admin: actorName,
       });
 
       return res.json({
@@ -1175,6 +1283,205 @@ adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: A
 });
 
 /* ============================================================================
+ * 4A-BLESS. SPECIAL BLESS OPERATIONS (STUDENT & BATCH)
+ * ========================================================================== */
+type BlessMode = 'BOOST' | 'CHAPTER' | 'NEXT_5' | 'VICTORY';
+
+async function executeStudentBless(studentId: number, batchId: number, mode: BlessMode) {
+  const prog = await getOrCreateProgress(studentId, batchId);
+  const now = new Date();
+
+  // Always clear proctor lock, strikes, and wrong-attempt penalties on any Bless
+  await db.delete(attempts).where(and(eq(attempts.studentId, studentId), eq(attempts.isCorrect, false)));
+  await db
+    .update(technicalIncidents)
+    .set({
+      status: 'RESOLVED',
+      resolution: 'Cleared via Bless command',
+      resolvedAt: now,
+    })
+    .where(
+      and(
+        eq(technicalIncidents.studentId, studentId),
+        eq(technicalIncidents.category, 'PROCTORING'),
+        eq(technicalIncidents.status, 'OPEN')
+      )
+    );
+
+  if (mode === 'VICTORY') {
+    const fin = await applyInstantFinish(studentId, batchId);
+    await db
+      .update(playerProgress)
+      .set({
+        proctorLocked: false,
+        proctorLockedAt: null,
+        proctorWarningsCount: 0,
+        proctorLastViolation: null,
+        batteryBonusMs: (prog.batteryBonusMs ?? 0) + 3_600_000,
+        minigameBonusPoints: (prog.minigameBonusPoints ?? 0) + 100,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, studentId));
+    return {
+      summary: `BLESSED [VICTORY]: 100/100 complete (${fin.counts.correctCount} OK), +100 bonus pts, full battery & locks cleared.`,
+    };
+  }
+
+  let solvedList: string[] = [];
+  if (mode === 'CHAPTER') {
+    const chapIds = SERVER_CHALLENGES.filter((c) => c.chapterNumber === prog.currentChapter).map((c) => c.id);
+    await applyBulkStationStatus(studentId, batchId, chapIds, 'CORRECT');
+    await applyUnlockCutscenes(studentId, false);
+    solvedList = chapIds;
+  } else if (mode === 'NEXT_5') {
+    const existing = await db
+      .select({ challengeId: challengeCompletions.challengeId })
+      .from(challengeCompletions)
+      .where(eq(challengeCompletions.studentId, studentId));
+    const doneSet = new Set(existing.map((r) => r.challengeId));
+    const next5 = SERVER_CHALLENGES.map((c) => c.id)
+      .filter((id) => !doneSet.has(id))
+      .slice(0, 5);
+    if (next5.length > 0) {
+      await applyBulkStationStatus(studentId, batchId, next5, 'CORRECT');
+      solvedList = next5;
+    }
+  }
+
+  const batteryAddMs = mode === 'BOOST' ? 3_600_000 : 1_800_000;
+  const bonusAddPts = mode === 'BOOST' ? 50 : 25;
+
+  await db
+    .update(playerProgress)
+    .set({
+      proctorLocked: false,
+      proctorLockedAt: null,
+      proctorWarningsCount: 0,
+      proctorLastViolation: null,
+      incorrectSubmissionsCount: 0,
+      batteryBonusMs: (prog.batteryBonusMs ?? 0) + batteryAddMs,
+      minigameBonusPoints: (prog.minigameBonusPoints ?? 0) + bonusAddPts,
+      updatedAt: now,
+    })
+    .where(eq(playerProgress.studentId, studentId));
+
+  await recomputeStudentProgressCounts(studentId);
+
+  const summary =
+    mode === 'CHAPTER'
+      ? `BLESSED [CHAPTER 0${prog.currentChapter}]: Cleared all ${solvedList.length} stations in Chapter 0${prog.currentChapter}, +30m battery, +25 pts & cleared locks.`
+      : mode === 'NEXT_5'
+        ? `BLESSED [NEXT ${solvedList.length}]: Solved ${solvedList.join(', ') || 'all remaining'}, +30m battery, +25 pts & cleared locks.`
+        : `BLESSED [BOOST]: Full +60m battery recharge, +50 bonus pts, 0 wrong tries & proctor locks cleared.`;
+  return { summary };
+}
+
+adminGodRouter.post('/students/:id/bless', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    if (!hasSovereignPowers(req.adminUser)) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
+    const found = await db.select().from(students).where(eq(students.id, id)).limit(1);
+    if (!found.length) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+    const st = found[0];
+    if (!st.batchId) {
+      return res.status(400).json({ error: 'Student is not assigned to a batch.' });
+    }
+    const rawMode = String(req.body?.mode ?? 'BOOST').trim().toUpperCase();
+    const mode: BlessMode =
+      rawMode === 'CHAPTER' || rawMode === 'NEXT_5' || rawMode === 'VICTORY' ? rawMode : 'BOOST';
+
+    const result = await executeStudentBless(st.id, st.batchId, mode);
+    realtimeHub.sendSessionCommand(st.id, {
+      action: 'SYNC',
+      reason: 'System energy recharged and workstation stabilized.',
+    });
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: `BLESS_${mode}`,
+      targetType: 'STUDENT',
+      targetId: st.competitionId,
+      details: { mode },
+    });
+
+    return res.json({
+      ok: true,
+      message: `${st.fullName} (${st.competitionId}) — ${result.summary}`,
+    });
+  } catch (err) {
+    console.error('Student bless error:', err);
+    return res.status(500).json({ error: 'Bless operation failed.' });
+  }
+});
+
+adminGodRouter.post('/batches/:batchId/bless', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
+  try {
+    if (!hasSovereignPowers(req.adminUser)) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    const batchId = Number(req.params.batchId);
+    if (!Number.isInteger(batchId) || batchId <= 0) {
+      return res.status(400).json({ error: 'Invalid batch ID.' });
+    }
+    const foundB = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
+    if (!foundB.length) {
+      return res.status(404).json({ error: 'Batch not found.' });
+    }
+    const batch = foundB[0];
+    const batchStudents = await db.select().from(students).where(eq(students.batchId, batchId));
+    const now = new Date();
+    let blessedCount = 0;
+
+    for (const st of batchStudents) {
+      const prog = await getOrCreateProgress(st.id, batchId);
+      await db
+        .update(playerProgress)
+        .set({
+          proctorLocked: false,
+          proctorLockedAt: null,
+          proctorWarningsCount: 0,
+          proctorLastViolation: null,
+          batteryBonusMs: (prog.batteryBonusMs ?? 0) + 2_700_000,
+          minigameBonusPoints: (prog.minigameBonusPoints ?? 0) + 25,
+          updatedAt: now,
+        })
+        .where(eq(playerProgress.studentId, st.id));
+      realtimeHub.sendSessionCommand(st.id, {
+        action: 'SYNC',
+        reason: 'Facility power surge: battery recharged and systems stabilized.',
+      });
+      blessedCount++;
+    }
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'BLESS_BATCH',
+      targetType: 'BATCH',
+      targetId: batch.batchCode,
+      details: { blessedCount },
+    });
+
+    return res.json({
+      ok: true,
+      blessedCount,
+      message: `Blessed ${blessedCount} operators in ${batch.batchCode}: +45m battery, +25 bonus pts & cleared all proctor locks.`,
+    });
+  } catch (err) {
+    console.error('Batch bless error:', err);
+    return res.status(500).json({ error: 'Batch bless failed.' });
+  }
+});
+
+/* ============================================================================
  * 4B. BATCH-WIDE MASS-OPS TACTICAL OVERRIDE
  * ========================================================================== */
 adminGodRouter.post('/batches/:batchId/god-bulk', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
@@ -1327,11 +1634,11 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
     if (!isSuperAdmin && SUPER_ADMIN_ONLY_CLI_COMMANDS.has(cmd)) {
       return res.status(403).json({
         ok: false,
-        error: 'Super Admin clearance required.',
+        error: 'Elevated Admin clearance required.',
         lines: [
           {
             tone: 'err',
-            text: `ACCESS DENIED: "${cmd}" requires SUPER_ADMIN clearance. Operator X-Ray & direct overrides are restricted to Super Admins.`,
+            text: `ACCESS DENIED: "${cmd}" requires elevated Admin clearance. Operator X-Ray & direct overrides are restricted.`,
           },
         ],
       });
@@ -1348,19 +1655,20 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         {
           tone: 'accent',
           text: isSuperAdmin
-            ? 'CHRONOSPHERE ROOT://CLI — SUPER ADMIN CLEARANCE (UNRESTRICTED)'
-            : 'CHRONOSPHERE CLI — ADMIN CLEARANCE (X-RAY & OVERRIDES RESTRICTED)',
+            ? 'CHRONOSPHERE ROOT://CLI — ADMIN CLEARANCE (UNRESTRICTED)'
+            : 'CHRONOSPHERE CLI — ADMIN CLEARANCE',
         },
         { tone: 'info', text: '  status                               Live node heap, DB ping, SSE sockets, active batches' },
         { tone: 'info', text: '  scan online | scan stuck             List live operators or flag high-friction accounts' },
         { tone: 'info', text: '  hardest                              Top 8 stations by real failure rate across facility' },
+        { tone: 'info', text: '  unlock <ID>                          Unlock proctoring-locked student workstation & reset strikes' },
         { tone: 'info', text: '  broadcast <msg> | alert <msg>        Push live COMMAND or ECHO_GLITCH banner to all students' },
         { tone: 'info', text: '  start-batch <CODE> | close-batch <C> Start or close batch stopwatch immediately' },
         { tone: 'info', text: '  audit | clear                        View last 10 audit logs or clear CLI buffer' }
       );
       if (isSuperAdmin) {
         lines.push(
-          { tone: 'accent', text: '  [SUPER_ADMIN GOD COMMANDS]' },
+          { tone: 'accent', text: '  [S ADMIN COMMANDS]' },
           { tone: 'info', text: '  whois <COMP_ID>                      Deep X-Ray dossier, access code & last 5 attempts' },
           { tone: 'info', text: '  solve <ID> <Q01|Q01-Q20|CH1|ALL>     Mark single, range, chapter, or all stations CORRECT' },
           { tone: 'info', text: '  incorrect <ID> <Q01|Q01-Q20|CH1>     Mark single, range, or chapter stations INCORRECT (0 pts)' },
@@ -1369,9 +1677,15 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           { tone: 'info', text: '  cutscenes <ID>                       Unlock mandatory cutscenes CS01–CS05' },
           { tone: 'info', text: '  finish <ID>                          Instant valid completion (100/100 + CS06)' },
           { tone: 'info', text: '  freeze <ID> | unfreeze <ID>          Block or re-enable student login immediately' },
-          { tone: 'info', text: '  unlock <ID>                          Unlock proctoring-locked student workstation & reset strikes' },
           { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp operator live to Chapter 1–5' },
           { tone: 'info', text: '  reset-progress <ID>                  Wipe student run back to clean Chapter 01 start' }
+        );
+      }
+      if (hasSovereignPowers(req.adminUser)) {
+        lines.push(
+          { tone: 'accent', text: '  [EXTENDED OPS]' },
+          { tone: 'ok', text: '  bless <ID> [boost|chapter|next5|victory]   Bless operator (battery, bonus, unlock, or auto-clear)' },
+          { tone: 'ok', text: '  bless-batch <BATCH_CODE>                   Bless every operator in a batch (+45m battery, unlock)' }
         );
       }
       return res.json({ ok: true, lines });
@@ -1784,11 +2098,12 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         })
         .where(eq(playerProgress.studentId, st.id));
 
+      const actorName = req.adminUser!.username || req.adminUser!.email;
       await db
         .update(technicalIncidents)
         .set({
           status: 'RESOLVED',
-          resolution: `Unlocked via Root CLI by Super Admin (${req.adminUser!.username || req.adminUser!.email})`,
+          resolution: `Unlocked via CLI by Admin (${actorName})`,
           resolvedAt: now,
         })
         .where(
@@ -1801,7 +2116,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
 
       const pushed = realtimeHub.sendSessionCommand(st.id, {
         action: 'SYNC',
-        reason: 'Workstation unlocked by Super Administrator. Return to Fullscreen to continue.',
+        reason: 'Workstation unlocked by Administrator. Return to Fullscreen to continue.',
       });
       await logAudit({
         actorType: 'ADMIN',
@@ -1809,13 +2124,14 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         action: 'CLI_UNLOCK_PROCTOR',
         targetType: 'STUDENT',
         targetId: st.competitionId,
-        details: { pushedSockets: pushed },
+        details: { pushedSockets: pushed, role: req.adminUser!.role },
       });
       realtimeHub.broadcastAdminEvent('student:proctor_unlocked', {
         studentId: st.id,
         competitionId: st.competitionId,
         fullName: st.fullName,
-        admin: req.adminUser!.username || req.adminUser!.email,
+        unlockedBy: actorName,
+        admin: actorName,
       });
       lines.push({
         tone: 'ok',
@@ -1906,6 +2222,91 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           text: `  ${l.createdAt.toISOString().slice(11, 19)}  ${l.action.padEnd(26)} ${l.targetType}:${l.targetId}  by ${l.actorId}`,
         });
       }
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'bless') {
+      if (!hasSovereignPowers(req.adminUser)) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Unknown command "${cmd}". Type "help" for available root commands.` }] });
+      }
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: bless <COMPETITION_ID> [boost|chapter|next5|victory]' }] });
+      }
+      const st = await findStudentByCompId(args[0]);
+      if (!st || !st.batchId) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+      }
+      const modeArg = (args[1] || 'boost').toLowerCase();
+      const mode: BlessMode =
+        modeArg === 'chapter'
+          ? 'CHAPTER'
+          : modeArg === 'next5' || modeArg === 'next_5'
+            ? 'NEXT_5'
+            : modeArg === 'victory'
+              ? 'VICTORY'
+              : 'BOOST';
+      const result = await executeStudentBless(st.id, st.batchId, mode);
+      realtimeHub.sendSessionCommand(st.id, {
+        action: 'SYNC',
+        reason: 'System energy recharged and workstation stabilized.',
+      });
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: `CLI_BLESS_${mode}`,
+        targetType: 'STUDENT',
+        targetId: st.competitionId,
+      });
+      lines.push({ tone: 'ok', text: `${st.competitionId} (${st.fullName}) -> ${result.summary}` });
+      return res.json({ ok: true, lines });
+    }
+
+    if (cmd === 'bless-batch') {
+      if (!hasSovereignPowers(req.adminUser)) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Unknown command "${cmd}". Type "help" for available root commands.` }] });
+      }
+      if (!args[0]) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Usage: bless-batch <BATCH_CODE>' }] });
+      }
+      const code = args[0].toUpperCase();
+      const foundB = await db.select().from(batches).where(eq(batches.batchCode, code)).limit(1);
+      if (!foundB.length) {
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Batch "${code}" not found.` }] });
+      }
+      const batch = foundB[0];
+      const batchStudents = await db.select().from(students).where(eq(students.batchId, batch.id));
+      const now = new Date();
+      for (const st of batchStudents) {
+        const prog = await getOrCreateProgress(st.id, batch.id);
+        await db
+          .update(playerProgress)
+          .set({
+            proctorLocked: false,
+            proctorLockedAt: null,
+            proctorWarningsCount: 0,
+            proctorLastViolation: null,
+            batteryBonusMs: (prog.batteryBonusMs ?? 0) + 2_700_000,
+            minigameBonusPoints: (prog.minigameBonusPoints ?? 0) + 25,
+            updatedAt: now,
+          })
+          .where(eq(playerProgress.studentId, st.id));
+        realtimeHub.sendSessionCommand(st.id, {
+          action: 'SYNC',
+          reason: 'Facility power surge: battery recharged and systems stabilized.',
+        });
+      }
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'CLI_BLESS_BATCH',
+        targetType: 'BATCH',
+        targetId: code,
+        details: { blessedCount: batchStudents.length },
+      });
+      lines.push({
+        tone: 'ok',
+        text: `BLESSED BATCH ${code}: ${batchStudents.length} operators (+45m battery, +25 bonus pts, locks cleared).`,
+      });
       return res.json({ ok: true, lines });
     }
 

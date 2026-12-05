@@ -1,9 +1,10 @@
 import type { Response } from 'express';
+import type { SystemModeSnapshot } from '../shared/types.ts';
 
 interface SseClient {
   id: string;
   res: Response;
-  channel: 'ADMIN' | 'BATCH';
+  channel: 'ADMIN' | 'BATCH' | 'MOCK_BATCH';
   batchId?: number;
   studentId?: number;
   connectedAt: string;
@@ -33,7 +34,6 @@ class RealtimeHub {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
-    // Single shared heartbeat timer scales cleanly to 600+ concurrent SSE clients (instead of 600 separate timers)
     this.heartbeatTimer = setInterval(() => {
       if (this.clients.size === 0) return;
       const frame = `: ping ${Date.now()}\n\n`;
@@ -52,7 +52,12 @@ class RealtimeHub {
     this.heartbeatTimer.unref?.();
   }
 
-  register(res: Response, channel: 'ADMIN' | 'BATCH', batchId?: number, studentId?: number): string {
+  register(
+    res: Response,
+    channel: 'ADMIN' | 'BATCH' | 'MOCK_BATCH',
+    batchId?: number,
+    studentId?: number
+  ): string {
     const id = `sse_${++this.counter}_${Date.now()}`;
     res.req?.socket?.setTimeout(0);
     res.setHeader('Content-Type', 'text/event-stream');
@@ -123,6 +128,26 @@ class RealtimeHub {
     }
   }
 
+  broadcastMockBatchUpdate(batchId: number, payload: unknown) {
+    const studentFrame = this.formatFrame('batch:update', payload);
+    const adminFrame = this.formatFrame('mock:batch_update', payload);
+    for (const [id, client] of this.clients) {
+      if (client.channel === 'MOCK_BATCH' && client.batchId === batchId) {
+        this.writeFrame(id, client.res, studentFrame);
+      } else if (client.channel === 'ADMIN') {
+        this.writeFrame(id, client.res, adminFrame);
+      }
+    }
+  }
+
+  broadcastSystemModeChange(snapshot: SystemModeSnapshot) {
+    const frame = this.formatFrame('system:mode_changed', snapshot);
+    for (const [id, client] of this.clients) {
+      this.writeFrame(id, client.res, frame);
+    }
+    this.recordWiretap('system:mode_changed', snapshot);
+  }
+
   broadcastAdminEvent(event: string, payload: unknown) {
     const entry = this.recordWiretap(event, payload);
     const eventFrame = this.formatFrame(event, payload);
@@ -137,12 +162,13 @@ class RealtimeHub {
 
   broadcastToStudents(
     payload: AdminBroadcastPayload,
-    target?: { batchId?: number | null; studentId?: number | null }
+    target?: { batchId?: number | null; studentId?: number | null; mode?: 'REAL' | 'MOCK' }
   ): number {
     let delivered = 0;
     const frame = this.formatFrame('admin:broadcast', payload);
+    const targetChannel = target?.mode === 'MOCK' ? 'MOCK_BATCH' : 'BATCH';
     for (const [id, client] of this.clients) {
-      if (client.channel !== 'BATCH') continue;
+      if (client.channel !== targetChannel) continue;
       if (target?.studentId && client.studentId !== target.studentId) continue;
       if (target?.batchId && client.batchId !== target.batchId) continue;
       if (this.writeFrame(id, client.res, frame)) {
@@ -154,21 +180,24 @@ class RealtimeHub {
       deliveredSockets: delivered,
       targetBatchId: target?.batchId ?? null,
       targetStudentId: target?.studentId ?? null,
+      mode: target?.mode ?? 'REAL',
     });
     return delivered;
   }
 
   sendSessionCommand(
     studentId: number,
-    payload: { action: 'SYNC' | 'KICK'; reason?: string }
+    payload: { action: 'SYNC' | 'KICK'; reason?: string },
+    mode: 'REAL' | 'MOCK' = 'REAL'
   ): number {
     let delivered = 0;
+    const targetChannel = mode === 'MOCK' ? 'MOCK_BATCH' : 'BATCH';
     const frame = this.formatFrame('session:command', {
       ...payload,
       ts: new Date().toISOString(),
     });
     for (const [id, client] of this.clients) {
-      if (client.channel === 'BATCH' && client.studentId === studentId) {
+      if (client.channel === targetChannel && client.studentId === studentId) {
         if (this.writeFrame(id, client.res, frame)) {
           delivered++;
         }
@@ -183,8 +212,10 @@ class RealtimeHub {
 
   getConnectedCounts() {
     let studentsConnected = 0;
+    let mockStudentsConnected = 0;
     let adminsConnected = 0;
     const onlineStudentIds = new Set<number>();
+    const onlineMockIds = new Set<number>();
     for (const [id, client] of this.clients) {
       if (client.res.writableEnded || client.res.destroyed) {
         this.clients.delete(id);
@@ -193,12 +224,18 @@ class RealtimeHub {
       if (client.channel === 'BATCH') {
         studentsConnected++;
         if (client.studentId) onlineStudentIds.add(client.studentId);
+      } else if (client.channel === 'MOCK_BATCH') {
+        mockStudentsConnected++;
+        if (client.studentId) onlineMockIds.add(client.studentId);
+      } else if (client.channel === 'ADMIN') {
+        adminsConnected++;
       }
-      if (client.channel === 'ADMIN') adminsConnected++;
     }
     return {
       studentsConnected,
       uniqueStudentsConnected: onlineStudentIds.size,
+      mockStudentsConnected,
+      uniqueMockStudentsConnected: onlineMockIds.size,
       adminsConnected,
       total: this.clients.size,
     };

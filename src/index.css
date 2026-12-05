@@ -631,7 +631,515 @@ input[type='range'].chrono-slider::-moz-range-thumb {
   .hud-battery-critical-pulse,
   .echo-glitch-text,
   .admin-toast-in,
-  .crt-scanline-overlay::after {
+  .crt-scanline-overlay::after,
+  .pragmata-scan-line,
+  .kinetic-combo-slam,
+  .kinetic-screen-shake,
+  .kinetic-overdrive-aura,
+  .kinetic-float-pop,
+  .kinetic-glitch-hit,
+  .peak-rush-btn-glow {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+ * AAA SCI-FI TACTICAL VISOR (PRAGMATA GLASS, RETICLES & KINETIC FX)
+ * ========================================================================== */
+
+.visor-hud-pod {
+  background: linear-gradient(180deg, rgba(8, 13, 23, 0.86) 0%, rgba(4, 7, 14, 0.92) 100%);
+  border: 1px solid rgba(124, 168, 224, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 30px rgba(0, 0, 0, 0.64);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+.pragmata-chamfer {
+  clip-path: polygon(
+    14px 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0 calc(100% - 14px),
+    0 14px
+  );
+}
+
+.pragmata-chamfer-sm {
+  clip-path: polygon(
+    9px 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% calc(100% - 9px),
+    calc(100% - 9px) 100%,
+    9px 100%,
+    0 calc(100% - 9px),
+    0 9px
+  );
+}
+
+@keyframes pragmataScanLine {
+  0% {
+    transform: translateX(-115%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+}
+
+@keyframes kineticComboSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.55) translateY(-8px) skewX(-5deg);
+    filter: brightness(1.85);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(0.97) translateY(0) skewX(-2deg);
+    filter: brightness(1.1);
+  }
+  74% {
+    opacity: 1;
+    transform: scale(1.01) translateY(-2px) skewX(-1deg);
+    filter: brightness(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08) translateY(-20px) skewX(-3deg);
+    filter: brightness(1.25);
+  }
+}
+
+@keyframes kineticScreenShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-4px, 2px, 0); }
+  30% { transform: translate3d(4px, -3px, 0); }
+  45% { transform: translate3d(-3px, -2px, 0); }
+  60% { transform: translate3d(3px, 2px, 0); }
+  75% { transform: translate3d(-2px, 1px, 0); }
+}
+
+@keyframes kineticGlitchHit {
+  0%, 100% { transform: translate3d(0, 0, 0); filter: none; }
+  20% { transform: translate3d(-4px, 1px, 0); filter: hue-rotate(-20deg) contrast(1.3); }
+  42% { transform: translate3d(4px, -2px, 0); filter: hue-rotate(16deg) saturate(1.45); }
+  68% { transform: translate3d(-2px, 1px, 0); filter: contrast(1.18); }
+}
+
+@keyframes kineticOverdriveAura {
+  0%, 100% {
+    opacity: 0.55;
+    filter: saturate(1.2);
+  }
+  50% {
+    opacity: 0.92;
+    filter: saturate(1.65);
+  }
+}
+
+@keyframes kineticFloatPop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.8);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(0px) scale(1.08);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-22px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-42px) scale(0.94);
+  }
+}
+
+.pragmata-scan-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 240, 255, 0.25) 25%,
+    rgba(0, 240, 255, 0.95) 50%,
+    rgba(0, 255, 157, 0.85) 70%,
+    transparent 100%
+  );
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.75);
+  animation: pragmataScanLine 4.2s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.pragmata-scan-line-amber {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 158, 11, 0.28) 25%,
+    rgba(252, 211, 77, 0.95) 55%,
+    rgba(245, 158, 11, 0.85) 75%,
+    transparent 100%
+  );
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.7);
+}
+
+.kinetic-combo-slam {
+  animation: kineticComboSlam 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.kinetic-screen-shake {
+  animation: kineticScreenShake 240ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
+}
+
+.kinetic-glitch-hit {
+  animation: kineticGlitchHit 300ms steps(2, end) both;
+  will-change: transform, filter;
+}
+
+.kinetic-overdrive-aura {
+  box-shadow:
+    inset 0 0 46px rgba(255, 184, 0, 0.24),
+    inset 0 0 110px rgba(0, 255, 157, 0.12);
+  animation: kineticOverdriveAura 1.5s ease-in-out infinite;
+  will-change: opacity, filter;
+}
+
+.kinetic-float-pop {
+  animation: kineticFloatPop 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Visually mask student access codes without triggering Chrome Password Manager breach modals */
+.masked-access-input {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+
+@keyframes missionDispatchIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes storyBeatEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes echoVisorGlitch {
+  0%, 100% {
+    opacity: 0;
+  }
+  15%, 45% {
+    opacity: 0.85;
+  }
+  28% {
+    opacity: 0.32;
+  }
+  75% {
+    opacity: 0.52;
+  }
+}
+
+@keyframes temiShieldWave {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+.mission-dispatch-in {
+  animation: missionDispatchIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.story-beat-enter {
+  animation: storyBeatEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.echo-visor-glitch {
+  box-shadow:
+    inset 0 0 65px rgba(255, 42, 95, 0.34),
+    inset 0 0 130px rgba(255, 42, 95, 0.14);
+  animation: echoVisorGlitch 1.6s ease-in-out both;
+  will-change: opacity;
+}
+
+.temi-shield-wave {
+  box-shadow:
+    inset 0 0 58px rgba(0, 240, 255, 0.32),
+    inset 0 0 110px rgba(0, 255, 157, 0.14);
+  animation: temiShieldWave 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Home, Login & Rulebook Premium Motion System (Compositor-Only) */
+@keyframes titleBgBreathe {
+  0%, 100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.065) translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes heroHaloPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes heroStaggerIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes portraitFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0);
+  }
+}
+
+@keyframes visorHorizonSweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18vh, 0);
+  }
+  18% {
+    opacity: 0.5;
+  }
+  82% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 92vh, 0);
+  }
+}
+
+@keyframes btnSheenSweep {
+  0%, 62% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rulebookSlideNext {
+  0% {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rulebookSlidePrev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.title-bg-breathe {
+  animation: titleBgBreathe 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-halo-pulse {
+  animation: heroHaloPulse 5.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-stagger-in {
+  animation: heroStaggerIn 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.portrait-float-left {
+  animation: portraitFloatSlow 6.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.portrait-float-right {
+  animation: portraitFloatSlow 6.4s ease-in-out 1.8s infinite;
+  will-change: transform;
+}
+
+.visor-horizon-sweep {
+  animation: visorHorizonSweep 9.5s linear infinite;
+  will-change: transform, opacity;
+}
+
+.pragmata-scan-line-crimson {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 42, 95, 0.25) 25%,
+    rgba(255, 92, 133, 0.95) 55%,
+    rgba(255, 42, 95, 0.85) 75%,
+    transparent 100%
+  );
+  box-shadow: 0 0 14px rgba(255, 42, 95, 0.72);
+}
+
+.btn-sheen-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-sheen-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  animation: btnSheenSweep 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.rulebook-page-next {
+  animation: rulebookSlideNext 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.rulebook-page-prev {
+  animation: rulebookSlidePrev 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes rulebookArtReveal {
+  0% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.rulebook-art-reveal {
+  animation: rulebookArtReveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.chrono-kbd-lit {
+  border-color: rgba(0, 240, 255, 0.95) !important;
+  background: rgba(0, 240, 255, 0.22) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.55) !important;
+  transform: translateY(1px) scale(0.96);
+}
+
+.reduced-motion .pragmata-scan-line,
+.reduced-motion .kinetic-combo-slam,
+.reduced-motion .kinetic-screen-shake,
+.reduced-motion .kinetic-glitch-hit,
+.reduced-motion .kinetic-overdrive-aura,
+.reduced-motion .kinetic-float-pop,
+.reduced-motion .mission-dispatch-in,
+.reduced-motion .story-beat-enter,
+.reduced-motion .echo-visor-glitch,
+.reduced-motion .temi-shield-wave,
+.reduced-motion .title-bg-breathe,
+.reduced-motion .hero-halo-pulse,
+.reduced-motion .hero-stagger-in,
+.reduced-motion .portrait-float-left,
+.reduced-motion .portrait-float-right,
+.reduced-motion .visor-horizon-sweep,
+.reduced-motion .btn-sheen-container::after,
+.reduced-motion .rulebook-page-next,
+.reduced-motion .rulebook-page-prev,
+.reduced-motion .rulebook-art-reveal {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-dispatch-in,
+  .story-beat-enter,
+  .echo-visor-glitch,
+  .temi-shield-wave,
+  .title-bg-breathe,
+  .hero-halo-pulse,
+  .hero-stagger-in,
+  .portrait-float-left,
+  .portrait-float-right,
+  .visor-horizon-sweep,
+  .btn-sheen-container::after,
+  .rulebook-page-next,
+  .rulebook-page-prev,
+  .rulebook-art-reveal {
     animation: none !important;
   }
 }

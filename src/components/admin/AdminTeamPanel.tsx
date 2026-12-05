@@ -3,7 +3,6 @@ import {
   Activity,
   Clock,
   Cpu,
-  Crown,
   Eye,
   Globe,
   KeyRound,
@@ -52,6 +51,8 @@ export interface AdminTeamMember {
   activeSessions: number;
   sessions?: AdminDeviceSession[];
   createdAt: string;
+  canManage?: boolean;
+  canDemoteOrDelete?: boolean;
 }
 
 interface AdminAuditEntry {
@@ -209,7 +210,7 @@ export function AdminTeamPanel({
         notify('ERROR', data.error || 'Failed to create administrator.');
         return;
       }
-      notify('SUCCESS', `Created ${newRole === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'} @${data.admin.username}.`);
+      notify('SUCCESS', `Created ${newRole === 'SUPER_ADMIN' ? 'S Admin' : 'Admin'} @${data.admin.username}.`);
       setNewUsername('');
       setNewDisplayName('');
       setNewPassword('');
@@ -236,7 +237,7 @@ export function AdminTeamPanel({
         notify('ERROR', data.error || 'Failed to change role.');
         return;
       }
-      notify('SUCCESS', `${member.displayName} is now ${nextRole === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN'}.`);
+      notify('SUCCESS', `${member.displayName} is now ${nextRole === 'SUPER_ADMIN' ? 'S ADMIN' : 'ADMIN'}.`);
       await loadTeam();
       if (inspectedAdmin?.id === member.id) {
         await loadInspector({ ...member, role: nextRole });
@@ -355,8 +356,9 @@ export function AdminTeamPanel({
     }
   };
 
-  const superAdmins = members.filter((m) => m.role === 'SUPER_ADMIN');
+  const sAdmins = members.filter((m) => m.role === 'SUPER_ADMIN');
   const standardAdmins = members.filter((m) => m.role !== 'SUPER_ADMIN');
+  const orderedMembers = [...sAdmins, ...standardAdmins];
   const activeAccountCount = members.reduce((sum, m) => sum + (m.activeSessions > 0 ? 1 : 0), 0);
   const totalActiveDevices = members.reduce((sum, m) => sum + m.activeSessions, 0);
 
@@ -366,14 +368,14 @@ export function AdminTeamPanel({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFD166] flex items-center gap-1.5">
-            <Crown className="w-3.5 h-3.5" />
-            <span>SUPER ADMIN COMMAND // TEAM, DEVICES &amp; ACCESS CONTROL</span>
+            <Shield className="w-3.5 h-3.5" />
+            <span>ADMIN COMMAND // TEAM, DEVICES &amp; ACCESS CONTROL</span>
           </div>
           <h2 className="font-display text-xl font-bold text-[#FFFFFF] mt-1">
             Administrator Roster &amp; Active Device Sessions
           </h2>
           <p className="text-xs text-[#8B97AB] mt-0.5">
-            Click any Super Admin or Admin to inspect every logged-in device, IP, browser, OS, hardware specs, and remotely log out individual devices.
+            Click any S Admin or Admin to inspect every logged-in device, IP, browser, OS, hardware specs, and remotely log out individual devices.
           </p>
         </div>
 
@@ -400,14 +402,14 @@ export function AdminTeamPanel({
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-[#06070A] border border-[#FFD166]/30 rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#FFD166]">SUPER ADMINS</div>
-          <div className="font-mono text-2xl font-bold text-white mt-1 tabular-nums">{superAdmins.length}</div>
-          <div className="text-xs text-[#8B97AB] mt-0.5">Full God Mode · X-Ray · Device Control</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#FFD166]">S ADMINS</div>
+          <div className="font-mono text-2xl font-bold text-white mt-1 tabular-nums">{sAdmins.length}</div>
+          <div className="text-xs text-[#8B97AB] mt-0.5">Full Root Command · X-Ray · Device Control</div>
         </div>
         <div className="bg-[#06070A] border border-[#00F0FF]/25 rounded-xl p-4">
           <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#00F0FF]">ADMINS</div>
           <div className="font-mono text-2xl font-bold text-white mt-1 tabular-nums">{standardAdmins.length}</div>
-          <div className="text-xs text-[#8B97AB] mt-0.5">Full Ops · No X-Ray · No Password Changes</div>
+          <div className="text-xs text-[#8B97AB] mt-0.5">Full Ops · Question Sets · No X-Ray</div>
         </div>
         <div className="bg-[#06070A] border border-[#00FF9D]/25 rounded-xl p-4">
           <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#00FF9D]">LOGGED-IN DEVICES</div>
@@ -470,7 +472,7 @@ export function AdminTeamPanel({
                 className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
               >
                 <option value="ADMIN">ADMIN (Standard · No X-Ray)</option>
-                <option value="SUPER_ADMIN">SUPER ADMIN (Full God Mode)</option>
+                <option value="SUPER_ADMIN">S ADMIN (Full Root Command)</option>
               </select>
             </div>
             <div>
@@ -506,7 +508,7 @@ export function AdminTeamPanel({
         </form>
       )}
 
-      {/* Team Table — Click any Admin or Super Admin to Open Full Profile & Active Devices */}
+      {/* Team Table — S Admins strictly above Admins; ONLY a subtle tiny 's' prefix marks S Admins */}
       <div className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -514,22 +516,23 @@ export function AdminTeamPanel({
               <tr>
                 <th className="text-left px-4 py-3 font-medium">Administrator</th>
                 <th className="text-left px-4 py-3 font-medium">Username</th>
-                <th className="text-left px-4 py-3 font-medium">Clearance Tier</th>
                 <th className="text-left px-4 py-3 font-medium">Active Devices</th>
                 <th className="text-right px-4 py-3 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#161B24]">
-              {loading && members.length === 0 ? (
+              {loading && orderedMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={4} className="px-4 py-8 text-center text-xs text-slate-400">
                     Loading administrator roster...
                   </td>
                 </tr>
               ) : (
-                members.map((m) => {
+                orderedMembers.map((m) => {
                   const isSelf = m.id === currentAdminId;
                   const isSuper = m.role === 'SUPER_ADMIN';
+                  const canManage = m.canManage !== false;
+                  const canDemoteOrDelete = m.canDemoteOrDelete !== false;
                   const isBusy = busyId === m.id;
                   const primaryDevice = m.sessions?.[0] || null;
                   return (
@@ -541,7 +544,17 @@ export function AdminTeamPanel({
                     >
                       <td className="px-4 py-3">
                         <div className="font-semibold text-[#F5F8FC] group-hover:text-[#00F0FF] transition-colors flex items-center gap-2">
-                          <span>{m.displayName}</span>
+                          <span className="inline-flex items-baseline">
+                            {isSuper && (
+                              <span
+                                className="font-mono text-[9px] leading-none text-[#FFD166]/85 mr-1 align-super select-none"
+                                aria-label="S Admin"
+                              >
+                                s
+                              </span>
+                            )}
+                            <span>{m.displayName}</span>
+                          </span>
                           {isSelf && (
                             <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#00F0FF]">
                               YOU
@@ -555,17 +568,6 @@ export function AdminTeamPanel({
                         <div className="text-[10px] text-[#6F7D92] mt-0.5">
                           {m.passwordCount} {m.passwordCount === 1 ? 'password' : 'passwords'}
                         </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {isSuper ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FFD166]/14 border border-[#FFD166]/45 text-[#FFD166] font-mono text-[11px] font-bold">
-                            <Crown className="w-3 h-3" /> SUPER ADMIN
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#00F0FF]/12 border border-[#00F0FF]/35 text-[#8BF7FF] font-mono text-[11px] font-bold">
-                            <Shield className="w-3 h-3" /> ADMIN
-                          </span>
-                        )}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">
                         {m.activeSessions > 0 ? (
@@ -604,20 +606,22 @@ export function AdminTeamPanel({
                           <Eye className="w-3 h-3" /> Open ({m.activeSessions})
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setPwTarget(m);
-                            setPwValue('');
-                            setPwMode('REPLACE');
-                          }}
-                          className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#00F0FF] text-xs text-[#DCE6F4] hover:text-[#00F0FF] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-                        >
-                          <KeyRound className="w-3 h-3" /> Password
-                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setPwTarget(m);
+                              setPwValue('');
+                              setPwMode('REPLACE');
+                            }}
+                            className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#00F0FF] text-xs text-[#DCE6F4] hover:text-[#00F0FF] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                          >
+                            <KeyRound className="w-3 h-3" /> Password
+                          </button>
+                        )}
 
-                        {!isSelf && (
+                        {!isSelf && canDemoteOrDelete && (
                           <button
                             type="button"
                             disabled={isBusy}
@@ -629,6 +633,7 @@ export function AdminTeamPanel({
                         )}
 
                         {!isSelf &&
+                          canDemoteOrDelete &&
                           (confirmDeleteId === m.id ? (
                             <span className="inline-flex items-center gap-1">
                               <button
@@ -652,7 +657,7 @@ export function AdminTeamPanel({
                               type="button"
                               disabled={isBusy}
                               onClick={() => setConfirmDeleteId(m.id)}
-                              className="px-2 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#FF2A5F] text-xs text-slate-400 hover:text-[#FF5C85] inline-flex items-center transition-colors disabled:opacity-50"
+                              className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#FF2A5F] text-xs text-slate-400 hover:text-[#FF5C85] inline-flex items-center transition-colors disabled:opacity-50"
                               title="Remove administrator"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -687,15 +692,6 @@ export function AdminTeamPanel({
             <div className="px-6 py-5 border-b border-[#1A2232] bg-[#090C14] flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  {inspectedAdmin.role === 'SUPER_ADMIN' ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#FFD166]/15 border border-[#FFD166]/50 text-[#FFD166] font-mono text-[11px] font-bold">
-                      <Crown className="w-3 h-3" /> SUPER ADMIN
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#00F0FF]/12 border border-[#00F0FF]/40 text-[#8BF7FF] font-mono text-[11px] font-bold">
-                      <Shield className="w-3 h-3" /> ADMIN
-                    </span>
-                  )}
                   <span className="font-mono text-xs text-[#00F0FF]">
                     @{inspectedAdmin.username || inspectedAdmin.email}
                   </span>
@@ -705,8 +701,13 @@ export function AdminTeamPanel({
                     </span>
                   )}
                 </div>
-                <h3 className="font-display text-2xl font-bold text-white leading-tight">
-                  {inspectedAdmin.displayName}
+                <h3 className="font-display text-2xl font-bold text-white leading-tight inline-flex items-baseline">
+                  {inspectedAdmin.role === 'SUPER_ADMIN' && (
+                    <span className="font-mono text-[10px] leading-none text-[#FFD166]/85 mr-1 align-super select-none">
+                      s
+                    </span>
+                  )}
+                  <span>{inspectedAdmin.displayName}</span>
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-[#8B97AB]">
                   <span>ID #{inspectedAdmin.id}</span>
@@ -750,30 +751,32 @@ export function AdminTeamPanel({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPwTarget(inspectedAdmin);
-                    setPwValue('');
-                    setPwMode('REPLACE');
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-[#00F0FF] text-xs font-semibold text-[#DCE6F4] hover:text-[#00F0FF] inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <KeyRound className="w-3.5 h-3.5" /> Change Password
-                </button>
+                {inspectedAdmin.canManage !== false && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwTarget(inspectedAdmin);
+                      setPwValue('');
+                      setPwMode('REPLACE');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-[#00F0FF] text-xs font-semibold text-[#DCE6F4] hover:text-[#00F0FF] inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" /> Change Password
+                  </button>
+                )}
 
-                {inspectedAdmin.id !== currentAdminId && (
+                {inspectedAdmin.id !== currentAdminId && inspectedAdmin.canDemoteOrDelete !== false && (
                   <button
                     type="button"
                     disabled={busyId === inspectedAdmin.id}
                     onClick={() => void handleToggleRole(inspectedAdmin)}
                     className="px-3 py-1.5 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-[#FFD166] text-xs font-semibold text-[#DCE6F4] hover:text-[#FFD166] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   >
-                    {inspectedAdmin.role === 'SUPER_ADMIN' ? 'Demote to Admin' : 'Promote to Super Admin'}
+                    {inspectedAdmin.role === 'SUPER_ADMIN' ? 'Demote to Admin' : 'Promote to S Admin'}
                   </button>
                 )}
 
-                {inspectedSessions.length > 0 && (
+                {inspectedSessions.length > 0 && inspectedAdmin.canManage !== false && (
                   <button
                     type="button"
                     disabled={busyId === inspectedAdmin.id}
@@ -865,21 +868,23 @@ export function AdminTeamPanel({
                               </div>
                             </div>
 
-                            <button
-                              type="button"
-                              disabled={isRevoking}
-                              onClick={() => void handleLogoutSingleDevice(inspectedAdmin.id, sess)}
-                              className="px-3.5 py-2 rounded-lg bg-[#FF2A5F]/16 border border-[#FF2A5F]/60 hover:bg-[#FF2A5F] text-[#FFD6E0] hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
-                            >
-                              <LogOut className="w-3.5 h-3.5" />
-                              <span>
-                                {isRevoking
-                                  ? 'Logging Out...'
-                                  : sess.isCurrentSession
-                                    ? 'Log Out This Device'
-                                    : 'Log Out Device'}
-                              </span>
-                            </button>
+                            {inspectedAdmin.canManage !== false && (
+                              <button
+                                type="button"
+                                disabled={isRevoking}
+                                onClick={() => void handleLogoutSingleDevice(inspectedAdmin.id, sess)}
+                                className="px-3.5 py-2 rounded-lg bg-[#FF2A5F]/16 border border-[#FF2A5F]/60 hover:bg-[#FF2A5F] text-[#FFD6E0] hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
+                              >
+                                <LogOut className="w-3.5 h-3.5" />
+                                <span>
+                                  {isRevoking
+                                    ? 'Logging Out...'
+                                    : sess.isCurrentSession
+                                      ? 'Log Out This Device'
+                                      : 'Log Out Device'}
+                                </span>
+                              </button>
+                            )}
                           </div>
 
                           {/* Complete Device Metadata Grid */}
