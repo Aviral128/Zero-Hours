@@ -1778,7 +1778,7 @@ const RULE_BOOK_SECTIONS = [
     num: '01',
     tab: 'Mission',
     title: 'Facility Mission & Sectors',
-    subtitle: '5 Sectors · 20 Chambers · 100 Stations',
+    subtitle: '5 Sectors · 20 Chambers · 100 Stations · 4 Gate Minigames',
     accent: '#00F0FF',
     art: '/src/assets/images/sector_lab_environment_1795774813947.jpg',
     artAlt: 'Chronosphere Engineering Wing laboratory',
@@ -1786,14 +1786,14 @@ const RULE_BOOK_SECTIONS = [
     guidePortrait: TEMI_EXPRESSIONS.HAPPY.src,
     guideTone: '#00F0FF',
     guideQuote:
-      'Clear all 5 stations in a chamber to open the bulkhead ahead. Every operator gets a uniquely shuffled run.',
+      'Clear 5 stations per chamber, then beat each Sector Gate-Breaker minigame to unlock the next sector and recharge battery.',
   },
   {
     id: 1,
     num: '02',
     tab: 'Scoring',
-    title: 'Scoring, Bypass & Top 20',
-    subtitle: 'Server-Verified Points · Official Tie-Breakers',
+    title: 'Scoring, Attempts & Ranking',
+    subtitle: 'Single-Attempt Options · Server-Verified Tie-Breakers',
     accent: '#00FF9D',
     art: '/src/assets/images/central_chronosphere_chamber_1795605247717.jpg',
     artAlt: 'Central Chronosphere reactor core',
@@ -1801,14 +1801,14 @@ const RULE_BOOK_SECTIONS = [
     guidePortrait: TEMI_EXPRESSIONS.CALM.src,
     guideTone: '#00FF9D',
     guideQuote:
-      'Accuracy always outranks speed. Never get stuck — try once, then use Mark Incorrect to keep moving.',
+      'Option-based questions allow only 1 attempt — think before clicking! Constructive puzzles allow retries before bypass.',
   },
   {
     id: 2,
     num: '03',
     tab: 'Fair Play',
-    title: 'Stopwatch & Proctoring',
-    subtitle: '3-Hour Batch · Fullscreen Integrity · 3-Strike Policy',
+    title: 'Battery, Stopwatch & Proctoring',
+    subtitle: 'Personal 3-Hour Reserve · Fullscreen Integrity · 3-Strike Policy',
     accent: '#FF4D79',
     art: '/src/assets/images/cutscene_comms_array_1795780275901.jpg',
     artAlt: 'Chronosphere security communications array',
@@ -1816,14 +1816,14 @@ const RULE_BOOK_SECTIONS = [
     guidePortrait: TEMI_EXPRESSIONS.ALERT.src,
     guideTone: '#FF4D79',
     guideQuote:
-      'Stay in full borderless view from start to finish. Resizing the window or switching tabs pings invigilators live.',
+      'Your personal 3-hour battery only drains while you play and recharges at Gate-Breaker minigames. Stay in fullscreen!',
   },
   {
     id: 3,
     num: '04',
     tab: 'Controls',
     title: 'Field Controls & Live Test',
-    subtitle: 'Keyboard, Mouse & Facility Survival Notes',
+    subtitle: 'Keyboard, Mouse, Enter Submit & Minigame Controls',
     accent: '#00F0FF',
     art: '/src/assets/images/temporal_sector_chamber_1795774814711.jpg',
     artAlt: 'Temporal Sector holographic chamber',
@@ -1831,7 +1831,7 @@ const RULE_BOOK_SECTIONS = [
     guidePortrait: TEMI_EXPRESSIONS.THINKING.src,
     guideTone: '#00F0FF',
     guideQuote:
-      'Try pressing W, A, S, D, Shift, E, J, or M right now — or click any key below to test your field bindings.',
+      'Press W, A, S, D, Shift, E, Enter, J, or M right now — or click any key below to test your live field bindings.',
   },
 ] as const;
 
@@ -1909,14 +1909,14 @@ const INTERACTIVE_CONTROLS = [
     keys: ['W', 'A', 'S', 'D'],
     matchKeys: ['w', 'a', 's', 'd'],
     label: 'Walk in 8 Directions',
-    detail: 'Smoothly explore chambers and approach glowing puzzle stations. Arrow keys also move in gameplay.',
+    detail: 'Smoothly explore chambers and approach glowing puzzle stations. Arrow keys also move in gameplay and Laser Shield Dodge.',
   },
   {
     id: 'click',
     keys: ['Click'],
     matchKeys: [],
     label: 'Click / Hold to Steer',
-    detail: 'Click any floor tile or hold the mouse button down to guide your operator effortlessly with one hand.',
+    detail: 'Click any floor tile or hold the mouse button down to guide your operator, swipe keycards, or move your shield drone.',
   },
   {
     id: 'sprint',
@@ -1929,8 +1929,15 @@ const INTERACTIVE_CONTROLS = [
     id: 'interact',
     keys: ['E', 'Space'],
     matchKeys: ['e', ' '],
-    label: 'Open Station / Elevator',
-    detail: 'Stand near an active console or sector elevator and press E or Space to launch the puzzle or ascend.',
+    label: 'Open Station / Gate Lock',
+    detail: 'Stand near a console or elevator and press E or Space to launch it. Press Space during Reactor Stabilizer minigames to lock phase.',
+  },
+  {
+    id: 'submit',
+    keys: ['Enter'],
+    matchKeys: ['enter'],
+    label: 'Submit Puzzle Answer',
+    detail: 'Press Enter inside any puzzle modal to submit your selected option or typed answer immediately.',
   },
   {
     id: 'journal',
@@ -1944,7 +1951,14 @@ const INTERACTIVE_CONTROLS = [
     keys: ['M'],
     matchKeys: ['m'],
     label: 'Full Facility Sector Map',
-    detail: 'Inspect all 5 sectors, 20 chambers, and remaining stations at a glance (timer keeps running).',
+    detail: 'Inspect all 5 sectors, 20 chambers, and remaining stations at a glance (stopwatch keeps running).',
+  },
+  {
+    id: 'rhythm',
+    keys: ['D', 'F', 'J', 'K'],
+    matchKeys: ['f', 'k'],
+    label: 'Rhythm Sync Lanes',
+    detail: 'Tap D, F, J, and K in time with the beat grid on Chrono Rhythm Synchronization stations.',
   },
 ] as const;
 
@@ -2059,7 +2073,9 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
               ? 'Space'
               : lower === 'shift'
                 ? 'Shift'
-                : lower.toUpperCase();
+                : lower === 'enter'
+                  ? 'Enter'
+                  : lower.toUpperCase();
           pulseControlKey(match.id, label);
         }
       }
@@ -2311,30 +2327,30 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 md:divide-x md:divide-white/[0.08]">
                       <dl className="space-y-4 text-sm">
                         <div className="pb-4 border-b border-white/[0.07]">
-                          <dt className="font-semibold text-white">5 Stations Unlock Each Door</dt>
+                          <dt className="font-semibold text-white">5 Stations &amp; 4 Gate-Breaker Minigames</dt>
                           <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            Resolve every station inside your current chamber to power open the bulkhead into the next room.
+                            Clear 5 stations per chamber to open each bulkhead. Between sectors, beat an interactive <strong className="text-white">Gate-Breaker Minigame</strong> (Reactor Stabilizer, Keycard &amp; Frequency Sync, or Laser Shield Dodge) to ascend and recharge battery.
                           </dd>
                         </div>
                         <div>
-                          <dt className="font-semibold text-white">Unique Per-Operator Shuffle</dt>
+                          <dt className="font-semibold text-white">5 Rotating Sets (500 Q) + Unique Shuffle</dt>
                           <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            All {TOTAL_CHALLENGES} stations are shuffled uniquely per student ID and stay locked to your run — no peeking across desks.
+                            Batches run on 5 distinct 100-question variants with rotated names, values, and codes — plus all {TOTAL_CHALLENGES} stations are uniquely shuffled per student ID.
                           </dd>
                         </div>
                       </dl>
 
                       <dl className="space-y-4 text-sm md:pl-8">
                         <div className="pb-4 border-b border-white/[0.07]">
-                          <dt className="font-semibold text-white">Living Story &amp; Cutscenes</dt>
+                          <dt className="font-semibold text-white">10 Narrated Story Cutscenes</dt>
                           <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            Six narrated cinematics (<span className="font-mono text-white">CS01–CS06</span>) and live ECHO interference pulses unfold as you explore.
+                            The complete storyline unfolds across <strong className="text-white">10 unskippable cutscenes</strong> (<span className="font-mono text-white">CS01–CS06</span> plus 4 mid-sector briefings <span className="font-mono text-white">CS01B–CS04B</span>), keeping puzzle prompts short and sharp.
                           </dd>
                         </div>
                         <div>
-                          <dt className="font-semibold text-white">Final Lock (Q100)</dt>
+                          <dt className="font-semibold text-white">Final Lock (Q100) &amp; Mock Arena</dt>
                           <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            Station <span className="font-mono text-[#00FF9D]">Q100</span> unlocks only once stations 1–99 are resolved, concluding your official stopwatch.
+                            Station <span className="font-mono text-[#00FF9D]">Q100</span> unlocks after resolving stations 1–99 to finish your stopwatch. In Mock Arena mode, practice across 4 isolated chambers (20 stations + 3 gate minigames).
                           </dd>
                         </div>
                       </dl>
@@ -2346,32 +2362,46 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                 {sectionIdx === 1 && (
                   <div className="space-y-6">
                     {/* Crisp Scoring Contrast Strip */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pb-6 border-b border-white/[0.08] sm:divide-x sm:divide-white/[0.08]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pb-6 border-b border-white/[0.08] sm:divide-x sm:divide-white/[0.08]">
                       <div>
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-display text-base font-bold text-[#00FF9D]">
+                          <span className="font-display text-sm font-bold text-[#00FF9D]">
                             Verified Correct
                           </span>
-                          <span className="font-mono text-lg font-bold tabular-nums text-[#00FF9D]">
+                          <span className="font-mono text-base font-bold tabular-nums text-[#00FF9D]">
                             +1 pt
                           </span>
                         </div>
-                        <p className="text-sm text-[#C6D5E8] mt-1.5 leading-relaxed">
-                          Answers are checked securely on the school server. Correct stations award <strong className="text-white">+1 point</strong> (up to 100/100) and lock permanently.
+                        <p className="text-xs text-[#C6D5E8] mt-1.5 leading-relaxed">
+                          Checked securely on the server. Each solved station awards <strong className="text-white">+1 point</strong> (up to 100/100) and locks permanently.
                         </p>
                       </div>
 
-                      <div className="sm:pl-6">
+                      <div className="sm:pl-5">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-display text-base font-bold text-[#FF6B8E]">
-                            Mark Incorrect &amp; Continue
+                          <span className="font-display text-sm font-bold text-[#FCD34D]">
+                            Single-Attempt Options
                           </span>
-                          <span className="font-mono text-lg font-bold tabular-nums text-[#FF6B8E]">
+                          <span className="font-mono text-xs font-bold tabular-nums text-[#FCD34D]">
+                            1 TRY ONLY
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#C6D5E8] mt-1.5 leading-relaxed">
+                          4-option Choice, Module Diagnosis, Single-Token &amp; Hidden-Object stations allow <strong className="text-white">strictly 1 attempt</strong>. A wrong pick locks as Incorrect (<strong className="text-white">0 pts</strong>) while keeping doors open.
+                        </p>
+                      </div>
+
+                      <div className="sm:pl-5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-display text-sm font-bold text-[#FF6B8E]">
+                            Constructive Bypass
+                          </span>
+                          <span className="font-mono text-base font-bold tabular-nums text-[#FF6B8E]">
                             0 pts
                           </span>
                         </div>
-                        <p className="text-sm text-[#C6D5E8] mt-1.5 leading-relaxed">
-                          Stuck on a tough puzzle? Submit <strong className="text-white">at least 1 real try</strong>, then bypass safely so a single station never traps you.
+                        <p className="text-xs text-[#C6D5E8] mt-1.5 leading-relaxed">
+                          Wiring, Code, Math, Physics, Mazes, Switches &amp; Keypads allow retries. After <strong className="text-white">1 real try</strong>, you may click <strong className="text-white">Mark Incorrect</strong> to continue safely.
                         </p>
                       </div>
                     </div>
@@ -2379,13 +2409,13 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     {/* 3-Tier Tie-Breaker Ranking Ladder */}
                     <div className="pb-6 border-b border-white/[0.08]">
                       <div className="font-mono text-xs font-semibold text-[#9EB3CC] mb-3.5">
-                        Official Leaderboard Order (Zero Hints · Unlimited Retries Before Bypass)
+                        Official Ranking Order (Zero Hints · Server-Authoritative)
                       </div>
                       <ol className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                         {[
-                          ['01', '#00F0FF', 'Highest Score (/100)', 'Accuracy always beats raw speed.'],
-                          ['02', '#00FF9D', 'Fastest Stopwatch', 'Shorter active time breaks score ties.'],
-                          ['03', '#FCD34D', 'Fewest Wrong Tries', 'Cleaner accuracy breaks identical ties.'],
+                          ['01', '#00F0FF', 'Highest Score (/100)', 'Verified station accuracy always beats raw speed.'],
+                          ['02', '#00FF9D', 'Fastest Stopwatch', 'Shorter active logged-in time breaks score ties.'],
+                          ['03', '#FCD34D', 'Fewest Wrong Tries', 'Cleaner submission accuracy breaks identical ties.'],
                         ].map(([rank, color, title, desc]) => (
                           <li key={rank} className="space-y-1">
                             <div className="font-mono text-xs font-bold tabular-nums" style={{ color }}>
@@ -2398,19 +2428,16 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       </ol>
                     </div>
 
-                    {/* Phase Two Qualification Callout */}
+                    {/* Official Competition Evaluation Callout */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-start gap-3">
                         <Award className="w-5 h-5 text-[#00FF9D] shrink-0 mt-0.5" />
                         <div>
                           <div className="text-sm font-bold text-white">
-                            Phase Two Qualification — Top 20 Students
+                            Official Server Record &amp; Final Standings
                           </div>
                           <p className="text-sm text-[#C6D5E8] mt-0.5 leading-relaxed">
-                            Across <strong className="text-white tabular-nums">500</strong> competitors in{' '}
-                            <strong className="text-white">Boys Batch</strong> &amp;{' '}
-                            <strong className="text-white">Girls Batch</strong> (3 hours each), the{' '}
-                            <strong className="text-[#00FF9D]">Top 10 from each batch</strong> advance to Phase Two.
+                            Your verified score, active stopwatch time, and submission accuracy are permanently recorded on the school server. Final standings are audited and announced by the Organizing Committee.
                           </p>
                         </div>
                       </div>
@@ -2477,19 +2504,19 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                         <div className="pb-4 border-b border-white/[0.07]">
                           <div className="font-semibold text-white flex items-center gap-2">
                             <Timer className="w-4 h-4 text-[#00FF9D]" />
-                            <span>3-Hour Personal Stopwatch (No Pause)</span>
+                            <span>Personal 3-Hour Battery &amp; Stopwatch</span>
                           </div>
                           <p className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            Your clock runs strictly while signed in to your active batch until <span className="font-mono text-white">Q100 + CS06</span>. Opening Map or Journal never pauses it.
+                            Every student gets a full <strong className="text-white">180-minute personal reserve</strong> that runs strictly while signed in until <span className="font-mono text-white">Q100 + CS06</span>, and recharges at Gate-Breaker minigames. Opening Map or Journal never pauses it.
                           </p>
                         </div>
                         <div>
                           <div className="font-semibold text-white flex items-center gap-2">
                             <Film className="w-4 h-4 text-[#FCD34D]" />
-                            <span>6 Unskippable Story Cutscenes</span>
+                            <span>10 Unskippable Story Cutscenes</span>
                           </div>
                           <p className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            Wait for each cutscene and voice narration to finish, then click <strong className="text-white">OK</strong> to proceed cleanly.
+                            Wait for each chapter and mid-sector cutscene (<span className="font-mono text-white">CS01–CS06</span> &amp; <span className="font-mono text-white">CS01B–CS04B</span>) to finish, then click <strong className="text-white">OK</strong> to proceed cleanly.
                           </p>
                         </div>
                       </div>
@@ -2587,10 +2614,10 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       <div className="md:pl-8">
                         <div className="font-semibold text-white flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-[#00FF9D]" />
-                          <span>Floor Hazards &amp; Patrol Drones</span>
+                          <span>Gate Minigames &amp; Floor Hazards</span>
                         </div>
                         <p className="text-[#BCCCE0] mt-1 leading-relaxed">
-                          Dodging floor spikes and scanning drones adds live facility atmosphere without deducting points or locking your progress.
+                          Complete Gate-Breaker minigames between sectors to unlock elevators and recharge your personal System Battery. Dodging floor spikes and drones adds atmosphere without deducting points.
                         </p>
                       </div>
                     </div>
@@ -2748,8 +2775,9 @@ export function UtilityModals() {
                   [
                     [['W', 'A', 'S', 'D'], 'Move Across Facility'],
                     [['↑', '↓', '←', '→'], 'Alternative Directional Movement'],
-                    [['Click / Hold'], 'Walk to Point or Steer with Mouse'],
-                    [['E', 'Space'], 'Inspect Station or Use Elevator'],
+                    [['Click / Hold'], 'Steer / Swipe Keycard / Move Shield'],
+                    [['E', 'Space'], 'Open Station, Elevator or Lock Phase'],
+                    [['Enter'], 'Submit Answer Inside Puzzle Console'],
                     [['Shift'], 'Walk Faster (Sprint)'],
                     [['M'], 'Open / Close Full Sector Map'],
                     [['J'], 'Open / Close Evidence Journal'],

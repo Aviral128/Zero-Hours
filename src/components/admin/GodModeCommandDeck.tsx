@@ -2267,10 +2267,10 @@ export function GodModeCommandDeck({
             </div>
             <div>
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
-                5-SET QUESTION BANK PDF GENERATOR (500 QUESTIONS)
+                5-SET WHOLE-PAGE ILLUSTRATED PDF GENERATOR (500 QUESTIONS)
               </div>
               <div className="text-xs text-[#8B97AB]">
-                Export any single 100-question set (Set 1–5) or all 500 questions set-wise as a booklet or confidential Master Answer Key.
+                1 whole A4 page per question with full Station Console Image, written text, and visual + text Master Answer Key (Set 1–5 or All 500 Questions).
               </div>
             </div>
           </div>

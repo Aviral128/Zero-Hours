@@ -216,7 +216,7 @@ export function QuestionSetsBankPanel({
             Set-Wise Official Questions &amp; Master Answer Keys
           </h2>
           <p className="text-xs text-[#8B97AB] mt-0.5">
-            5 distinct 100-question variants (Set 1–Set 5) with rotated names, values, clues, and final codes so batches never share answers. Assign any set to any batch in the Batches tab.
+            5 distinct 100-question variants (Set 1–Set 5) with rotated names, values, clues, and final codes. Every PDF exports 1 whole A4 page per question with a full Station Console Image, written text, and both visual &amp; text answers.
           </p>
         </div>
 
@@ -250,11 +250,20 @@ export function QuestionSetsBankPanel({
           <button
             type="button"
             disabled={pdfBusy !== null}
+            onClick={() => void handleDownloadPdf('ALL', false)}
+            className="px-3 py-2 rounded-lg bg-[#38BDF8]/12 border border-[#38BDF8]/50 hover:bg-[#38BDF8]/24 text-xs font-mono font-bold text-[#BAE6FD] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{pdfBusy === 'ALL_BOOKLET' ? 'Generating 500 Q...' : 'All 500 Booklet PDF'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={pdfBusy !== null}
             onClick={() => void handleDownloadPdf('ALL', true)}
             className="px-3 py-2 rounded-lg bg-[#FFD166]/14 border border-[#FFD166]/55 hover:bg-[#FFD166]/26 text-xs font-mono font-bold text-[#FFD166] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>{pdfBusy === 'ALL_KEY' ? 'Generating 500 Q...' : 'All 500 + Answers PDF'}</span>
+            <span>{pdfBusy === 'ALL_KEY' ? 'Generating 500 Q...' : 'All 500 (Image + Text + Answers) PDF'}</span>
           </button>
         </div>
       </div>

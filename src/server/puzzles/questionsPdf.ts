@@ -1,19 +1,32 @@
 /**
- * SERVER-ONLY PDF GENERATOR FOR ALL 100 CHRONOSPHERE QUESTIONS
- * Supports both Questions-Only and Admin Master Answer Key PDFs.
+ * SERVER-ONLY WHOLE-PAGE ILLUSTRATED PDF GENERATOR
+ * Generates dedicated 1-Question-Per-Whole-A4-Page booklets & Master Answer Keys
+ * for all 5 Official Sets (500 Questions) and Mock Round 2 (20 Questions).
+ *
+ * Every question page includes:
+ *  1. Cyber-facility station header with Set, Question ID, Title, Difficulty & Rules
+ *  2. Full-width Chronosphere Station Console Visual Image (with solved visual overlay
+ *     when `includeAnswers` is enabled)
+ *  3. Complete written question instructions, evidence logs, and station choices (Text)
+ *  4. Explicit Written Official Answer Key card (Text) matching the visual solution above
+ *
  * Never import this module from client-side bundles.
  */
 import PDFDocument from 'pdfkit';
 import { MOCK_SERVER_CHALLENGES } from './mockCatalog.ts';
 import {
-  formatValidationAnswer as formatSetAnswer,
   getChallengesForSet,
   normalizeQuestionSet,
   QUESTION_SET_METAS,
   TOTAL_QUESTION_SETS,
 } from './questionSets.ts';
 import type { ServerChallengeDef } from './catalogShared.ts';
-import type { ValidationRule } from './validators.ts';
+import {
+  buildRichTextAnswer,
+  drawStationVisualScreen,
+  sanitizePdfText,
+} from './questionVisualRenderer.ts';
+import { isSingleAttemptChoiceChallenge } from '../../shared/challengeRules.ts';
 
 const SECTOR_TITLES: Record<number, { code: string; name: string; range: string }> = {
   1: { code: 'SECTOR 01', name: 'Engineering Wing', range: 'Q01 - Q20' },
@@ -30,44 +43,7 @@ const MOCK_CHAMBER_TITLES: Record<number, { code: string; name: string; range: s
   4: { code: 'CHAMBER 04', name: 'Simulation Core', range: 'M16 - M20' },
 };
 
-/**
- * Standard PDF Type1 fonts (Helvetica/Courier) use WinAnsiEncoding.
- * Normalize Unicode symbols so every character prints crisply with zero missing glyphs.
- */
-function sanitizePdfText(input: unknown): string {
-  return String(input ?? '')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/[\u2013\u2014]/g, '-')
-    .replace(/\u2026/g, '...')
-    .replace(/\u2022/g, '*')
-    .replace(/\u2192/g, '->')
-    .replace(/\u2190/g, '<-')
-    .replace(/\u2194/g, '<->')
-    .replace(/\u2264/g, '<=')
-    .replace(/\u2265/g, '>=')
-    .replace(/\u2260/g, '!=')
-    .replace(/\u00D7/g, 'x')
-    .replace(/\u00F7/g, '/')
-    .replace(/\u2212/g, '-')
-    .replace(/\u00B7/g, ' | ')
-    .replace(/\u221E/g, 'INF')
-    .replace(/\u221A/g, 'sqrt')
-    .replace(/\u03BB/g, 'lambda')
-    .replace(/\u03A9/g, 'Ohm')
-    .replace(/\u03B1/g, 'Alpha')
-    .replace(/\u03B2/g, 'Beta')
-    .replace(/\u03B3/g, 'Gamma')
-    .replace(/\u03B4/g, 'Delta')
-    .replace(/\u00B5|\u03BC/g, 'u')
-    .replace(/\u00BD/g, '0.5')
-    .replace(/\u00B2/g, '^2')
-    .replace(/\u00B1/g, '+/-')
-    .replace(/\u00B0/g, ' deg')
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '');
-}
-
-function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): string[] {
+function summarizeInteractiveConfigText(cfg: Record<string, unknown> | undefined): string[] {
   if (!cfg || typeof cfg !== 'object') return [];
   const lines: string[] = [];
 
@@ -78,7 +54,7 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
     lines.push(`Objective: ${cfg.objective.trim()}`);
   }
   if (typeof cfg.question === 'string' && cfg.question.trim()) {
-    lines.push(`Question: ${cfg.question.trim()}`);
+    lines.push(`Query: ${cfg.question.trim()}`);
   }
   if (typeof cfg.ruleDescription === 'string' && cfg.ruleDescription.trim()) {
     lines.push(`Rule: ${cfg.ruleDescription.trim()}`);
@@ -89,58 +65,46 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
   if (Array.isArray(cfg.readings) && cfg.readings.length > 0) {
     const rds = cfg.readings.map((r) => {
       const rec = r as Record<string, unknown>;
-      return `  - ${rec.label ?? ''}: ${rec.value ?? ''}`;
+      return `${rec.label ?? ''}: ${rec.value ?? ''}`;
     });
-    lines.push(`Sensor Readings:\n${rds.join('\n')}`);
+    lines.push(`Readings: ${rds.join(' | ')}`);
   }
   if (Array.isArray(cfg.telemetry) && cfg.telemetry.length > 0) {
     const tels = cfg.telemetry.map((t) => {
       const rec = t as Record<string, unknown>;
-      return `  - ${rec.label ?? ''}: ${rec.value ?? ''}`;
+      return `${rec.label ?? ''}: ${rec.value ?? ''}`;
     });
-    lines.push(`Live Telemetry:\n${tels.join('\n')}`);
+    lines.push(`Telemetry: ${tels.join(' | ')}`);
   }
   if (Array.isArray(cfg.modules) && cfg.modules.length > 0) {
     const mods = cfg.modules.map((m) => {
       const rec = m as Record<string, unknown>;
       return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
     });
-    lines.push(`Selectable Modules: ${mods.join(' | ')}`);
+    lines.push(`Modules: ${mods.join(' | ')}`);
   }
   if (typeof cfg.initialCode === 'string' && cfg.initialCode.trim()) {
     lines.push(`Python Code:\n${cfg.initialCode.trim()}`);
-  }
-  if (typeof cfg.starterCode === 'string' && cfg.starterCode.trim()) {
+  } else if (typeof cfg.starterCode === 'string' && cfg.starterCode.trim()) {
     lines.push(`Starter Code:\n${cfg.starterCode.trim()}`);
-  }
-  if (typeof cfg.code === 'string' && cfg.code.trim()) {
-    lines.push(`Code:\n${cfg.code.trim()}`);
-  }
-  if (typeof cfg.snippet === 'string' && cfg.snippet.trim()) {
-    lines.push(`Code Snippet:\n${cfg.snippet.trim()}`);
   }
   if (Array.isArray(cfg.sequence) && cfg.sequence.length > 0) {
     lines.push(`Sequence: ${cfg.sequence.join(' -> ')}${cfg.unit ? ` (${String(cfg.unit)})` : ''}`);
   }
   if (Array.isArray(cfg.options) && cfg.options.length > 0) {
     const opts = cfg.options.map((o, i) => {
-      if (typeof o === 'string') return `  ${i + 1}. ${o}`;
-      if (o && typeof o === 'object') {
-        const rec = o as Record<string, unknown>;
-        const id = rec.id ?? rec.value ?? i + 1;
-        const label = rec.label ?? rec.text ?? rec.title ?? JSON.stringify(rec);
-        return `  [${id}] ${label}`;
-      }
-      return `  ${i + 1}. ${String(o)}`;
+      if (typeof o === 'string') return `${i + 1}. ${o}`;
+      const rec = o as Record<string, unknown>;
+      return `[${rec.id ?? rec.value ?? i + 1}] ${rec.label ?? rec.text ?? ''}`;
     });
-    lines.push(`Options:\n${opts.join('\n')}`);
+    lines.push(`Options: ${opts.join('  |  ')}`);
   }
   if (Array.isArray(cfg.tokens) && cfg.tokens.length > 0) {
     const toks = cfg.tokens.map((t) => {
       const rec = t as Record<string, unknown>;
-      return `  [${rec.id ?? ''}] ${rec.label ?? ''}${rec.shape ? ` (${rec.shape})` : ''}`;
+      return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
     });
-    lines.push(`Tokens:\n${toks.join('\n')}`);
+    lines.push(`Tokens: ${toks.join(' | ')}`);
   }
   if (Array.isArray(cfg.containers) && cfg.containers.length > 0) {
     const conts = cfg.containers.map((c) => {
@@ -151,33 +115,33 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
               const cpr = cp as Record<string, unknown>;
               return `${cpr.label}: ${cpr.item}${cpr.collectId ? ` [${cpr.collectId}]` : ''}`;
             })
-            .join(' | ')
+            .join('; ')
         : '';
-      return `  ${rec.label} (${rec.subtitle ?? ''}): ${comps}`;
+      return `${rec.label}: ${comps}`;
     });
-    lines.push(`Inspectable Containers:\n${conts.join('\n')}`);
+    lines.push(`Containers:\n${conts.join('\n')}`);
   }
   if (Array.isArray(cfg.items) && cfg.items.length > 0) {
     const items = cfg.items.map((it) => {
-      if (typeof it === 'string') return `  - ${it}`;
+      if (typeof it === 'string') return it;
       const rec = it as Record<string, unknown>;
-      return `  [${rec.id ?? ''}] ${rec.label ?? rec.title ?? rec.text ?? JSON.stringify(rec)}`;
+      return `[${rec.id ?? ''}] ${rec.label ?? rec.title ?? ''}`;
     });
-    lines.push(`Items:\n${items.join('\n')}`);
+    lines.push(`Items: ${items.join(' | ')}`);
   }
   if (Array.isArray(cfg.sources) && cfg.sources.length > 0) {
     const srcs = cfg.sources.map((w) => {
       const rec = w as Record<string, unknown>;
       return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
     });
-    lines.push(`Left Cables / Sources: ${srcs.join(' | ')}`);
+    lines.push(`Sources: ${srcs.join(' | ')}`);
   }
   if (Array.isArray(cfg.targets) && cfg.targets.length > 0) {
     const tgts = cfg.targets.map((s) => {
       const rec = s as Record<string, unknown>;
       return `[${rec.id ?? ''}] ${rec.label ?? ''}`;
     });
-    lines.push(`Right Sockets / Targets: ${tgts.join(' | ')}`);
+    lines.push(`Targets: ${tgts.join(' | ')}`);
   }
   if (Array.isArray(cfg.keys) && cfg.keys.length > 0 && Array.isArray(cfg.chambers)) {
     const chs = cfg.chambers.map((c) => {
@@ -189,70 +153,318 @@ function summarizeInteractiveConfig(cfg: Record<string, unknown> | undefined): s
   if (Array.isArray(cfg.switches) && cfg.switches.length > 0) {
     const sws = cfg.switches.map((s) => {
       const rec = s as Record<string, unknown>;
-      return `${rec.id}: ${rec.label ?? ''}`;
+      return `[${rec.id}] ${rec.label ?? ''}`;
     });
     lines.push(`Switches: ${sws.join(' | ')}`);
   }
   if (Array.isArray(cfg.weights) && cfg.weights.length > 0) {
-    lines.push(`Weights to Balance: [${(cfg.weights as number[]).join(', ')}]`);
-  }
-  if (Array.isArray(cfg.grid) && cfg.grid.length > 0 && typeof cfg.grid[0] === 'string') {
-    lines.push(`Maze Grid:\n${(cfg.grid as string[]).map((r) => `  ${r}`).join('\n')}`);
+    lines.push(`Weights: [${(cfg.weights as number[]).join(', ')}]`);
   }
   if (Array.isArray(cfg.sections) && cfg.sections.length > 0) {
     const secs = cfg.sections.map((s, idx) => {
       const rec = s as Record<string, unknown>;
-      return `  Part ${idx + 1}: ${rec.label ?? ''} - ${rec.description ?? ''}`;
+      return `Part ${idx + 1}: ${rec.label ?? ''} (${rec.description ?? ''})`;
     });
-    lines.push(`Multi-Part Protocol:\n${secs.join('\n')}`);
+    lines.push(`Protocol Parts: ${secs.join(' | ')}`);
   }
 
   return lines;
 }
 
-function formatValidationAnswer(rule: ValidationRule): string {
-  switch (rule.type) {
-    case 'EXACT_STRING':
-      return `${rule.expected}${rule.caseInsensitive ? ' (case-insensitive)' : ''}`;
-    case 'EXACT_NUMBER':
-      return `${rule.expected}${rule.tolerance ? ` (+/- ${rule.tolerance})` : ''}`;
-    case 'NUMBER_LIST':
-      return `[${rule.expected.join(', ')}]`;
-    case 'ORDERED_LIST':
-      return rule.expected.join(' -> ');
-    case 'UNORDERED_SET':
-      return `{ ${rule.expected.join(', ')} } (any order)`;
-    case 'MAP_EXACT':
-      return Object.entries(rule.expected)
-        .map(([k, v]) => `${k} -> ${v}`)
-        .join(' | ');
-    case 'ANY_OF_MAPS':
-      return rule.expectedList
-        .map((m, idx) => {
-          const pairs = Object.entries(m)
-            .map(([k, v]) => `${k}=${String(v)}`)
-            .join(', ');
-          return rule.expectedList.length > 1 ? `Option ${idx + 1}: { ${pairs} }` : `{ ${pairs} }`;
-        })
-        .join('  OR  ');
-    case 'BALANCE_SCALE':
-      return `Equal left & right pan weight sum using weights [${rule.weights.join(', ')}] (target each side = ${rule.weights.reduce((a, b) => a + b, 0) / 2})`;
-    case 'MAZE_GRID':
-      return `Valid orthogonal path from S to G avoiding '#' walls on ${rule.grid.length}x${rule.grid[0]?.length ?? 0} grid`;
-    case 'ROTATING_PIPE_GRID':
-      return `Continuous pipe flow from [${rule.start.join(',')}] to [${rule.goal.join(',')}] on ${rule.rows}x${rule.cols} grid`;
-    case 'RHYTHM_PATTERN':
-      return `Beats: ${rule.expectedBeats.map((b, i) => `#${i + 1}[${b.join('+')}]`).join(' ')} (min accuracy ${Math.round(rule.minAccuracy * 100)}%)`;
-    case 'PYTHON_PATCH': {
-      const parts = [`Pattern: ${rule.requiredPattern}`];
-      if (rule.mustContainAll?.length) parts.push(`Must include: ${rule.mustContainAll.join(', ')}`);
-      if (rule.forbiddenSubstrings?.length) parts.push(`Forbidden: ${rule.forbiddenSubstrings.join(', ')}`);
-      return parts.join(' | ');
+/**
+ * Renders ONE dedicated whole A4 page for a single question:
+ *  - Header banner (Set/ID, Title, Difficulty, Sector/Chamber)
+ *  - Large visual Station Screen Image (with visual solution overlay if includeAnswers)
+ *  - Complete written text briefing, evidence clues, and console options
+ *  - Prominent Written Answer Key card (if includeAnswers)
+ *
+ * Strictly stays inside single-page coordinates (y <= 804) so PDFKit never spawns
+ * accidental overflow pages.
+ */
+function renderWholePageQuestion(
+  doc: PDFKit.PDFDocument,
+  q: ServerChallengeDef,
+  params: {
+    includeAnswers: boolean;
+    accentHex: string;
+    badgePrefix: string;
+    setLabel: string;
+    locationLine: string;
+    isMock?: boolean;
+  }
+) {
+  doc.addPage();
+  const pageWidth = doc.page.width; // 595.28
+  const leftX = 34;
+  const contentWidth = pageWidth - leftX * 2; // 527.28
+  const { includeAnswers, accentHex, badgePrefix, setLabel, locationLine, isMock } = params;
+  const isSingleAttempt = isSingleAttemptChoiceChallenge(q);
+
+  const diffColor =
+    q.difficulty === 'HARD' ? '#F87171' : q.difficulty === 'MEDIUM' ? '#FBBF24' : '#34D399';
+
+  /* --------------------------------------------------------------------------
+   * 1. TOP CYBER-FACILITY STATION HEADER (y = 24 .. 78)
+   * ------------------------------------------------------------------------ */
+  const hdrY = 24;
+  const hdrH = 54;
+  doc.save();
+  doc.roundedRect(leftX, hdrY, contentWidth, hdrH, 6).fill(isMock ? '#14110B' : '#070D19');
+  doc.rect(leftX, hdrY, 5, hdrH).fill(accentHex);
+
+  // Station ID pill
+  const idBadgeText = `${badgePrefix}-${q.id}`;
+  doc.roundedRect(leftX + 13, hdrY + 9, 64, 18, 3).fill('#10233D').stroke(accentHex);
+  doc
+    .fillColor(accentHex)
+    .font('Helvetica-Bold')
+    .fontSize(9.5)
+    .text(idBadgeText, leftX + 13, hdrY + 13.5, { width: 64, align: 'center', lineBreak: false });
+
+  // Title
+  doc
+    .fillColor('#FFFFFF')
+    .font('Helvetica-Bold')
+    .fontSize(12.5)
+    .text(sanitizePdfText(q.title), leftX + 86, hdrY + 11.5, {
+      width: contentWidth - 268,
+      height: 18,
+      ellipsis: true,
+    });
+
+  // Right Difficulty & Category Pill
+  doc
+    .fillColor(diffColor)
+    .font('Helvetica-Bold')
+    .fontSize(8.2)
+    .text(
+      `${q.difficulty}  |  ${q.category.replace(/_/g, ' ')}`,
+      leftX + contentWidth - 178,
+      hdrY + 12,
+      { width: 168, align: 'right', lineBreak: false }
+    );
+
+  // Sub-line: Location, Order, Est Time, Single-Attempt Flag
+  doc
+    .fillColor('#94A3B8')
+    .font('Helvetica')
+    .fontSize(8)
+    .text(
+      sanitizePdfText(
+        `${locationLine}  |  Est. ${q.estimatedSeconds}s${isSingleAttempt ? '  |  SINGLE ATTEMPT ONLY' : ''}`
+      ),
+      leftX + 14,
+      hdrY + 35,
+      { width: contentWidth - 26, lineBreak: false, ellipsis: true }
+    );
+  doc.restore();
+
+  /* --------------------------------------------------------------------------
+   * 2. WHOLE-WIDTH STATION CONSOLE IMAGE (y = 86 .. 398, height = 312 pt!)
+   * ------------------------------------------------------------------------ */
+  const visualY = 86;
+  const visualH = 312;
+  drawStationVisualScreen(
+    doc,
+    q,
+    { x: leftX, y: visualY, w: contentWidth, h: visualH },
+    { includeAnswers, accentHex, setLabel }
+  );
+
+  /* --------------------------------------------------------------------------
+   * 3. WRITTEN QUESTION TEXT, EVIDENCE & CONSOLE DATA (y = 408 .. 714 or 798)
+   * ------------------------------------------------------------------------ */
+  const textTop = visualY + visualH + 10; // 408
+  const answerReserve = includeAnswers ? 92 : 0; // Bottom answer card y = 716 .. 800
+  const textBottomLimit = 800 - answerReserve; // 708 (with answers) or 800 (booklet)
+  const textAreaH = textBottomLimit - textTop; // 300 pt (with answers) or 392 pt (booklet)
+
+  // Assemble clean full written text blocks
+  const instructionsText = sanitizePdfText(q.instructions);
+  const assets = (q.evidenceAssets || []).filter((a) => a.id !== 'python-ref');
+  const evidenceBlocks = assets.map((ev) => ({
+    title: sanitizePdfText(`[${ev.type}] ${ev.title}`),
+    body: sanitizePdfText(ev.content),
+  }));
+  const cfgSummaryLines = summarizeInteractiveConfigText(q.interactiveConfig as Record<string, unknown>);
+  const cfgText = cfgSummaryLines.length > 0 ? sanitizePdfText(cfgSummaryLines.join('\n')) : '';
+
+  // Outer light card holding all written text neatly
+  doc.save();
+  doc.roundedRect(leftX, textTop, contentWidth, textAreaH, 6).fill('#F8FAFC').stroke('#CBD5E1');
+  doc.roundedRect(leftX + 1, textTop + 1, contentWidth - 2, 18, 5).fill('#E2E8F0');
+  doc.rect(leftX + 1, textTop + 13, contentWidth - 2, 6).fill('#E2E8F0');
+  doc
+    .fillColor('#0F172A')
+    .font('Helvetica-Bold')
+    .fontSize(7.8)
+    .text('WRITTEN QUESTION TEXT, EVIDENCE LOGS & STATION DETAILS', leftX + 10, textTop + 5.5, {
+      width: contentWidth - 20,
+      lineBreak: false,
+    });
+  doc.restore();
+
+  // Compute adaptive font size so 100% of instructions + evidence + config fit cleanly inside textAreaH
+  const innerX = leftX + 10;
+  const innerW = contentWidth - 20;
+  const usableBodyH = textAreaH - 26;
+
+  const measureBodyAtScale = (scale: number) => {
+    const instrFont = 8.8 * scale;
+    const labelFont = 7.8 * scale;
+    const monoFont = 7.7 * scale;
+    let total = 0;
+
+    total += doc.font('Helvetica-Bold').fontSize(labelFont).heightOfString('Instructions:', { width: innerW }) + 2;
+    total +=
+      doc.font('Helvetica').fontSize(instrFont).heightOfString(instructionsText, { width: innerW, lineGap: 1.3 }) + 6;
+
+    for (const ev of evidenceBlocks) {
+      total += doc.font('Helvetica-Bold').fontSize(labelFont).heightOfString(ev.title, { width: innerW }) + 2;
+      total +=
+        doc.font('Courier').fontSize(monoFont).heightOfString(ev.body, { width: innerW - 12, lineGap: 1.2 }) + 12;
     }
-    case 'FINAL_PROTOCOL_3_PART':
-      return `Part 1: ${rule.part1} | Part 2: ${rule.part2} | Part 3: ${rule.part3} | Combined: ${rule.combined}`;
-    default:
-      return JSON.stringify(rule);
+
+    if (cfgText) {
+      total += doc.font('Helvetica-Bold').fontSize(labelFont).heightOfString('Station Data:', { width: innerW }) + 2;
+      total += doc.font('Courier').fontSize(monoFont).heightOfString(cfgText, { width: innerW - 8, lineGap: 1.2 }) + 6;
+    }
+
+    return { total, instrFont, labelFont, monoFont };
+  };
+
+  let chosen = measureBodyAtScale(1.0);
+  for (const s of [0.92, 0.85, 0.78, 0.72, 0.66]) {
+    if (chosen.total <= usableBodyH) break;
+    chosen = measureBodyAtScale(s);
+  }
+
+  let curY = textTop + 24;
+  const hardMaxY = textBottomLimit - 6;
+
+  // Render Instructions
+  doc
+    .fillColor('#0369A1')
+    .font('Helvetica-Bold')
+    .fontSize(chosen.labelFont)
+    .text('Instructions:', innerX, curY, { width: innerW, lineBreak: false });
+  curY += chosen.labelFont + 3;
+
+  const instrH = Math.min(
+    hardMaxY - curY,
+    doc.font('Helvetica').fontSize(chosen.instrFont).heightOfString(instructionsText, { width: innerW, lineGap: 1.3 })
+  );
+  if (instrH > 6) {
+    doc
+      .fillColor('#0F172A')
+      .font('Helvetica')
+      .fontSize(chosen.instrFont)
+      .text(instructionsText, innerX, curY, { width: innerW, height: instrH + 2, lineGap: 1.3, ellipsis: true });
+    curY += instrH + 6;
+  }
+
+  // Render Evidence Blocks
+  for (const ev of evidenceBlocks) {
+    if (curY + 18 >= hardMaxY) break;
+    doc
+      .fillColor(isMock ? '#B45309' : '#0369A1')
+      .font('Helvetica-Bold')
+      .fontSize(chosen.labelFont)
+      .text(ev.title, innerX, curY, { width: innerW, lineBreak: false, ellipsis: true });
+    curY += chosen.labelFont + 2.5;
+
+    const rawH = doc.font('Courier').fontSize(chosen.monoFont).heightOfString(ev.body, {
+      width: innerW - 12,
+      lineGap: 1.2,
+    });
+    const availForBox = Math.max(12, hardMaxY - curY - 4);
+    const drawH = Math.min(rawH, availForBox - 8);
+    if (drawH > 6) {
+      doc.save();
+      doc.roundedRect(innerX, curY, innerW, drawH + 8, 3).fill('#FFFFFF').stroke('#CBD5E1');
+      doc.restore();
+      doc
+        .fillColor('#1E293B')
+        .font('Courier')
+        .fontSize(chosen.monoFont)
+        .text(ev.body, innerX + 6, curY + 4, {
+          width: innerW - 12,
+          height: drawH + 2,
+          lineGap: 1.2,
+          ellipsis: true,
+        });
+      curY += drawH + 12;
+    }
+  }
+
+  // Render Station Console Text Details (Options, Modules, Code, Readings, etc.)
+  if (cfgText && curY + 18 < hardMaxY) {
+    doc
+      .fillColor('#334155')
+      .font('Helvetica-Bold')
+      .fontSize(chosen.labelFont)
+      .text('Station Console Input / Choices (Text Reference):', innerX, curY, { width: innerW, lineBreak: false });
+    curY += chosen.labelFont + 2.5;
+
+    const avail = Math.max(10, hardMaxY - curY);
+    doc
+      .fillColor('#1E293B')
+      .font('Courier')
+      .fontSize(chosen.monoFont)
+      .text(cfgText, innerX + 4, curY, {
+        width: innerW - 8,
+        height: avail,
+        lineGap: 1.2,
+        ellipsis: true,
+      });
+  }
+
+  /* --------------------------------------------------------------------------
+   * 4. WRITTEN OFFICIAL ANSWER KEY CARD (y = 716 .. 800, height = 84 pt)
+   * ------------------------------------------------------------------------ */
+  if (includeAnswers) {
+    const ansY = 716;
+    const ansH = 84;
+    const richAns = sanitizePdfText(buildRichTextAnswer(q));
+
+    doc.save();
+    doc.roundedRect(leftX, ansY, contentWidth, ansH, 6).fill('#ECFDF5').stroke('#10B981');
+    doc.rect(leftX, ansY, 5, ansH).fill('#059669');
+    doc.roundedRect(leftX + 5, ansY + 1, contentWidth - 6, 18, 4).fill('#D1FAE5');
+
+    doc
+      .fillColor('#065F46')
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .text(
+        `OFFICIAL ANSWER KEY (TEXT + VISUAL OVERLAY ABOVE)   |   VALIDATOR: ${q.validationRule.type}`,
+        leftX + 13,
+        ansY + 5.5,
+        { width: contentWidth - 24, lineBreak: false, ellipsis: true }
+      );
+
+    // Choose readable font size that fits full answer inside ansH - 26
+    let ansFont = 9.6;
+    for (const candidate of [9.6, 8.8, 8.0, 7.3]) {
+      ansFont = candidate;
+      const hNeeded = doc.font('Courier-Bold').fontSize(candidate).heightOfString(richAns, {
+        width: contentWidth - 26,
+        lineGap: 1.5,
+      });
+      if (hNeeded <= ansH - 28) break;
+    }
+
+    doc
+      .fillColor('#064E3B')
+      .font('Courier-Bold')
+      .fontSize(ansFont)
+      .text(richAns, leftX + 13, ansY + 24, {
+        width: contentWidth - 26,
+        height: ansH - 28,
+        lineGap: 1.5,
+        ellipsis: true,
+      });
+    doc.restore();
   }
 }
 
@@ -273,14 +485,14 @@ export async function generateAllQuestionsPdfBuffer(options?: {
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margins: { top: 52, bottom: 52, left: 46, right: 46 },
+      margins: { top: 26, bottom: 16, left: 34, right: 34 },
       bufferPages: true,
       info: {
         Title: includeAnswers
-          ? `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} & Official Answer Key`
-          : `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Booklet`,
+          ? `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Illustrated Whole-Page Master Key`
+          : `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Illustrated Whole-Page Booklet`,
         Author: 'Macro Vision Academy, Burhanpur - MVA Chronosphere',
-        Subject: `Official Competition Bank - ${setLabelShort}`,
+        Subject: `Official Whole-Page Illustrated Competition Bank - ${setLabelShort}`,
       },
     });
 
@@ -290,57 +502,63 @@ export async function generateAllQuestionsPdfBuffer(options?: {
     doc.on('error', reject);
 
     const pageWidth = doc.page.width;
-    const contentWidth = pageWidth - doc.page.margins.left - doc.page.margins.right;
-    const leftX = doc.page.margins.left;
-
-    const ensureSpace = (neededHeight: number) => {
-      const bottomLimit = doc.page.height - doc.page.margins.bottom - 18;
-      if (doc.y + neededHeight > bottomLimit) {
-        doc.addPage();
-      }
-    };
+    const leftX = 34;
+    const contentWidth = pageWidth - leftX * 2;
 
     /* ========================================================================
-     * COVER / TITLE PAGE
+     * COVER / TITLE PAGE (PAGE 1)
      * ====================================================================== */
     doc.save();
-    doc.rect(0, 0, pageWidth, 175).fill('#070D19');
-    doc.rect(0, 175, pageWidth, 4).fill('#00C2D9');
+    doc.rect(0, 0, pageWidth, 190).fill('#070D19');
+    doc.rect(0, 190, pageWidth, 4).fill('#00C2D9');
 
     doc
       .fillColor('#00E5FF')
       .font('Helvetica-Bold')
       .fontSize(10)
       .text('MACRO VISION ACADEMY, BURHANPUR  |  MVA CHRONOSPHERE', leftX, 34, {
-        characterSpacing: 1.5,
+        characterSpacing: 1.4,
       });
 
     doc
       .fillColor('#FFFFFF')
       .font('Helvetica-Bold')
-      .fontSize(28)
+      .fontSize(27)
       .text('CHRONOSPHERE: ZERO HOUR', leftX, 58);
 
     doc
       .fillColor('#00FF9D')
       .font('Helvetica-Bold')
-      .fontSize(12.5)
+      .fontSize(12)
       .text(
         includeAnswers
-          ? `${setLabelShort} - MASTER BANK & OFFICIAL ANSWER KEY`
-          : `${setLabelShort} - COMPETITION QUESTIONS BOOKLET`,
+          ? `${setLabelShort} - WHOLE-PAGE VISUAL & TEXT MASTER ANSWER KEY`
+          : `${setLabelShort} - WHOLE-PAGE VISUAL & TEXT QUESTION BOOKLET`,
         leftX,
-        98
+        96,
+        { width: contentWidth }
       );
 
     doc
-      .fillColor('#B6C6DC')
+      .fillColor('#CBD5E1')
       .font('Helvetica')
-      .fontSize(10)
+      .fontSize(9.5)
       .text(
-        `Generated: ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC  |  Total Challenges: ${totalQuestionCount}  |  5 Sectors per Set  |  20 Obstacles`,
+        `Format: 1 Dedicated Whole A4 Page per Question (Full Station Image + Written Text${includeAnswers ? ' + Visual & Text Answer Key' : ''})`,
         leftX,
-        130
+        122,
+        { width: contentWidth }
+      );
+
+    doc
+      .fillColor('#94A3B8')
+      .font('Helvetica')
+      .fontSize(9)
+      .text(
+        `Generated: ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC  |  Total Questions: ${totalQuestionCount}  |  5 Sectors per Set`,
+        leftX,
+        142,
+        { width: contentWidth }
       );
 
     if (includeAnswers) {
@@ -348,28 +566,29 @@ export async function generateAllQuestionsPdfBuffer(options?: {
         .fillColor('#FF6B8E')
         .font('Helvetica-Bold')
         .fontSize(9)
-        .text('CONFIDENTIAL - ADMINISTRATOR / ORGANIZER COPY ONLY (CONTAINS PRIVATE VALIDATION KEYS)', leftX, 150);
+        .text('CONFIDENTIAL - ADMINISTRATOR / ORGANIZER COPY ONLY (CONTAINS VISUAL & TEXT ANSWER KEYS)', leftX, 164);
     }
     doc.restore();
 
-    doc.y = 205;
-
+    let curY = 214;
     const firstSetChallenges = getChallengesForSet(activeSets[0]);
 
-    // Overview Summary Table
     doc
       .fillColor('#0F172A')
       .font('Helvetica-Bold')
       .fontSize(13)
-      .text(isAllSets ? '5-SET COMPETITION BANK OVERVIEW (500 QUESTIONS)' : `COMPETITION STRUCTURE OVERVIEW - ${setLabelShort}`, leftX, doc.y);
-    doc.moveDown(0.5);
+      .text(
+        isAllSets ? '5-SET ILLUSTRATED COMPETITION BANK (500 WHOLE-PAGE QUESTIONS)' : `COMPETITION OVERVIEW - ${setLabelShort}`,
+        leftX,
+        curY
+      );
+    curY += 24;
 
     if (isAllSets) {
       for (const meta of QUESTION_SET_METAS) {
-        const boxY = doc.y;
         doc
           .save()
-          .roundedRect(leftX, boxY, contentWidth, 38, 4)
+          .roundedRect(leftX, curY, contentWidth, 42, 5)
           .fill('#F1F5F9')
           .stroke('#CBD5E1')
           .restore();
@@ -377,21 +596,23 @@ export async function generateAllQuestionsPdfBuffer(options?: {
         doc
           .fillColor('#0284C7')
           .font('Helvetica-Bold')
-          .fontSize(10)
-          .text(`SET 0${meta.setNumber} - ${meta.label}`, leftX + 12, boxY + 8);
+          .fontSize(10.5)
+          .text(`SET 0${meta.setNumber} - ${meta.label}`, leftX + 12, curY + 8);
         doc
           .fillColor('#334155')
           .font('Helvetica')
-          .fontSize(9)
+          .fontSize(8.8)
           .text(
             sanitizePdfText(
-              `100 Stations (Q01 - Q100)  |  Final Protocol Code: ${meta.protocolFragments.combined}  |  Parts: ${meta.protocolFragments.part1} / ${meta.protocolFragments.part2} / ${meta.protocolFragments.part3}`
+              includeAnswers
+                ? `100 Whole-Page Illustrated Questions (Q01 - Q100)  |  Final Core Code: ${meta.protocolFragments.combined}  |  Fragments: ${meta.protocolFragments.part1} / ${meta.protocolFragments.part2} / ${meta.protocolFragments.part3}`
+                : `100 Whole-Page Illustrated Questions (Q01 - Q100)  |  5 Sectors  |  20 Obstacles`
             ),
             leftX + 12,
-            boxY + 22,
+            curY + 24,
             { width: contentWidth - 24 }
           );
-        doc.y = boxY + 46;
+        curY += 50;
       }
     } else {
       for (let ch = 1; ch <= 5; ch++) {
@@ -401,10 +622,9 @@ export async function generateAllQuestionsPdfBuffer(options?: {
         const med = chList.filter((c) => c.difficulty === 'MEDIUM').length;
         const hard = chList.filter((c) => c.difficulty === 'HARD').length;
 
-        const boxY = doc.y;
         doc
           .save()
-          .roundedRect(leftX, boxY, contentWidth, 38, 4)
+          .roundedRect(leftX, curY, contentWidth, 42, 5)
           .fill('#F1F5F9')
           .stroke('#CBD5E1')
           .restore();
@@ -412,31 +632,53 @@ export async function generateAllQuestionsPdfBuffer(options?: {
         doc
           .fillColor('#0284C7')
           .font('Helvetica-Bold')
-          .fontSize(10)
-          .text(`${sec.code} - ${sec.name}`, leftX + 12, boxY + 8);
+          .fontSize(10.5)
+          .text(`${sec.code} - ${sec.name}`, leftX + 12, curY + 8);
         doc
           .fillColor('#334155')
           .font('Helvetica')
           .fontSize(9)
           .text(
-            `${sec.range} (${chList.length} Questions)  |  Difficulty Mix: ${easy} Easy, ${med} Medium, ${hard} Hard`,
+            `${sec.range} (${chList.length} Whole-Page Illustrated Questions)  |  Mix: ${easy} Easy, ${med} Medium, ${hard} Hard`,
             leftX + 12,
-            boxY + 22
+            curY + 24
           );
-
-        doc.y = boxY + 46;
+        curY += 50;
       }
     }
 
-    // Category Breakdown
-    doc.moveDown(0.6);
+    // Visual Legend / Features Box on Cover
+    curY += 12;
+    doc.save();
+    doc.roundedRect(leftX, curY, contentWidth, 128, 6).fill('#0B1324').stroke('#00C2D9');
     doc
-      .fillColor('#0F172A')
+      .fillColor('#00E5FF')
       .font('Helvetica-Bold')
-      .fontSize(12)
-      .text('QUESTION CATEGORIES PER 100-STATION SET', leftX, doc.y);
-    doc.moveDown(0.35);
+      .fontSize(10)
+      .text('WHAT IS INCLUDED ON EVERY QUESTION PAGE (1 WHOLE PAGE = 1 QUESTION)', leftX + 14, curY + 12);
 
+    const bullets = [
+      '1. FULL STATION CONSOLE IMAGE: High-resolution diagram of the exact interactive puzzle (Mazes, Pipes, Wiring Cables, Balance Scales, Toggle Breakers, 4-Option Detective Boards, Telemetry Modules, Lockers, Keypads, Rhythm Tracks, Memory Pads, Python IDE, Math & Physics Gauges, Final Core Ring).',
+      includeAnswers
+        ? '2. VISUAL SOLUTION OVERLAY IN THE IMAGE: Every diagram highlights the exact solved answer in neon emerald (traced path, glowing flow pipes, connected wires, balanced pans, flipped switches, checked option/module/locker, filled code & numbers).'
+        : '2. CLEAN STUDENT CONSOLE VIEW: Unsolved interactive visual diagrams ready for practice or print review without spoiling keys.',
+      includeAnswers
+        ? '3. COMPLETE TEXT + WRITTEN ANSWER KEY: Full written instructions, evidence logs, console options, AND an emerald Written Answer Key box below every image.'
+        : '3. COMPLETE WRITTEN TEXT & EVIDENCE: Full written instructions, evidence logs, and all selectable console options below every image.',
+    ];
+    let by = curY + 32;
+    for (const b of bullets) {
+      doc
+        .fillColor('#E2E8F0')
+        .font('Helvetica')
+        .fontSize(8.5)
+        .text(b, leftX + 14, by, { width: contentWidth - 28, lineGap: 2 });
+      by += 29;
+    }
+    doc.restore();
+
+    // Category breakdown footer on cover
+    curY += 144;
     const catCounts = new Map<string, number>();
     for (const q of firstSetChallenges) {
       catCounts.set(q.category, (catCounts.get(q.category) ?? 0) + 1);
@@ -447,261 +689,133 @@ export async function generateAllQuestionsPdfBuffer(options?: {
       .join('   |   ');
 
     doc
-      .fillColor('#334155')
+      .fillColor('#0F172A')
+      .font('Helvetica-Bold')
+      .fontSize(10)
+      .text('PUZZLE ENGINE DISTRIBUTION PER 100-QUESTION SET', leftX, curY);
+    doc
+      .fillColor('#475569')
       .font('Helvetica')
-      .fontSize(9.5)
-      .text(sanitizePdfText(catSummary), leftX, doc.y, { width: contentWidth, lineGap: 3 });
+      .fontSize(8.8)
+      .text(sanitizePdfText(catSummary), leftX, curY + 15, { width: contentWidth, lineGap: 2.5 });
 
     /* ========================================================================
-     * QUESTIONS BY SET & SECTOR
+     * WHOLE-PAGE ILLUSTRATED QUESTIONS (1 FULL PAGE PER QUESTION)
      * ====================================================================== */
-    const renderQuestion = (q: ServerChallengeDef, setNum: number) => {
-      ensureSpace(145);
-
-      const cardTop = doc.y;
-      const diffColor =
-        q.difficulty === 'HARD' ? '#DC2626' : q.difficulty === 'MEDIUM' ? '#D97706' : '#059669';
-
-      // Header bar for question
-      doc.save();
-      doc.roundedRect(leftX, cardTop, contentWidth, 24, 3).fill('#0F172A');
-      doc.rect(leftX, cardTop, 4, 24).fill('#00C2D9');
-
-      doc
-        .fillColor('#00E5FF')
-        .font('Helvetica-Bold')
-        .fontSize(10.5)
-        .text(`S${setNum}-${q.id}`, leftX + 10, cardTop + 6, { continued: true });
-
-      doc
-        .fillColor('#FFFFFF')
-        .font('Helvetica-Bold')
-        .fontSize(10.5)
-        .text(`  -  ${sanitizePdfText(q.title)}`, { width: contentWidth - 190 });
-
-      doc
-        .fillColor(diffColor)
-        .font('Helvetica-Bold')
-        .fontSize(8.5)
-        .text(
-          `${q.difficulty}  |  ${q.category.replace(/_/g, ' ')}`,
-          leftX + contentWidth - 175,
-          cardTop + 7,
-          { width: 168, align: 'right' }
-        );
-      doc.restore();
-
-      doc.y = cardTop + 30;
-
-      // Meta sub-line
-      doc
-        .fillColor('#64748B')
-        .font('Helvetica')
-        .fontSize(8.5)
-        .text(
-          sanitizePdfText(
-            `Chapter 0${q.chapterNumber}  |  Obstacle ${q.obstacleNumber}: ${q.obstacleTitle}  |  Est. ${q.estimatedSeconds}s`
-          ),
-          leftX + 4,
-          doc.y,
-          { width: contentWidth - 8 }
-        );
-      doc.moveDown(0.35);
-
-      // Instructions
-      doc
-        .fillColor('#0F172A')
-        .font('Helvetica-Bold')
-        .fontSize(9)
-        .text('Instructions:', leftX + 4, doc.y);
-      doc
-        .fillColor('#1E293B')
-        .font('Helvetica')
-        .fontSize(9.5)
-        .text(sanitizePdfText(q.instructions), leftX + 4, doc.y + 1, {
-          width: contentWidth - 8,
-          lineGap: 2,
-        });
-      doc.moveDown(0.4);
-
-      // Evidence Assets (skip generic syntax ref duplicate clutter unless informative)
-      const assets = (q.evidenceAssets || []).filter((a) => a.id !== 'python-ref');
-      if (assets.length > 0) {
-        for (const ev of assets) {
-          ensureSpace(46);
-          const evTitle = sanitizePdfText(`[${ev.type}] ${ev.title}`);
-          const evBody = sanitizePdfText(ev.content);
-
-          doc
-            .fillColor('#0369A1')
-            .font('Helvetica-Bold')
-            .fontSize(8.5)
-            .text(evTitle, leftX + 8, doc.y, { width: contentWidth - 16 });
-
-          const bodyH = doc.font('Courier').fontSize(8.2).heightOfString(evBody, {
-            width: contentWidth - 22,
-            lineGap: 1.5,
-          });
-          ensureSpace(Math.min(bodyH + 14, 180));
-          const boxY = doc.y + 2;
-          doc
-            .save()
-            .rect(leftX + 8, boxY, contentWidth - 16, bodyH + 10)
-            .fill('#F8FAFC')
-            .stroke('#E2E8F0')
-            .restore();
-
-          doc
-            .fillColor('#0F172A')
-            .font('Courier')
-            .fontSize(8.2)
-            .text(evBody, leftX + 14, boxY + 5, {
-              width: contentWidth - 28,
-              lineGap: 1.5,
-            });
-          doc.y = boxY + bodyH + 14;
-        }
-      }
-
-      // Interactive Config Details (Prompt, Options, Starter Code, etc.)
-      const cfgLines = summarizeInteractiveConfig(q.interactiveConfig as Record<string, unknown>);
-      if (cfgLines.length > 0) {
-        const cfgText = sanitizePdfText(cfgLines.join('\n'));
-        const cfgH = doc.font('Courier').fontSize(8.2).heightOfString(cfgText, {
-          width: contentWidth - 20,
-          lineGap: 1.5,
-        });
-        ensureSpace(Math.min(cfgH + 22, 160));
-        doc
-          .fillColor('#334155')
-          .font('Helvetica-Bold')
-          .fontSize(8.5)
-          .text('Station Console Input / Choices:', leftX + 8, doc.y);
-        doc
-          .fillColor('#1E293B')
-          .font('Courier')
-          .fontSize(8.2)
-          .text(cfgText, leftX + 12, doc.y + 2, {
-            width: contentWidth - 20,
-            lineGap: 1.5,
-          });
-        doc.moveDown(0.35);
-      }
-
-      // Official Answer Key (Admin Master Copy Only)
-      if (includeAnswers) {
-        const ansText = sanitizePdfText(`OFFICIAL ANSWER (${q.validationRule.type}): ${formatSetAnswer(q.validationRule)}`);
-        const ansH = doc.font('Helvetica-Bold').fontSize(8.8).heightOfString(ansText, {
-          width: contentWidth - 22,
-          lineGap: 1.5,
-        });
-        ensureSpace(ansH + 18);
-        const ansY = doc.y + 2;
-        doc
-          .save()
-          .roundedRect(leftX + 4, ansY, contentWidth - 8, ansH + 10, 3)
-          .fill('#ECFDF5')
-          .stroke('#10B981')
-          .restore();
-
-        doc
-          .fillColor('#065F46')
-          .font('Helvetica-Bold')
-          .fontSize(8.8)
-          .text(ansText, leftX + 12, ansY + 5, {
-            width: contentWidth - 24,
-            lineGap: 1.5,
-          });
-        doc.y = ansY + ansH + 16;
-      } else {
-        doc.moveDown(0.45);
-      }
-
-      // Thin separator
-      doc
-        .save()
-        .moveTo(leftX, doc.y)
-        .lineTo(leftX + contentWidth, doc.y)
-        .lineWidth(0.5)
-        .stroke('#CBD5E1')
-        .restore();
-      doc.y += 10;
-    };
-
     for (const setNum of activeSets) {
       const setMeta = QUESTION_SET_METAS[setNum - 1];
       const setChallenges = getChallengesForSet(setNum);
 
-      for (let ch = 1; ch <= 5; ch++) {
+      // In All-500 mode, include a crisp full-page Set Divider Sheet before each 100-question set
+      if (isAllSets) {
         doc.addPage();
-        const sec = SECTOR_TITLES[ch];
-
-        // Full-width Sector Banner
-        const banY = doc.y;
         doc.save();
-        doc.roundedRect(leftX, banY, contentWidth, 42, 4).fill('#070D19');
-        doc.rect(leftX, banY + 39, contentWidth, 3).fill('#00C2D9');
+        doc.rect(0, 0, pageWidth, doc.page.height).fill('#070D19');
+        doc.rect(0, 0, pageWidth, 6).fill('#00E5FF');
+        doc.rect(0, doc.page.height - 6, pageWidth, 6).fill('#00FF9D');
+
         doc
           .fillColor('#00E5FF')
           .font('Helvetica-Bold')
-          .fontSize(9.5)
-          .text(
-            `SET 0${setNum} (${setMeta?.label ?? 'STANDARD'})  |  ${sec.code}  |  ${sec.range}`,
-            leftX + 14,
-            banY + 8
-          );
+          .fontSize(13)
+          .text(`CHRONOSPHERE: ZERO HOUR  |  OFFICIAL VARIANT ${setNum} OF ${TOTAL_QUESTION_SETS}`, leftX, 220, {
+            width: contentWidth,
+            align: 'center',
+            characterSpacing: 1.5,
+          });
         doc
           .fillColor('#FFFFFF')
           .font('Helvetica-Bold')
-          .fontSize(15)
-          .text(sec.name, leftX + 14, banY + 21);
-        doc.restore();
-        doc.y = banY + 54;
+          .fontSize(38)
+          .text(`QUESTION SET 0${setNum}`, leftX, 252, { width: contentWidth, align: 'center' });
+        doc
+          .fillColor('#00FF9D')
+          .font('Helvetica-Bold')
+          .fontSize(18)
+          .text(sanitizePdfText(setMeta?.label ?? 'STANDARD EDITION'), leftX, 304, {
+            width: contentWidth,
+            align: 'center',
+          });
 
-        const chQuestions = setChallenges.filter((c) => c.chapterNumber === ch);
-        for (const q of chQuestions) {
-          renderQuestion(q, setNum);
+        doc.roundedRect(leftX + 55, 360, contentWidth - 110, 128, 8).fill('#0E172A').stroke('#1E3A5F');
+        doc
+          .fillColor('#CBD5E1')
+          .font('Helvetica')
+          .fontSize(10.5)
+          .text(
+            '100 Dedicated Whole-Page Illustrated Questions (Q01 - Q100)\n5 Sectors  |  20 Obstacles  |  Station Console Images + Full Text',
+            leftX + 70,
+            382,
+            { width: contentWidth - 140, align: 'center', lineGap: 4 }
+          );
+
+        if (includeAnswers && setMeta) {
+          doc
+            .fillColor('#00FF9D')
+            .font('Courier-Bold')
+            .fontSize(12)
+            .text(
+              `FINAL CORE PROTOCOL CODE: ${setMeta.protocolFragments.combined}\n(Part 1: ${setMeta.protocolFragments.part1}  |  Part 2: ${setMeta.protocolFragments.part2}  |  Part 3: ${setMeta.protocolFragments.part3})`,
+              leftX + 70,
+              432,
+              { width: contentWidth - 140, align: 'center', lineGap: 3 }
+            );
         }
+        doc.restore();
+      }
+
+      for (const q of setChallenges) {
+        const sec = SECTOR_TITLES[q.chapterNumber] ?? { code: `SECTOR 0${q.chapterNumber}`, name: '', range: '' };
+        renderWholePageQuestion(doc, q, {
+          includeAnswers,
+          accentHex: '#00C2D9',
+          badgePrefix: `S${setNum}`,
+          setLabel: `SET 0${setNum} (${setMeta?.label ?? 'STANDARD'})`,
+          locationLine: `${sec.code} (${sec.name})  |  Obstacle ${q.obstacleNumber}: ${q.obstacleTitle}  |  Station #${q.orderIndex} of 100`,
+        });
       }
     }
 
     /* ========================================================================
-     * PAGE HEADERS & FOOTERS ON ALL PAGES
+     * PAGE FOOTERS ON ALL PAGES
      * ====================================================================== */
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
       const savedBottom = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
-      const footerY = doc.page.height - 34;
+      const footerY = doc.page.height - 26;
+
+      // Dark divider pages use lighter text
+      const isDarkDivider = isAllSets && i > 0 && (i - 1) % 101 === 0;
 
       doc
         .save()
-        .moveTo(leftX, footerY - 6)
-        .lineTo(leftX + contentWidth, footerY - 6)
+        .moveTo(leftX, footerY - 5)
+        .lineTo(leftX + contentWidth, footerY - 5)
         .lineWidth(0.5)
-        .stroke('#CBD5E1')
+        .stroke(isDarkDivider ? '#1E293B' : '#CBD5E1')
         .restore();
 
       doc
-        .fillColor('#64748B')
+        .fillColor(isDarkDivider ? '#94A3B8' : '#64748B')
         .font('Helvetica')
-        .fontSize(8)
+        .fontSize(7.6)
         .text(
           includeAnswers
-            ? `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Master Answer Key (Admin Confidential)`
-            : `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Competition Booklet`,
+            ? `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Whole-Page Illustrated Master Key (Admin Confidential)`
+            : `CHRONOSPHERE: ZERO HOUR - ${setLabelShort} Whole-Page Illustrated Booklet`,
           leftX,
           footerY,
           { lineBreak: false }
         );
 
       doc
-        .fillColor('#475569')
+        .fillColor(isDarkDivider ? '#CBD5E1' : '#475569')
         .font('Helvetica-Bold')
-        .fontSize(8)
-        .text(`Page ${i + 1} of ${range.count}`, leftX + contentWidth - 80, footerY, {
-          width: 80,
+        .fontSize(7.6)
+        .text(`Page ${i + 1} of ${range.count}`, leftX + contentWidth - 90, footerY, {
+          width: 90,
           align: 'right',
           lineBreak: false,
         });
@@ -714,7 +828,7 @@ export async function generateAllQuestionsPdfBuffer(options?: {
 }
 
 /**
- * Generates the Mock Practice Edition (Round 2) 20-Question PDF (M01 - M20)
+ * Generates the Mock Practice Edition (Round 2) Whole-Page Illustrated 20-Question PDF (M01 - M20)
  * across all 4 Mock Training Chambers. Supports both Questions-Only Booklet
  * and Admin Confidential Master Answer Key editions.
  */
@@ -726,14 +840,14 @@ export async function generateMockQuestionsPdfBuffer(options?: {
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margins: { top: 52, bottom: 52, left: 46, right: 46 },
+      margins: { top: 26, bottom: 16, left: 34, right: 34 },
       bufferPages: true,
       info: {
         Title: includeAnswers
-          ? 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 (20 Questions & Official Answer Key)'
-          : 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 Questions Booklet (M01-M20)',
+          ? 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 Illustrated Whole-Page Master Key (M01-M20)'
+          : 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 Illustrated Whole-Page Booklet (M01-M20)',
         Author: 'Macro Vision Academy, Burhanpur - MVA Chronosphere',
-        Subject: 'Mock Practice Arena Round 2 Bank (M01-M20)',
+        Subject: 'Mock Practice Arena Round 2 Illustrated Whole-Page Bank (M01-M20)',
       },
     });
 
@@ -743,22 +857,15 @@ export async function generateMockQuestionsPdfBuffer(options?: {
     doc.on('error', reject);
 
     const pageWidth = doc.page.width;
-    const contentWidth = pageWidth - doc.page.margins.left - doc.page.margins.right;
-    const leftX = doc.page.margins.left;
-
-    const ensureSpace = (neededHeight: number) => {
-      const bottomLimit = doc.page.height - doc.page.margins.bottom - 18;
-      if (doc.y + neededHeight > bottomLimit) {
-        doc.addPage();
-      }
-    };
+    const leftX = 34;
+    const contentWidth = pageWidth - leftX * 2;
 
     /* ========================================================================
-     * COVER / TITLE HEADER (AMBER MOCK ARENA THEME)
+     * COVER PAGE (AMBER MOCK ARENA THEME)
      * ====================================================================== */
     doc.save();
-    doc.rect(0, 0, pageWidth, 178).fill('#0B0A07');
-    doc.rect(0, 178, pageWidth, 4).fill('#F59E0B');
+    doc.rect(0, 0, pageWidth, 186).fill('#0B0A07');
+    doc.rect(0, 186, pageWidth, 4).fill('#F59E0B');
 
     doc
       .fillColor('#FCD34D')
@@ -777,11 +884,11 @@ export async function generateMockQuestionsPdfBuffer(options?: {
     doc
       .fillColor('#00FF9D')
       .font('Helvetica-Bold')
-      .fontSize(12.5)
+      .fontSize(12)
       .text(
         includeAnswers
-          ? `COMPLETE ${MOCK_SERVER_CHALLENGES.length}-QUESTION MOCK BANK & OFFICIAL ANSWER KEY (M01 - M20)`
-          : `COMPLETE ${MOCK_SERVER_CHALLENGES.length}-QUESTION MOCK PRACTICE BOOKLET (M01 - M20)`,
+          ? `20 WHOLE-PAGE ILLUSTRATED MOCK QUESTIONS & MASTER ANSWER KEY (M01 - M20)`
+          : `20 WHOLE-PAGE ILLUSTRATED MOCK PRACTICE BOOKLET (M01 - M20)`,
         leftX,
         96
       );
@@ -789,11 +896,11 @@ export async function generateMockQuestionsPdfBuffer(options?: {
     doc
       .fillColor('#D6CFC2')
       .font('Helvetica')
-      .fontSize(9.5)
+      .fontSize(9.2)
       .text(
-        `Generated: ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC  |  Total Mock Stations: ${MOCK_SERVER_CHALLENGES.length}  |  4 Training Chambers  |  Zero Overlap with Official 100Q Bank`,
+        `Generated: ${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC  |  1 Dedicated Whole A4 Page per Question  |  4 Training Chambers`,
         leftX,
-        128,
+        126,
         { width: contentWidth }
       );
 
@@ -802,19 +909,17 @@ export async function generateMockQuestionsPdfBuffer(options?: {
         .fillColor('#FF6B8E')
         .font('Helvetica-Bold')
         .fontSize(9)
-        .text('CONFIDENTIAL - ADMINISTRATOR / ORGANIZER COPY ONLY (CONTAINS PRIVATE VALIDATION KEYS)', leftX, 152);
+        .text('CONFIDENTIAL - ADMINISTRATOR / ORGANIZER COPY ONLY (CONTAINS VISUAL & TEXT ANSWER KEYS)', leftX, 152);
     }
     doc.restore();
 
-    doc.y = 206;
-
-    // Chamber Structure Overview
+    let curY = 212;
     doc
       .fillColor('#0F172A')
       .font('Helvetica-Bold')
       .fontSize(13)
-      .text('MOCK ARENA TRAINING CHAMBER OVERVIEW', leftX, doc.y);
-    doc.moveDown(0.5);
+      .text('MOCK ARENA TRAINING CHAMBER OVERVIEW', leftX, curY);
+    curY += 24;
 
     for (let ch = 1; ch <= 4; ch++) {
       const chamber = MOCK_CHAMBER_TITLES[ch];
@@ -823,10 +928,9 @@ export async function generateMockQuestionsPdfBuffer(options?: {
       const med = chList.filter((c) => c.difficulty === 'MEDIUM').length;
       const hard = chList.filter((c) => c.difficulty === 'HARD').length;
 
-      const boxY = doc.y;
       doc
         .save()
-        .roundedRect(leftX, boxY, contentWidth, 38, 4)
+        .roundedRect(leftX, curY, contentWidth, 42, 5)
         .fill('#FFFBEB')
         .stroke('#FDE68A')
         .restore();
@@ -834,241 +938,33 @@ export async function generateMockQuestionsPdfBuffer(options?: {
       doc
         .fillColor('#B45309')
         .font('Helvetica-Bold')
-        .fontSize(10)
-        .text(`${chamber.code} - ${chamber.name}`, leftX + 12, boxY + 8);
+        .fontSize(10.5)
+        .text(`${chamber.code} - ${chamber.name}`, leftX + 12, curY + 8);
       doc
         .fillColor('#334155')
         .font('Helvetica')
         .fontSize(9)
         .text(
-          `${chamber.range} (${chList.length} Questions)  |  Difficulty Mix: ${easy} Easy, ${med} Medium, ${hard} Hard`,
+          `${chamber.range} (${chList.length} Whole-Page Illustrated Questions)  |  Mix: ${easy} Easy, ${med} Medium, ${hard} Hard`,
           leftX + 12,
-          boxY + 22
+          curY + 24
         );
-
-      doc.y = boxY + 46;
+      curY += 50;
     }
-
-    // Category Breakdown
-    doc.moveDown(0.6);
-    doc
-      .fillColor('#0F172A')
-      .font('Helvetica-Bold')
-      .fontSize(12)
-      .text(`PUZZLE ENGINES ACROSS ALL ${MOCK_SERVER_CHALLENGES.length} MOCK STATIONS`, leftX, doc.y);
-    doc.moveDown(0.35);
-
-    const catCounts = new Map<string, number>();
-    for (const q of MOCK_SERVER_CHALLENGES) {
-      catCounts.set(q.category, (catCounts.get(q.category) ?? 0) + 1);
-    }
-    const catSummary = Array.from(catCounts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([cat, count]) => `${cat.replace(/_/g, ' ')}: ${count}`)
-      .join('   |   ');
-
-    doc
-      .fillColor('#334155')
-      .font('Helvetica')
-      .fontSize(9.5)
-      .text(sanitizePdfText(catSummary), leftX, doc.y, { width: contentWidth, lineGap: 3 });
 
     /* ========================================================================
-     * ALL 20 MOCK QUESTIONS BY TRAINING CHAMBER
+     * ALL 20 MOCK QUESTIONS (1 WHOLE ILLUSTRATED PAGE EACH)
      * ====================================================================== */
-    const renderMockQuestion = (q: ServerChallengeDef) => {
-      ensureSpace(145);
-
-      const cardTop = doc.y;
-      const diffColor =
-        q.difficulty === 'HARD' ? '#DC2626' : q.difficulty === 'MEDIUM' ? '#D97706' : '#059669';
-
-      doc.save();
-      doc.roundedRect(leftX, cardTop, contentWidth, 24, 3).fill('#111827');
-      doc.rect(leftX, cardTop, 4, 24).fill('#F59E0B');
-
-      doc
-        .fillColor('#FCD34D')
-        .font('Helvetica-Bold')
-        .fontSize(10.5)
-        .text(q.id, leftX + 10, cardTop + 6, { continued: true });
-
-      doc
-        .fillColor('#FFFFFF')
-        .font('Helvetica-Bold')
-        .fontSize(10.5)
-        .text(`  -  ${sanitizePdfText(q.title)}`, { width: contentWidth - 190 });
-
-      doc
-        .fillColor(diffColor)
-        .font('Helvetica-Bold')
-        .fontSize(8.5)
-        .text(
-          `${q.difficulty}  |  ${q.category.replace(/_/g, ' ')}`,
-          leftX + contentWidth - 175,
-          cardTop + 7,
-          { width: 168, align: 'right' }
-        );
-      doc.restore();
-
-      doc.y = cardTop + 30;
-
-      doc
-        .fillColor('#64748B')
-        .font('Helvetica')
-        .fontSize(8.5)
-        .text(
-          sanitizePdfText(
-            `Chamber 0${q.obstacleNumber}: ${q.obstacleTitle}  |  Station #${q.orderIndex} of ${MOCK_SERVER_CHALLENGES.length}  |  Est. ${q.estimatedSeconds}s`
-          ),
-          leftX + 4,
-          doc.y,
-          { width: contentWidth - 8 }
-        );
-      doc.moveDown(0.35);
-
-      doc
-        .fillColor('#0F172A')
-        .font('Helvetica-Bold')
-        .fontSize(9)
-        .text('Instructions:', leftX + 4, doc.y);
-      doc
-        .fillColor('#1E293B')
-        .font('Helvetica')
-        .fontSize(9.5)
-        .text(sanitizePdfText(q.instructions), leftX + 4, doc.y + 1, {
-          width: contentWidth - 8,
-          lineGap: 2,
-        });
-      doc.moveDown(0.4);
-
-      const assets = (q.evidenceAssets || []).filter((a) => a.id !== 'python-ref');
-      if (assets.length > 0) {
-        for (const ev of assets) {
-          ensureSpace(46);
-          const evTitle = sanitizePdfText(`[${ev.type}] ${ev.title}`);
-          const evBody = sanitizePdfText(ev.content);
-
-          doc
-            .fillColor('#B45309')
-            .font('Helvetica-Bold')
-            .fontSize(8.5)
-            .text(evTitle, leftX + 8, doc.y, { width: contentWidth - 16 });
-
-          const bodyH = doc.font('Courier').fontSize(8.2).heightOfString(evBody, {
-            width: contentWidth - 22,
-            lineGap: 1.5,
-          });
-          ensureSpace(Math.min(bodyH + 14, 180));
-          const boxY = doc.y + 2;
-          doc
-            .save()
-            .rect(leftX + 8, boxY, contentWidth - 16, bodyH + 10)
-            .fill('#F8FAFC')
-            .stroke('#E2E8F0')
-            .restore();
-
-          doc
-            .fillColor('#0F172A')
-            .font('Courier')
-            .fontSize(8.2)
-            .text(evBody, leftX + 14, boxY + 5, {
-              width: contentWidth - 28,
-              lineGap: 1.5,
-            });
-          doc.y = boxY + bodyH + 14;
-        }
-      }
-
-      const cfgLines = summarizeInteractiveConfig(q.interactiveConfig as Record<string, unknown>);
-      if (cfgLines.length > 0) {
-        const cfgText = sanitizePdfText(cfgLines.join('\n'));
-        const cfgH = doc.font('Courier').fontSize(8.2).heightOfString(cfgText, {
-          width: contentWidth - 20,
-          lineGap: 1.5,
-        });
-        ensureSpace(Math.min(cfgH + 22, 160));
-        doc
-          .fillColor('#334155')
-          .font('Helvetica-Bold')
-          .fontSize(8.5)
-          .text('Station Console Input / Choices:', leftX + 8, doc.y);
-        doc
-          .fillColor('#1E293B')
-          .font('Courier')
-          .fontSize(8.2)
-          .text(cfgText, leftX + 12, doc.y + 2, {
-            width: contentWidth - 20,
-            lineGap: 1.5,
-          });
-        doc.moveDown(0.35);
-      }
-
-      if (includeAnswers) {
-        const ansText = sanitizePdfText(
-          `OFFICIAL MOCK ANSWER (${q.validationRule.type}): ${formatValidationAnswer(q.validationRule)}`
-        );
-        const ansH = doc.font('Helvetica-Bold').fontSize(8.8).heightOfString(ansText, {
-          width: contentWidth - 22,
-          lineGap: 1.5,
-        });
-        ensureSpace(ansH + 18);
-        const ansY = doc.y + 2;
-        doc
-          .save()
-          .roundedRect(leftX + 4, ansY, contentWidth - 8, ansH + 10, 3)
-          .fill('#ECFDF5')
-          .stroke('#10B981')
-          .restore();
-
-        doc
-          .fillColor('#065F46')
-          .font('Helvetica-Bold')
-          .fontSize(8.8)
-          .text(ansText, leftX + 12, ansY + 5, {
-            width: contentWidth - 24,
-            lineGap: 1.5,
-          });
-        doc.y = ansY + ansH + 16;
-      } else {
-        doc.moveDown(0.45);
-      }
-
-      doc
-        .save()
-        .moveTo(leftX, doc.y)
-        .lineTo(leftX + contentWidth, doc.y)
-        .lineWidth(0.5)
-        .stroke('#CBD5E1')
-        .restore();
-      doc.y += 10;
-    };
-
-    for (let ch = 1; ch <= 4; ch++) {
-      doc.addPage();
-      const chamber = MOCK_CHAMBER_TITLES[ch];
-
-      const banY = doc.y;
-      doc.save();
-      doc.roundedRect(leftX, banY, contentWidth, 42, 4).fill('#111318');
-      doc.rect(leftX, banY + 39, contentWidth, 3).fill('#F59E0B');
-      doc
-        .fillColor('#FCD34D')
-        .font('Helvetica-Bold')
-        .fontSize(10)
-        .text(`${chamber.code}  |  ${chamber.range}`, leftX + 14, banY + 8);
-      doc
-        .fillColor('#FFFFFF')
-        .font('Helvetica-Bold')
-        .fontSize(15)
-        .text(chamber.name, leftX + 14, banY + 21);
-      doc.restore();
-      doc.y = banY + 54;
-
-      const chQuestions = MOCK_SERVER_CHALLENGES.filter((c) => c.obstacleNumber === ch);
-      for (const q of chQuestions) {
-        renderMockQuestion(q);
-      }
+    for (const q of MOCK_SERVER_CHALLENGES) {
+      const chamber = MOCK_CHAMBER_TITLES[q.obstacleNumber] ?? { code: `CHAMBER 0${q.obstacleNumber}`, name: q.obstacleTitle };
+      renderWholePageQuestion(doc, q, {
+        includeAnswers,
+        accentHex: '#F59E0B',
+        badgePrefix: 'MOCK',
+        setLabel: 'MOCK ROUND 2',
+        locationLine: `${chamber.code} (${chamber.name})  |  Station #${q.orderIndex} of ${MOCK_SERVER_CHALLENGES.length}`,
+        isMock: true,
+      });
     }
 
     /* ========================================================================
@@ -1079,12 +975,12 @@ export async function generateMockQuestionsPdfBuffer(options?: {
       doc.switchToPage(i);
       const savedBottom = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
-      const footerY = doc.page.height - 34;
+      const footerY = doc.page.height - 26;
 
       doc
         .save()
-        .moveTo(leftX, footerY - 6)
-        .lineTo(leftX + contentWidth, footerY - 6)
+        .moveTo(leftX, footerY - 5)
+        .lineTo(leftX + contentWidth, footerY - 5)
         .lineWidth(0.5)
         .stroke('#CBD5E1')
         .restore();
@@ -1092,11 +988,11 @@ export async function generateMockQuestionsPdfBuffer(options?: {
       doc
         .fillColor('#64748B')
         .font('Helvetica')
-        .fontSize(8)
+        .fontSize(7.6)
         .text(
           includeAnswers
-            ? 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 (20-Question Master Answer Key - Admin Confidential)'
-            : 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 (20-Question Practice Booklet)',
+            ? 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 Whole-Page Illustrated Master Key (Admin Confidential)'
+            : 'CHRONOSPHERE: ZERO HOUR - Mock Round 2 Whole-Page Illustrated Booklet',
           leftX,
           footerY,
           { lineBreak: false }
@@ -1105,9 +1001,9 @@ export async function generateMockQuestionsPdfBuffer(options?: {
       doc
         .fillColor('#475569')
         .font('Helvetica-Bold')
-        .fontSize(8)
-        .text(`Page ${i + 1} of ${range.count}`, leftX + contentWidth - 80, footerY, {
-          width: 80,
+        .fontSize(7.6)
+        .text(`Page ${i + 1} of ${range.count}`, leftX + contentWidth - 90, footerY, {
+          width: 90,
           align: 'right',
           lineBreak: false,
         });
@@ -1118,4 +1014,3 @@ export async function generateMockQuestionsPdfBuffer(options?: {
     doc.end();
   });
 }
-

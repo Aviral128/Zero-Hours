@@ -374,9 +374,9 @@ function renderPage1Cover(doc: PDFKit.PDFDocument) {
   // Center Highlight Strip
   const pillY = 386;
   const stats = [
-    { val: '3 DAYS', lbl: 'LIVE BATCHES' },
+    { val: '3 HOURS', lbl: 'MISSION WINDOW' },
     { val: '400 iMacs', lbl: 'MVA TECH LAB' },
-    { val: '100 STATIONS', lbl: 'STEM & CODING' },
+    { val: '500 Q BANK', lbl: '5 SETS x 100 Q' },
   ];
   const pillW = 116;
   const startPx = cx - (pillW * 3 + 20) / 2;
@@ -1065,19 +1065,19 @@ function renderPage6ChallengeDomains(doc: PDFKit.PDFDocument) {
   doc.roundedRect(42, 490, PAGE_W - 84, 52, 10).fill('#0F172A');
   doc
     .font('Helvetica-Bold')
-    .fontSize(10.5)
+    .fontSize(10.2)
     .fillColor(C.cyan)
-    .text('12 INTERACTIVE CHALLENGE ENGINES   |   100 UNIQUE STATIONS   |   ZERO HINTS OR SKIPS', 58, 504, {
+    .text('5 ROTATING SETS (500 Q)   |   12 PUZZLE ENGINES + 4 GATE MINIGAMES   |   ZERO HINTS', 58, 504, {
       width: PAGE_W - 116,
       align: 'center',
       lineBreak: false,
     });
   doc
     .font('Helvetica')
-    .fontSize(8.8)
+    .fontSize(8.7)
     .fillColor(C.inkSoft)
     .text(
-      'Every participant faces the same rigorous 100-question competition pool, uniquely shuffled and locked upon first sign-in for complete fairness.',
+      'Batches run on 5 distinct 100-question sets with rotated names, values & codes, uniquely shuffled per student and locked upon first sign-in.',
       58,
       522,
       { width: PAGE_W - 116, align: 'center', lineBreak: false }
@@ -1096,13 +1096,13 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
   drawCircuitWatermark(doc, false);
   drawSectionHeader(
     doc,
-    '06 / BATCH TIMETABLE',
-    'Competition Batches & Qualification',
-    '2 Dedicated 3-Hour Batches (Boys & Girls) · 500 Total Students · Top 20 Qualifiers (10 From Each Batch)',
+    '06 / SESSION FORMAT',
+    'Competition Format & Lab Protocol',
+    'Individual 3-Hour Mission Window · Rotating 5-Set Question Bank · Live Server Recording',
     false
   );
 
-  // 2-Batch Big Cards: Boys Batch & Girls Batch (3 Hours each, Top 10 from each -> Top 20 total)
+  // 2 General Competition Format Cards (No Boys/Girls split, no batch numbers, no Phase 2/qualification)
   const cardY = 122;
   const gap = 24;
   const cardW = (PAGE_W - 84 - gap) / 2;
@@ -1110,24 +1110,24 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
 
   const batchCards = [
     {
-      day: 'BATCH 01 · BOYS',
+      day: 'SESSION FORMAT',
       accent: C.blue,
       bgBadge: '#DBEAFE',
-      batchTitle: 'Boys Competition Batch (Up to 250 Students)',
-      time: '3 Hours Dedicated Window',
-      duration: '180 Minutes · Top 10 Qualify for Phase Two',
+      batchTitle: 'Individual 3-Hour Competition Window',
+      time: '180 Minutes Personal Timer',
+      duration: 'Personal System Battery · Live Auto-Save',
       notes:
-        'Dedicated Boys Batch at Chronosphere Tech Lab\nReporting & Check-In: 15 mins prior to batch launch\nTop 10 valid completions advance to Phase Two',
+        'Held at the Chronosphere Tech Lab Complex on campus\nReporting & Check-In: 15 mins prior to your scheduled session\nPersonal stopwatch runs strictly while signed into the session',
     },
     {
-      day: 'BATCH 02 · GIRLS',
+      day: 'FAIRNESS ENGINE',
       accent: C.violet,
       bgBadge: '#EDE9FE',
-      batchTitle: 'Girls Competition Batch (Up to 250 Students)',
-      time: '3 Hours Dedicated Window',
-      duration: '180 Minutes · Top 10 Qualify for Phase Two',
+      batchTitle: '5 Rotating Sets & Server Verification',
+      time: '100 Stations per Operator',
+      duration: '500-Question Master Bank · Unique Shuffle',
       notes:
-        'Dedicated Girls Batch at Chronosphere Tech Lab\nReporting & Check-In: 15 mins prior to batch launch\nTop 10 valid completions advance to Phase Two',
+        '5 distinct 100-question variants with rotated names, clues & codes\nUnique per-student station shuffle locked upon first login\nAll answers & completion times verified directly on the server',
     },
   ];
 
@@ -1137,12 +1137,12 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
     doc.roundedRect(x, cardY, cardW, cardH, 12).fill(C.white).strokeColor(C.borderLight).lineWidth(1).stroke();
     doc.rect(x, cardY, cardW, 6).fill(d.accent);
 
-    doc.roundedRect(x + 18, cardY + 20, 128, 24, 6).fill(d.bgBadge);
+    doc.roundedRect(x + 18, cardY + 20, 136, 24, 6).fill(d.bgBadge);
     doc
       .font('Helvetica-Bold')
-      .fontSize(10.5)
+      .fontSize(10)
       .fillColor(d.accent)
-      .text(d.day, x + 18, cardY + 27, { width: 128, align: 'center', lineBreak: false });
+      .text(d.day, x + 18, cardY + 27, { width: 136, align: 'center', lineBreak: false });
 
     doc
       .font('Helvetica-Bold')
@@ -1156,7 +1156,7 @@ function renderPage7Schedule(doc: PDFKit.PDFDocument) {
       .font('Helvetica-Bold')
       .fontSize(8)
       .fillColor(C.cyanSoft)
-      .text('BATCH DURATION', x + 28, cardY + 90, { lineBreak: false });
+      .text('COMPETITION STANDARD', x + 28, cardY + 90, { lineBreak: false });
     doc
       .font('Helvetica-Bold')
       .fontSize(15.5)
@@ -1253,12 +1253,12 @@ function renderPage8RulesEvaluation(doc: PDFKit.PDFDocument) {
     .text('FAIR PLAY & CONDUCT RULES', lx + 22, panelY + 20, { lineBreak: false });
 
   const leftRules = [
-    ['Individual Competition', 'Each participant competes solo using their assigned Competition ID and private Access Code.'],
-    ['Zero Dual Logins', 'Only one active login session is permitted per participant. Duplicate logins are automatically blocked.'],
-    ['Locked Question Shuffle', 'Every participant receives a unique shuffled question sequence generated once on first login and locked permanently.'],
-    ['No External Aids', 'Mobile phones, internet searches, smartwatches, AI assistants, or unauthorized notes are strictly prohibited.'],
-    ['No Hints or Skips', 'Every station must be resolved authentically; no hint buttons, skip shortcuts, or pause exploits exist.'],
-    ['Full Story Briefings', 'In-game mission cutscenes play in full so every operator receives identical context before advancing.'],
+    ['Solo ID & Zero Dual Logins', 'Compete solo with your assigned Competition ID and Access Code. Only one active workstation session is allowed.'],
+    ['5 Rotating Sets + Shuffle', 'Batches draw from 5 distinct 100-question sets (500 Q bank) with unique per-student station shuffling locked at login.'],
+    ['Single-Attempt Option Lock', '4-option choice, fault diagnosis, single-token & hidden-object stations allow strictly 1 try; constructive puzzles allow retries before bypass.'],
+    ['3-Strike Fullscreen Proctoring', 'Exiting fullscreen, shrinking the window, switching tabs, or opening DevTools logs Warnings 1 & 2 and auto-locks on Strike 3.'],
+    ['Zero Hints or External Aids', 'Phones, smartwatches, internet searches, AI tools, or notes are prohibited. No hint buttons or pause exploits exist.'],
+    ['10 Unskippable Cutscenes', 'Full mission story plays across 10 narrated briefings (CS01-CS06 + mid-sector logs CS01B-CS04B) before advancing.'],
   ];
 
   let ry = panelY + 50;
@@ -1266,19 +1266,19 @@ function renderPage8RulesEvaluation(doc: PDFKit.PDFDocument) {
     doc.circle(lx + 26, ry + 5, 3).fill(C.cyan);
     doc
       .font('Helvetica-Bold')
-      .fontSize(9.6)
+      .fontSize(9.4)
       .fillColor(C.cyanSoft)
       .text(heading, lx + 36, ry, { width: panelW - 56, lineBreak: false });
     doc
       .font('Helvetica')
-      .fontSize(8.7)
+      .fontSize(8.4)
       .fillColor(C.inkSoft)
-      .text(detail, lx + 36, ry + 13, { width: panelW - 56, lineGap: 2 });
-    ry = doc.y + 10;
+      .text(detail, lx + 36, ry + 12.5, { width: panelW - 56, lineGap: 1.8 });
+    ry = doc.y + 8.5;
   }
   doc.restore();
 
-  // Right Panel — Stopwatch & Ranking Criteria
+  // Right Panel — Stopwatch, Battery & Ranking Criteria
   const rx = lx + panelW + panelGap;
   doc.save();
   doc.roundedRect(rx, panelY, panelW, panelH, 12).fill(C.bgDarkPanel).strokeColor(C.emerald).lineWidth(1).stroke();
@@ -1287,15 +1287,15 @@ function renderPage8RulesEvaluation(doc: PDFKit.PDFDocument) {
     .font('Helvetica-Bold')
     .fontSize(12.5)
     .fillColor(C.white)
-    .text('STOPWATCH & RANKING SYSTEM', rx + 22, panelY + 20, { lineBreak: false });
+    .text('BATTERY, STOPWATCH & RANKING', rx + 22, panelY + 20, { lineBreak: false });
 
   const rightRules = [
-    ['Active-Login Stopwatch', 'Your personal stopwatch runs strictly while you are signed into an active batch and pauses automatically if you sign out.'],
-    ['100 Scored Stations', 'Every station across all 5 sectors (Q01 to Q100) is validated authoritatively on the central competition server.'],
-    ['Priority 1 -- Accuracy', 'Official rankings prioritize the highest total number of correctly solved challenges first.'],
-    ['Priority 2 -- Speed', 'When two competitors achieve an equal number of correct answers, the fastest official stopwatch time wins the tie-breaker.'],
-    ['Real-Time Telemetry', 'Progress, room unlocks, and completion timestamps are persisted continuously to prevent data loss.'],
-    ['Final Authority', 'All official results are audited after every batch concludes. Decisions of the Organizing Committee are final.'],
+    ['Personal 3-Hour Reserve', 'Every student gets a full 180-minute personal stopwatch & System Battery that runs strictly while signed into an active session.'],
+    ['4 Chapter Gate Minigames', 'Complete Reactor Stabilizer, Keycard/Frequency Sync & Laser Shield Dodge at sector elevators to advance and recharge System Battery.'],
+    ['Priority 1 -- Highest Score', 'Server-verified station accuracy (/100) is always ranked first. Constructive Mark Incorrect bypasses award 0 pts while unlocking doors.'],
+    ['Priority 2 -- Fastest Stopwatch', 'When scores are tied, the shorter official active-play stopwatch time ranks higher.'],
+    ['Priority 3 -- Fewest Wrong Tries', 'Identical score and time ties are broken cleanly by fewer wrong submissions across stations.'],
+    ['Server Auto-Save & Authority', 'Every station is persisted live to prevent data loss. Official standings are finalized by the Organizing Committee.'],
   ];
 
   ry = panelY + 50;
@@ -1303,15 +1303,15 @@ function renderPage8RulesEvaluation(doc: PDFKit.PDFDocument) {
     doc.circle(rx + 26, ry + 5, 3).fill(C.emerald);
     doc
       .font('Helvetica-Bold')
-      .fontSize(9.6)
+      .fontSize(9.4)
       .fillColor(C.emeraldSoft)
       .text(heading, rx + 36, ry, { width: panelW - 56, lineBreak: false });
     doc
       .font('Helvetica')
-      .fontSize(8.7)
+      .fontSize(8.4)
       .fillColor(C.inkSoft)
-      .text(detail, rx + 36, ry + 13, { width: panelW - 56, lineGap: 2 });
-    ry = doc.y + 10;
+      .text(detail, rx + 36, ry + 12.5, { width: panelW - 56, lineGap: 1.8 });
+    ry = doc.y + 8.5;
   }
   doc.restore();
 
@@ -1322,13 +1322,13 @@ function renderPage8RulesEvaluation(doc: PDFKit.PDFDocument) {
     .font('Helvetica-Bold')
     .fontSize(9.5)
     .fillColor(C.goldLight)
-    .text('FACILITY NAVIGATION QUICK CONTROLS', 60, 492, { lineBreak: false });
+    .text('FACILITY NAVIGATION & PUZZLE QUICK CONTROLS', 60, 492, { lineBreak: false });
   doc
     .font('Helvetica')
-    .fontSize(9.2)
+    .fontSize(8.8)
     .fillColor(C.inkLight)
     .text(
-      'Move: W / A / S / D, Arrow Keys, or Left Click   |   Sprint: Hold Shift   |   Interact: Click Station or Press E / Space   |   Sector Map: M   |   Journal: J',
+      'Move: WASD / Arrows / Click   |   Sprint: Shift   |   Open / Gate Lock: E / Space   |   Submit Answer: Enter   |   Map: M   |   Journal: J   |   Rhythm: D F J K',
       60,
       510,
       { width: PAGE_W - 120, lineBreak: false }
@@ -1513,7 +1513,7 @@ function renderPage10ContactBack(doc: PDFKit.PDFDocument) {
 
   const venueDetails = [
     ['COMPETITION ARENA', 'Chronosphere 18,000 sq. ft. Tech Lab Complex (12 Specialized Labs, 400 Apple iMacs)'],
-    ['BATCH HOURS', 'Day 1, Day 2 & Day 3  |  3:00 PM to 6:00 PM'],
+    ['SESSION FORMAT', 'Individual 3-Hour Competition Window (180 Minutes)  |  Scheduled On-Campus Sessions'],
     ['MILESTONE', 'Celebrating 25 Years of Academic Distinction & Holistic Excellence'],
   ];
 

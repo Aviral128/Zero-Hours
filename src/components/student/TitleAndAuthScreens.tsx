@@ -1350,7 +1350,7 @@ export function CompletionScreen() {
           <p className="text-sm sm:text-base text-[#C8D4E3] leading-relaxed max-w-xl mx-auto">
             {isMockMode
               ? 'Great warm-up! Your Mock Practice run has been recorded in the isolated Mock Arena leaderboard. You are ready for the official 100-station Chronosphere competition.'
-              : 'Your score and official time have been permanently recorded on the competition server. Qualification results will be announced after all batches conclude.'}
+              : 'Your score and official time have been permanently recorded on the competition server. Official results will be announced by the Organizing Committee.'}
           </p>
 
           <button

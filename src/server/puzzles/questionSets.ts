@@ -2039,22 +2039,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           content:
-            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 06  |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 0.44 kHz',
+            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 06  |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 0.44 kHz',
           expected: 'SECTORS',
         },
         {
           content:
-            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 120  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 0.44 kHz',
+            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 120  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 0.44 kHz',
           expected: 'STATIONS',
         },
         {
           content:
-            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Phase Two Qualifiers: 24 (12/Batch)  |  Ring Frequency: 0.44 kHz',
-          expected: 'QUALIFIERS',
+            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Sealed Chambers: 24 (4/Sector)  |  Ring Frequency: 0.44 kHz',
+          expected: 'CHAMBERS',
         },
         {
           content:
-            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Phase Two Qualifiers: 20 (10/Batch)  |  Ring Frequency: 0.52 kHz',
+            'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 0.52 kHz',
           expected: 'FREQ',
         },
       ][v];
@@ -2469,9 +2469,9 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const p3 = meta.protocolFragments.part3;
       const variants = [
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Both TEMI and ECHO were built by Dr. Mira Sen to test human logic under pressure.\n• Official Phase Two Selection: Top 20 sharpest operators (10 per batch) with zero hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Both TEMI and ECHO were built by Dr. Mira Sen to test human logic under pressure.\n• Official Mission: Measure independent analytical problem-solving with zero hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
-            { id: 'EVALUATION_S2', label: 'Selecting the top 20 sharpest logical operators (10 per batch) for Phase Two' },
+            { id: 'EVALUATION_S2', label: 'Measuring independent analytical problem-solving under pressure with zero hints' },
             { id: 'TIME_TRAVEL', label: 'Reversing a catastrophic explosion in Engineering Wing' },
             { id: 'SHUTDOWN', label: 'Permanently decommissioning TEMI and ECHO' },
             { id: 'MINING', label: 'Extracting geothermal power beneath Burhanpur' },
@@ -2479,30 +2479,30 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
           expected: 'EVALUATION_S2',
         },
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• TEMI and ECHO jointly run the Chronosphere logical evaluation protocol.\n• Real Mission: Identify the top 20 independent problem-solvers without any hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• TEMI and ECHO jointly run the Chronosphere logical evaluation protocol.\n• Real Mission: Discover the sharpest independent problem-solvers without any hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
             { id: 'SHUTDOWN', label: 'Permanently decommissioning TEMI and ECHO' },
             { id: 'TIME_TRAVEL', label: 'Reversing an accidental breach in Engineering Wing' },
-            { id: 'EVALUATION_S3', label: 'Identifying the top 20 independent problem-solvers for Phase Two' },
+            { id: 'EVALUATION_S3', label: 'Discovering the sharpest independent problem-solvers without any hints' },
             { id: 'MINING', label: 'Harvesting geothermal energy beneath Burhanpur' },
           ],
           expected: 'EVALUATION_S3',
         },
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Dr. Mira Sen engineered the entire 5-sector facility as a zero-hint logic tournament.\n• Objective: Certify the top 20 sharpest thinkers (10 per batch) for Phase Two.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Dr. Mira Sen engineered the entire 5-sector facility as a zero-hint logic tournament.\n• Objective: Recognize the sharpest analytical thinkers across Macro Vision Academy.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
             { id: 'MINING', label: 'Harvesting geothermal reserves beneath Burhanpur' },
             { id: 'SHUTDOWN', label: 'Deactivating TEMI and ECHO permanently' },
             { id: 'TIME_TRAVEL', label: 'Undoing a coolant failure in Sector 01' },
-            { id: 'EVALUATION_S4', label: 'Certifying the top 20 sharpest thinkers (10 per batch) for Phase Two' },
+            { id: 'EVALUATION_S4', label: 'Recognizing the sharpest analytical thinkers in a zero-hint logic tournament' },
           ],
           expected: 'EVALUATION_S4',
         },
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Project Zero pairs TEMI and ECHO to evaluate analytical speed and accuracy.\n• True Purpose: Qualify the top 20 sharpest minds in Macro Vision Academy for Phase Two.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Project Zero pairs TEMI and ECHO to evaluate analytical speed and accuracy.\n• True Purpose: Challenge and honor the sharpest logical minds in Macro Vision Academy.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
             { id: 'TIME_TRAVEL', label: 'Rewinding a reactor collapse in Sector 01' },
-            { id: 'EVALUATION_S5', label: 'Qualifying the top 20 sharpest minds in Macro Vision Academy for Phase Two' },
+            { id: 'EVALUATION_S5', label: 'Challenging and honoring the sharpest logical minds in Macro Vision Academy' },
             { id: 'MINING', label: 'Mapping underground power tunnels in Burhanpur' },
             { id: 'SHUTDOWN', label: 'Retiring the Chronosphere android division' },
           ],
