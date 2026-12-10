@@ -28,11 +28,13 @@ import { useGameStore } from '../../store/gameStore.ts';
 import { soundEngine } from '../../audio/soundEngine.ts';
 import { MOCK_TOTAL_CHALLENGES, TOTAL_CHALLENGES } from '../../shared/types.ts';
 import { ECHO_PORTRAIT_SRC, TEMI_EXPRESSIONS } from '../../shared/temiExpressions.ts';
+import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
+import { ParticipationCertificate } from './ParticipationCertificate.tsx';
 
-const TITLE_BG = '/src/assets/images/sector_lab_environment_1795774813947.jpg';
-const CHAMBER_BG = '/src/assets/images/temporal_sector_chamber_1795774814711.jpg';
+const TITLE_BG = IMAGE_ASSETS.sectorLabEnvironment;
+const CHAMBER_BG = IMAGE_ASSETS.temporalSectorChamber;
 const TEMI_IMG = TEMI_EXPRESSIONS.CALM.src;
 const TEMI_HAPPY_IMG = TEMI_EXPRESSIONS.HAPPY.src;
 const ECHO_IMG = ECHO_PORTRAIT_SRC;
@@ -111,6 +113,13 @@ function TitleAmbientCanvas({ reducedMotion }: { reducedMotion: boolean }) {
     const render = (now: number) => {
       const w = window.innerWidth;
       const h = window.innerHeight;
+      if (w < 2 || h < 2) {
+        if (!reducedMotion) {
+          rafId = window.requestAnimationFrame(render);
+        }
+        return;
+      }
+
       const t = reducedMotion ? 1 : now * 0.001;
       const p = pointerRef.current;
       p.x += (p.tx - p.x) * 0.06;
@@ -121,35 +130,41 @@ function TitleAmbientCanvas({ reducedMotion }: { reducedMotion: boolean }) {
       // Dual Pragmata precision orbital compass ticks + glowing telemetry sweep arcs
       const cx = w * 0.5 + p.x * 0.55;
       const cy = h * 0.49 + p.y * 0.55;
-      ctx.save();
-      ctx.translate(cx, cy);
       const ringR = Math.min(w, h) * 0.35;
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.14)';
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 60; i++) {
-        const a = (i / 60) * Math.PI * 2 + t * 0.045;
-        const inner = i % 5 === 0 ? ringR - 14 : ringR - 5;
+      if (ringR > 16) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.14)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * Math.PI * 2 + t * 0.045;
+          const inner = Math.max(1, i % 5 === 0 ? ringR - 14 : ringR - 5);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+          ctx.lineTo(Math.cos(a) * ringR, Math.sin(a) * ringR);
+          ctx.stroke();
+        }
+        // Animated counter-rotating Pragmata visor arcs
+        const outerArcR = ringR + 18;
+        ctx.strokeStyle = 'rgba(0, 255, 157, 0.24)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
-        ctx.lineTo(Math.cos(a) * ringR, Math.sin(a) * ringR);
+        ctx.arc(0, 0, outerArcR, t * 0.32, t * 0.32 + Math.PI * 0.36);
         ctx.stroke();
-      }
-      // Animated counter-rotating Pragmata visor arcs
-      ctx.strokeStyle = 'rgba(0, 255, 157, 0.24)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR + 18, t * 0.32, t * 0.32 + Math.PI * 0.36);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR + 18, t * 0.32 + Math.PI, t * 0.32 + Math.PI * 1.36);
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, outerArcR, t * 0.32 + Math.PI, t * 0.32 + Math.PI * 1.36);
+        ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 184, 0, 0.18)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR - 26, -t * 0.45, -t * 0.45 + Math.PI * 0.28);
-      ctx.stroke();
-      ctx.restore();
+        const innerArcR = ringR - 26;
+        if (innerArcR > 1) {
+          ctx.strokeStyle = 'rgba(255, 184, 0, 0.18)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, innerArcR, -t * 0.45, -t * 0.45 + Math.PI * 0.28);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Compute projected mote coordinates
       const pts = motes.map((m) => ({
@@ -473,7 +488,7 @@ export function TitleScreen({ onOpenAdminLogin }: { onOpenAdminLogin: () => void
                 isMockMode ? 'text-[#FCD34D]' : 'text-[#00FF9D]'
               }`}
             >
-              {isMockMode ? 'MOCK ARENA · 15 STATIONS' : 'ZERO HOUR'}
+              {isMockMode ? `MOCK ARENA · ${MOCK_TOTAL_CHALLENGES} STATIONS` : 'ZERO HOUR'}
             </span>
             <span
               className={`h-px w-12 sm:w-20 bg-gradient-to-l from-transparent ${
@@ -488,7 +503,7 @@ export function TitleScreen({ onOpenAdminLogin }: { onOpenAdminLogin: () => void
             style={{ animationDelay: '220ms' }}
           >
             {isMockMode
-              ? 'Full 15-station warm-up covering every puzzle engine — completely isolated from the official competition.'
+              ? `Full ${MOCK_TOTAL_CHALLENGES}-station warm-up covering every puzzle engine — completely isolated from the official competition.`
               : '“Time is not what you think it is.”'}
           </p>
         </div>
@@ -612,6 +627,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
   const activeMode = useGameStore((s) => s.activeMode);
   const isMockMode = activeMode === 'MOCK';
   const setScreen = useGameStore((s) => s.setScreen);
+  const setActiveMode = useGameStore((s) => s.setActiveMode);
   const setAuthSession = useGameStore((s) => s.setAuthSession);
   const settings = useGameStore((s) => s.settings);
 
@@ -621,6 +637,10 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
   const [focusedField, setFocusedField] = useState<'id' | 'code' | null>('id');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setError(null);
+  }, [activeMode]);
 
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -647,28 +667,90 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
             competitionId: competitionId.trim().toUpperCase(),
             accessCode: accessCode.trim().toUpperCase(),
           };
-      const res = await fetch(loginUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
+
+      const maxAttempts = 3;
+      let lastNetworkError = false;
+      let res: Response | null = null;
+      let data: Record<string, unknown> | null = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        lastNetworkError = false;
+        try {
+          res = await fetch(loginUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            credentials: 'include',
+            cache: 'no-store',
+            body: JSON.stringify(payload),
+          });
+          const rawText = await res.text();
+          try {
+            data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+          } catch {
+            data = null;
+          }
+
+          const isTransientStatus =
+            res.status === 502 ||
+            res.status === 503 ||
+            res.status === 504 ||
+            Boolean(data?.retryable);
+          const isNonJsonGatewayResponse = !data && (res.status >= 500 || !res.ok);
+
+          if ((isTransientStatus || isNonJsonGatewayResponse) && attempt < maxAttempts) {
+            await new Promise((resolve) => window.setTimeout(resolve, 750 * attempt));
+            continue;
+          }
+          break;
+        } catch {
+          lastNetworkError = true;
+          if (attempt < maxAttempts) {
+            await new Promise((resolve) => window.setTimeout(resolve, 750 * attempt));
+            continue;
+          }
+        }
+      }
+
+      if (lastNetworkError || !res) {
         soundEngine.playReject();
+        setError('Unable to reach the competition server. Please wait a second and click Sign In again.');
+        setLoading(false);
+        return;
+      }
+
+      if (!res.ok || !data || !data.bootstrap) {
+        soundEngine.playReject();
+        if (
+          res.status === 403 &&
+          (data?.activeMode === 'MOCK' || data?.activeMode === 'REAL') &&
+          data.activeMode !== activeMode
+        ) {
+          setActiveMode(data.activeMode, false);
+        }
+        const serverErr = typeof data?.error === 'string' && data.error.trim() ? data.error : null;
         setError(
-          data.error ||
-            (isMockMode
-              ? 'Mock Arena sign-in failed. Check your Mock Operator ID and Mock Access Code.'
-              : 'Authentication failed. Check your Competition ID and Access Code.')
+          serverErr ||
+            (res.status >= 500
+              ? 'Server is reconnecting right now. Please click Sign In again in a moment.'
+              : isMockMode
+                ? 'Mock Arena sign-in failed. Check your Mock Operator ID and Mock Access Code.'
+                : 'Authentication failed. Check your Competition ID and Access Code.')
         );
         setLoading(false);
         return;
       }
+
       soundEngine.playSuccess();
-      setAuthSession(data.token, data.bootstrap);
+      setAuthSession(
+        typeof data.token === 'string' ? data.token : null,
+        data.bootstrap as Parameters<typeof setAuthSession>[1]
+      );
     } catch {
-      setError('Unable to reach the competition server. Check your network connection.');
+      soundEngine.playReject();
+      setError('Unable to reach the competition server. Please wait a second and click Sign In again.');
       setLoading(false);
     }
   };
@@ -863,7 +945,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
                   ) : (
                     <>
                       Enter your assigned <strong className="text-[#FFFFFF]">Competition ID</strong> and{' '}
-                      <strong className="text-[#FFFFFF]">Unique Access Code</strong> from your batch roster sheet.
+                      <strong className="text-[#FFFFFF]">Unique Access Code</strong> provided by your competition invigilator.
                     </>
                   )}
                 </p>
@@ -1034,7 +1116,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
               <span>
                 {isMockMode
                   ? 'Official competition IDs do not work in Mock Mode.'
-                  : 'Need help with your code? Ask your batch invigilator.'}
+                  : 'Need help with your code? Ask your lab invigilator.'}
               </span>
               {onOpenAdminLogin && (
                 <button
@@ -1130,9 +1212,9 @@ export function WaitingRoomScreen() {
               </div>
             </div>
             <div className="px-3 py-2 sm:py-0">
-              <div className="text-xs font-mono text-[#8697AE]">Assigned Batch</div>
+              <div className="text-xs font-mono text-[#8697AE]">Operator ID</div>
               <div className={`font-mono text-base font-bold mt-1 ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
-                {bootstrap.batch.batchCode}
+                {bootstrap.student.competitionId}
               </div>
             </div>
             <div className="px-3 py-2 sm:py-0">
@@ -1236,7 +1318,7 @@ export function CompletionScreen() {
       </div>
 
       <div className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
-      <div className={`relative w-full max-w-3xl chrono-glass rounded-2xl overflow-hidden text-center modal-pop-in ${isMockMode ? 'border-[#F59E0B]/55' : 'border-[#00FF9D]/55'}`}>
+      <div className={`relative w-full max-w-4xl chrono-glass rounded-2xl overflow-hidden text-center modal-pop-in ${isMockMode ? 'border-[#F59E0B]/55' : 'border-[#00FF9D]/55'}`}>
         <span aria-hidden="true" className="pointer-events-none absolute top-2 left-2 w-3.5 h-3.5 border-t-2 border-l-2 border-[#00FF9D]/80 z-30" />
         <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 border-[#00FF9D]/80 z-30" />
         <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 w-3.5 h-3.5 border-b-2 border-l-2 border-[#00FF9D]/55 z-30" />
@@ -1265,7 +1347,7 @@ export function CompletionScreen() {
 
             <div className={`font-mono text-xs sm:text-sm font-bold tracking-[0.28em] flex items-center justify-center gap-2 pt-2 ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
               <CheckCircle2 className="w-4 h-4 text-[#00FF9D]" />
-              <span>{isMockMode ? `Mock Practice Arena — ${totalStations} Stations Cleared` : 'Project Zero — Phase One Complete'}</span>
+              <span>{isMockMode ? `Mock Practice Arena — ${totalStations} Stations Cleared` : `Project Zero — All ${totalStations} Stations Cleared`}</span>
             </div>
             <h1 className="font-display text-4xl sm:text-5xl font-bold chrono-title-glow">
               {isMockMode ? 'MOCK RUN COMPLETE' : 'MISSION COMPLETE'}
@@ -1347,6 +1429,19 @@ export function CompletionScreen() {
             </div>
           </div>
 
+          <ParticipationCertificate
+            participant={{
+              fullName: bootstrap.student.fullName,
+              competitionId: bootstrap.student.competitionId,
+              className: bootstrap.student.className,
+              section: bootstrap.student.section,
+              mode: bootstrap.mode ?? 'REAL',
+              resolvedCount: resolved,
+              totalChallenges: totalStations,
+              issuedAt: rec?.recordedAt ?? bootstrap.progress.completedGameAt ?? bootstrap.batch.serverNow,
+            }}
+          />
+
           <p className="text-sm sm:text-base text-[#C8D4E3] leading-relaxed max-w-xl mx-auto">
             {isMockMode
               ? 'Great warm-up! Your Mock Practice run has been recorded in the isolated Mock Arena leaderboard. You are ready for the official 100-station Chronosphere competition.'
@@ -1356,7 +1451,7 @@ export function CompletionScreen() {
           <button
             type="button"
             onClick={() => logout()}
-            className="px-8 py-3.5 text-base font-bold chrono-btn-ghost text-[#FFFFFF] rounded-xl"
+            className="px-8 py-3.5 text-base font-bold chrono-btn-ghost text-[#FFFFFF] rounded-xl cursor-pointer"
           >
             Close Session
           </button>
@@ -1384,13 +1479,13 @@ export function ExpiredScreen() {
   return (
     <div className="min-h-screen bg-[#020408] obsidian-grid flex flex-col justify-between">
       <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
-      <div className="relative w-full max-w-xl chrono-glass border-[#FF2A5F]/55 rounded-2xl overflow-hidden text-center modal-pop-in">
+      <div className="relative w-full max-w-4xl chrono-glass border-[#FF2A5F]/55 rounded-2xl overflow-hidden text-center modal-pop-in">
         <span aria-hidden="true" className="pointer-events-none absolute top-2 left-2 w-3.5 h-3.5 border-t-2 border-l-2 border-[#FF2A5F]/80 z-30" />
         <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 border-[#FF2A5F]/80 z-30" />
         <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 w-3.5 h-3.5 border-b-2 border-l-2 border-[#FF2A5F]/55 z-30" />
         <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 w-3.5 h-3.5 border-b-2 border-r-2 border-[#FF2A5F]/55 z-30" />
         <div className="h-[3px] w-full bg-gradient-to-r from-transparent via-[#FF2A5F] to-transparent" />
-        <div className="p-8 sm:p-10 space-y-6">
+        <div className="p-6 sm:p-10 space-y-6">
           <Clock className="w-12 h-12 text-[#FF4D79] mx-auto" />
           <div className="space-y-2">
             <div className="font-mono text-xs sm:text-sm font-bold tracking-[0.22em] text-[#FF4D79]">
@@ -1399,28 +1494,43 @@ export function ExpiredScreen() {
             <h1 className="font-display text-3xl font-bold text-[#FFFFFF]">
               {bootstrap?.mode === 'MOCK' ? 'Mock Practice Batch Closed' : 'Competition Batch Closed'}
             </h1>
-            <p className="text-base text-[#B8C4D4] leading-relaxed">
-              Your batch administrator has closed this session. All completed progress and stopwatch records have been saved on the server.
+            <p className="text-base text-[#B8C4D4] leading-relaxed max-w-2xl mx-auto">
+              Your batch administrator has closed this session. All completed progress and stopwatch records have been saved on the server, and your Certificate of Participation is ready below.
             </p>
           </div>
 
           {bootstrap && (
-            <div className="chrono-glass-well rounded-xl p-5 space-y-2 text-base font-mono text-[#F5F8FC]">
-              <div className="font-bold">
-                {bootstrap.student.fullName} ({bootstrap.student.competitionId})
+            <>
+              <div className="chrono-glass-well rounded-xl p-5 space-y-2 text-base font-mono text-[#F5F8FC]">
+                <div className="font-bold">
+                  {bootstrap.student.fullName} ({bootstrap.student.competitionId})
+                </div>
+                <div className="text-sm pt-2 flex flex-wrap items-center justify-center gap-5 tabular-nums">
+                  <span className="text-[#D2DCEB]">Resolved: {resolved}/{totalStations}</span>
+                  <span className="text-[#00FF9D] font-bold">Correct: {correct}</span>
+                  <span className="text-[#FFB800] font-bold">Incorrect: {incorrect}</span>
+                </div>
               </div>
-              <div className="text-sm pt-2 flex flex-wrap items-center justify-center gap-5 tabular-nums">
-                <span className="text-[#D2DCEB]">Resolved: {resolved}/{totalStations}</span>
-                <span className="text-[#00FF9D] font-bold">Correct: {correct}</span>
-                <span className="text-[#FFB800] font-bold">Incorrect: {incorrect}</span>
-              </div>
-            </div>
+
+              <ParticipationCertificate
+                participant={{
+                  fullName: bootstrap.student.fullName,
+                  competitionId: bootstrap.student.competitionId,
+                  className: bootstrap.student.className,
+                  section: bootstrap.student.section,
+                  mode: bootstrap.mode ?? 'REAL',
+                  resolvedCount: resolved,
+                  totalChallenges: totalStations,
+                  issuedAt: bootstrap.batch.closedAt ?? bootstrap.batch.serverNow,
+                }}
+              />
+            </>
           )}
 
           <button
             type="button"
             onClick={() => logout()}
-            className="px-8 py-3.5 text-base font-bold chrono-btn-ghost text-[#FFFFFF] rounded-xl"
+            className="px-8 py-3.5 text-base font-bold chrono-btn-ghost text-[#FFFFFF] rounded-xl cursor-pointer"
           >
             Return to Title
           </button>

@@ -3,6 +3,7 @@
  * Zero external audio files required — works 100% offline in school LAN mode at 400+ concurrent players.
  */
 import type { VoiceMode } from '../shared/types.ts';
+import { prepareTextForSpeech } from '../shared/speechPronunciation.ts';
 
 export type AmbientMood = 'TITLE' | 'EXPLORE' | 'TENSE' | 'ARCHIVE' | 'PARADOX' | 'ZERO_HOUR' | 'REVELATION';
 export type SpeechSpeaker = 'TEMI' | 'ECHO' | 'MIRA' | 'SYSTEM' | 'NARRATOR';
@@ -668,7 +669,7 @@ class SoundEngine {
   ): Promise<string | null> {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
     if (this.neuralVoiceAvailable === false) return null;
-    const clean = text.replace(/\s+/g, ' ').trim();
+    const clean = prepareTextForSpeech(text);
     if (!clean || clean.length > 420) return null;
 
     const key = this.getNeuralCacheKey(speaker, clean);
@@ -733,7 +734,7 @@ class SoundEngine {
   prefetchDialogue(text: string, speaker: SpeechSpeaker = 'SYSTEM') {
     if (typeof window === 'undefined' || this.voiceMode !== 'NATURAL') return;
     if (this.neuralVoiceAvailable === false) return;
-    const clean = text.replace(/\s+/g, ' ').trim();
+    const clean = prepareTextForSpeech(text);
     if (!clean || clean.length > 420) return;
     void this.fetchNeuralIndianAudioUrl(clean, speaker);
   }
@@ -838,7 +839,7 @@ class SoundEngine {
   ): boolean {
     if (typeof window === 'undefined') return false;
     if (this.voiceMode === 'OFF') return false;
-    const clean = text.replace(/\s+/g, ' ').trim();
+    const clean = prepareTextForSpeech(text);
     if (!clean) return false;
     const effectiveVol = Math.min(1, this.masterVol * Math.max(0.7, this.sfxVol));
     if (effectiveVol <= 0.02) return false;

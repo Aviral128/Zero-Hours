@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
-import { db } from '../../db/index.ts';
+import { db, isTransientDbError, withDbRetry } from '../../db/index.ts';
 import {
   mockAttempts,
   mockBatches,
@@ -39,7 +39,7 @@ import { toPublicChallenge, type ServerChallengeDef } from '../puzzles/catalog.t
 import { getShuffledMockChallengeForStudent } from '../puzzles/mockCatalog.ts';
 import { validateChallengeSubmission } from '../puzzles/validators.ts';
 import { getChallengeMaxAttempts } from '../../shared/challengeRules.ts';
-import { ensureMockSeeded, getActiveGameMode } from '../systemMode.ts';
+import { ensureMockSeeded, getActiveGameModeStrict, SystemModeUnavailableError } from '../systemMode.ts';
 import {
   CUTSCENES,
   MOCK_CUTSCENE_SEQUENCE,
@@ -61,6 +61,7 @@ import {
   type StudentProgressSnapshot,
 } from '../../shared/types.ts';
 import { realtimeHub } from '../realtime.ts';
+import { checkMockCutsceneEligibility } from '../cutsceneGuards.ts';
 
 export const mockStudentRouter = Router();
 
@@ -86,6 +87,26 @@ const MOCK_PROCTOR_LOCK_MESSAGE =
   'Mock workstation locked after exceeding 2 proctoring warnings. An Administrator must unlock your session from the Admin Panel.';
 
 const lastMockProctorViolationAt = new Map<number, number>();
+
+const mockChallengeLocks = new Map<number, Promise<void>>();
+async function withMockChallengeLock<T>(studentId: number, fn: () => Promise<T>): Promise<T> {
+  const prev = mockChallengeLocks.get(studentId) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => next);
+  mockChallengeLocks.set(studentId, chained);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (mockChallengeLocks.get(studentId) === chained) {
+      mockChallengeLocks.delete(studentId);
+    }
+  }
+}
 
 function setMockSessionCookie(
   res: Parameters<typeof mockStudentRouter.post>[1] extends (req: never, res: infer R, ...args: never[]) => unknown ? R : never,
@@ -246,7 +267,7 @@ async function resolveMockChallengeCompletion(params: {
 
 mockStudentRouter.post('/login', async (req, res) => {
   try {
-    const modeSnap = await getActiveGameMode();
+    const modeSnap = await getActiveGameModeStrict();
     if (modeSnap.mode !== 'MOCK') {
       return res.status(403).json({
         error: 'Mock Practice Mode is currently disabled by the Administrator. Please use the Official Competition login.',
@@ -269,11 +290,13 @@ mockStudentRouter.post('/login', async (req, res) => {
       });
     }
 
-    const found = await db
-      .select()
-      .from(mockStudents)
-      .where(eq(mockStudents.mockId, mockId))
-      .limit(1);
+    const found = await withDbRetry(() =>
+      db
+        .select()
+        .from(mockStudents)
+        .where(eq(mockStudents.mockId, mockId))
+        .limit(1)
+    );
 
     if (!found.length) {
       recordStudentLoginFailure(rateKey);
@@ -296,11 +319,13 @@ mockStudentRouter.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'Mock operator is not assigned to an active Mock batch.' });
     }
 
-    const batchRows = await db
-      .select()
-      .from(mockBatches)
-      .where(eq(mockBatches.id, student.batchId))
-      .limit(1);
+    const batchRows = await withDbRetry(() =>
+      db
+        .select()
+        .from(mockBatches)
+        .where(eq(mockBatches.id, student.batchId!))
+        .limit(1)
+    );
 
     if (!batchRows.length) {
       return res.status(403).json({ error: 'Assigned Mock batch not found.' });
@@ -426,6 +451,7 @@ mockStudentRouter.post('/login', async (req, res) => {
               completedChallenges: resultRows[0].completedChallenges,
               correctChallenges: resultRows[0].correctChallenges,
               incorrectChallenges: resultRows[0].incorrectChallenges,
+              minigameBonusPoints: resultRows[0].minigameBonusPoints ?? 0,
               officialElapsedMs: resultRows[0].officialElapsedMs,
               status: 'MOCK_RECORDED',
               recordedAt: resultRows[0].recordedAt.toISOString(),
@@ -434,6 +460,9 @@ mockStudentRouter.post('/login', async (req, res) => {
       },
     });
   } catch (err) {
+    if (err instanceof SystemModeUnavailableError || isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Mock server is waking up. Please retry in a moment.', retryable: true });
+    }
     console.error('Mock login error:', err);
     return res.status(500).json({ error: 'Unable to authenticate in Mock Arena.' });
   }
@@ -441,7 +470,7 @@ mockStudentRouter.post('/login', async (req, res) => {
 
 mockStudentRouter.get('/session', async (req, res) => {
   try {
-    const modeSnap = await getActiveGameMode();
+    const modeSnap = await getActiveGameModeStrict();
     if (modeSnap.mode !== 'MOCK') {
       return res.json({
         authenticated: false,
@@ -511,6 +540,7 @@ mockStudentRouter.get('/session', async (req, res) => {
             completedChallenges: resultRows[0].completedChallenges,
             correctChallenges: resultRows[0].correctChallenges,
             incorrectChallenges: resultRows[0].incorrectChallenges,
+            minigameBonusPoints: resultRows[0].minigameBonusPoints ?? 0,
             officialElapsedMs: resultRows[0].officialElapsedMs,
             status: 'MOCK_RECORDED',
             recordedAt: resultRows[0].recordedAt.toISOString(),
@@ -518,6 +548,9 @@ mockStudentRouter.get('/session', async (req, res) => {
         : null,
     });
   } catch (err) {
+    if (err instanceof SystemModeUnavailableError || isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Mock server reconnecting...', retryable: true });
+    }
     console.error('Mock session error:', err);
     return res.status(500).json({ error: 'Failed to retrieve mock session.' });
   }
@@ -610,124 +643,126 @@ mockStudentRouter.post('/challenges/:id/submit', requireMockStudent, async (req:
       return res.status(403).json({ error: 'Mock batch is not active.' });
     }
 
-    const progress = await buildMockProgressSnapshot(s.studentId, s.batchId);
-    if (progress.proctorLocked) {
-      return res.status(423).json({ error: MOCK_PROCTOR_LOCK_MESSAGE, proctorLocked: true });
-    }
-    if (!progress.completedCutscenes.includes('MCS01')) {
-      return res.status(403).json({ error: 'Mock briefing must complete first.' });
-    }
-    if (def.obstacleNumber > 1 && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
-      return res.status(403).json({ error: 'Previous training chamber must be cleared first.' });
-    }
-    if (def.id === 'M20' && progress.completedChallenges.length < MOCK_TOTAL_CHALLENGES - 1) {
-      return res.status(403).json({
-        error: `Resolve all ${MOCK_TOTAL_CHALLENGES - 1} prior mock stations before activating the Mock Simulation Ring (M20).`,
-      });
-    }
-
-    if (progress.completedChallenges.includes(def.id)) {
-      const existingOutcome = progress.challengeOutcomes[def.id] || 'CORRECT';
-      return res.json({
-        accepted: existingOutcome === 'CORRECT',
-        alreadySolved: true,
-        lockedIncorrect: existingOutcome === 'INCORRECT',
-        outcome: existingOutcome,
-        environmentEffect: def.environmentEffect,
-        progress,
-      });
-    }
-
-    const now = new Date();
-    const payload = (req.body?.payload || {}) as Record<string, unknown>;
-    const isCorrect = validateChallengeSubmission(def.validationRule, payload);
-
-    await db.insert(mockAttempts).values({
-      studentId: s.studentId,
-      sessionId: s.sessionId,
-      challengeId: def.id,
-      submittedPayload: payload,
-      isCorrect,
-    });
-
-    if (!isCorrect) {
-      await db
-        .update(mockPlayerProgress)
-        .set({
-          incorrectSubmissionsCount: sql`${mockPlayerProgress.incorrectSubmissionsCount} + 1`,
-          updatedAt: now,
-        })
-        .where(eq(mockPlayerProgress.studentId, s.studentId));
-
-      const wrongAttempts = await db
-        .select({ id: mockAttempts.id })
-        .from(mockAttempts)
-        .where(
-          and(
-            eq(mockAttempts.studentId, s.studentId),
-            eq(mockAttempts.challengeId, def.id),
-            eq(mockAttempts.isCorrect, false)
-          )
-        );
-
-      const maxAttempts = getChallengeMaxAttempts(def);
-      if (maxAttempts !== null && wrongAttempts.length >= maxAttempts) {
-        const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
-          await resolveMockChallengeCompletion({
-            studentId: s.studentId,
-            mockId: s.mockId,
-            batchId: s.batchId,
-            def,
-            outcome: 'INCORRECT',
-            progress,
-            now,
-          });
-
-        return res.json({
-          accepted: false,
-          lockedIncorrect: true,
-          outcome: 'INCORRECT',
-          attemptsOnChallenge: wrongAttempts.length,
-          maxAttempts,
-          environmentEffect: def.environmentEffect,
-          obstacleCleared,
-          chapterCleared,
-          triggeredCutscene,
-          evidenceAdded: def.evidenceReward || null,
-          progress: updatedProgress,
-          message: 'Incorrect choice — single-attempt station locked as Incorrect. Proceed to the next console.',
+    return await withMockChallengeLock(s.studentId, async () => {
+      const progress = await buildMockProgressSnapshot(s.studentId, s.batchId);
+      if (progress.proctorLocked) {
+        return res.status(423).json({ error: MOCK_PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+      }
+      if (!progress.completedCutscenes.includes('MCS01')) {
+        return res.status(403).json({ error: 'Mock briefing must complete first.' });
+      }
+      if (def.obstacleNumber > 1 && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
+        return res.status(403).json({ error: 'Previous training chamber must be cleared first.' });
+      }
+      if (def.id === 'M20' && progress.completedChallenges.length < MOCK_TOTAL_CHALLENGES - 1) {
+        return res.status(403).json({
+          error: `Resolve all ${MOCK_TOTAL_CHALLENGES - 1} prior mock stations before activating the Mock Simulation Ring (M20).`,
         });
       }
 
-      return res.json({
-        accepted: false,
-        attemptsOnChallenge: wrongAttempts.length,
-        maxAttempts,
-        canMarkIncorrect: true,
-        message: 'Incorrect sequence. Retry, or choose "Mark Incorrect & Continue" to move forward.',
-      });
-    }
+      if (progress.completedChallenges.includes(def.id)) {
+        const existingOutcome = progress.challengeOutcomes[def.id] || 'CORRECT';
+        return res.json({
+          accepted: existingOutcome === 'CORRECT',
+          alreadySolved: true,
+          lockedIncorrect: existingOutcome === 'INCORRECT',
+          outcome: existingOutcome,
+          environmentEffect: def.environmentEffect,
+          progress,
+        });
+      }
 
-    const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
-      await resolveMockChallengeCompletion({
+      const now = new Date();
+      const payload = (req.body?.payload || {}) as Record<string, unknown>;
+      const isCorrect = validateChallengeSubmission(def.validationRule, payload);
+
+      await db.insert(mockAttempts).values({
         studentId: s.studentId,
-        mockId: s.mockId,
-        batchId: s.batchId,
-        def,
-        outcome: 'CORRECT',
-        progress,
-        now,
+        sessionId: s.sessionId,
+        challengeId: def.id,
+        submittedPayload: payload,
+        isCorrect,
       });
 
-    return res.json({
-      accepted: true,
-      outcome: 'CORRECT',
-      environmentEffect: def.environmentEffect,
-      obstacleCleared,
-      chapterCleared,
-      triggeredCutscene,
-      evidenceAdded: def.evidenceReward || null,
-      progress: updatedProgress,
+      if (!isCorrect) {
+        await db
+          .update(mockPlayerProgress)
+          .set({
+            incorrectSubmissionsCount: sql`${mockPlayerProgress.incorrectSubmissionsCount} + 1`,
+            updatedAt: now,
+          })
+          .where(eq(mockPlayerProgress.studentId, s.studentId));
+
+        const wrongAttempts = await db
+          .select({ id: mockAttempts.id })
+          .from(mockAttempts)
+          .where(
+            and(
+              eq(mockAttempts.studentId, s.studentId),
+              eq(mockAttempts.challengeId, def.id),
+              eq(mockAttempts.isCorrect, false)
+            )
+          );
+
+        const maxAttempts = getChallengeMaxAttempts(def);
+        if (maxAttempts !== null && wrongAttempts.length >= maxAttempts) {
+          const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+            await resolveMockChallengeCompletion({
+              studentId: s.studentId,
+              mockId: s.mockId,
+              batchId: s.batchId,
+              def,
+              outcome: 'INCORRECT',
+              progress,
+              now,
+            });
+
+          return res.json({
+            accepted: false,
+            lockedIncorrect: true,
+            outcome: 'INCORRECT',
+            attemptsOnChallenge: wrongAttempts.length,
+            maxAttempts,
+            environmentEffect: def.environmentEffect,
+            obstacleCleared,
+            chapterCleared,
+            triggeredCutscene,
+            evidenceAdded: def.evidenceReward || null,
+            progress: updatedProgress,
+            message: 'Incorrect choice — single-attempt station locked as Incorrect. Proceed to the next console.',
+          });
+        }
+
+        return res.json({
+          accepted: false,
+          attemptsOnChallenge: wrongAttempts.length,
+          maxAttempts,
+          canMarkIncorrect: true,
+          message: 'Incorrect sequence. Retry, or choose "Mark Incorrect & Continue" to move forward.',
+        });
+      }
+
+      const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+        await resolveMockChallengeCompletion({
+          studentId: s.studentId,
+          mockId: s.mockId,
+          batchId: s.batchId,
+          def,
+          outcome: 'CORRECT',
+          progress,
+          now,
+        });
+
+      return res.json({
+        accepted: true,
+        outcome: 'CORRECT',
+        environmentEffect: def.environmentEffect,
+        obstacleCleared,
+        chapterCleared,
+        triggeredCutscene,
+        evidenceAdded: def.evidenceReward || null,
+        progress: updatedProgress,
+      });
     });
   } catch (err) {
     console.error('Mock submit error:', err);
@@ -749,59 +784,64 @@ mockStudentRouter.post('/challenges/:id/bypass', requireMockStudent, async (req:
       return res.status(403).json({ error: 'Mock batch is not active.' });
     }
 
-    const progress = await buildMockProgressSnapshot(s.studentId, s.batchId);
-    if (progress.proctorLocked) {
-      return res.status(423).json({ error: MOCK_PROCTOR_LOCK_MESSAGE, proctorLocked: true });
-    }
-    if (def.obstacleNumber > 1 && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
-      return res.status(403).json({ error: 'Previous training chamber must be cleared first.' });
-    }
-    if (def.id === 'M20' && progress.completedChallenges.length < MOCK_TOTAL_CHALLENGES - 1) {
-      return res.status(403).json({
-        error: `Resolve all ${MOCK_TOTAL_CHALLENGES - 1} prior mock stations before concluding M20.`,
-      });
-    }
+    return await withMockChallengeLock(s.studentId, async () => {
+      const progress = await buildMockProgressSnapshot(s.studentId, s.batchId);
+      if (progress.proctorLocked) {
+        return res.status(423).json({ error: MOCK_PROCTOR_LOCK_MESSAGE, proctorLocked: true });
+      }
+      if (!progress.completedCutscenes.includes('MCS01')) {
+        return res.status(403).json({ error: 'Mock briefing must complete first.' });
+      }
+      if (def.obstacleNumber > 1 && !progress.completedObstacles.includes(def.obstacleNumber - 1)) {
+        return res.status(403).json({ error: 'Previous training chamber must be cleared first.' });
+      }
+      if (def.id === 'M20' && progress.completedChallenges.length < MOCK_TOTAL_CHALLENGES - 1) {
+        return res.status(403).json({
+          error: `Resolve all ${MOCK_TOTAL_CHALLENGES - 1} prior mock stations before concluding M20.`,
+        });
+      }
 
-    if (progress.completedChallenges.includes(def.id)) {
+      if (progress.completedChallenges.includes(def.id)) {
+        return res.json({
+          bypassed: true,
+          outcome: progress.challengeOutcomes[def.id] || 'INCORRECT',
+          environmentEffect: def.environmentEffect,
+          progress,
+        });
+      }
+
+      const priorAttempts = await db
+        .select({ id: mockAttempts.id })
+        .from(mockAttempts)
+        .where(and(eq(mockAttempts.studentId, s.studentId), eq(mockAttempts.challengeId, def.id)));
+
+      if (priorAttempts.length < 1) {
+        return res.status(400).json({
+          error: 'Submit at least one attempt before marking this mock station Incorrect.',
+        });
+      }
+
+      const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
+        await resolveMockChallengeCompletion({
+          studentId: s.studentId,
+          mockId: s.mockId,
+          batchId: s.batchId,
+          def,
+          outcome: 'INCORRECT',
+          progress,
+          now: new Date(),
+        });
+
       return res.json({
         bypassed: true,
-        outcome: progress.challengeOutcomes[def.id] || 'INCORRECT',
-        environmentEffect: def.environmentEffect,
-        progress,
-      });
-    }
-
-    const priorAttempts = await db
-      .select({ id: mockAttempts.id })
-      .from(mockAttempts)
-      .where(and(eq(mockAttempts.studentId, s.studentId), eq(mockAttempts.challengeId, def.id)));
-
-    if (priorAttempts.length < 1) {
-      return res.status(400).json({
-        error: 'Submit at least one attempt before marking this mock station Incorrect.',
-      });
-    }
-
-    const { obstacleCleared, chapterCleared, triggeredCutscene, updatedProgress } =
-      await resolveMockChallengeCompletion({
-        studentId: s.studentId,
-        mockId: s.mockId,
-        batchId: s.batchId,
-        def,
         outcome: 'INCORRECT',
-        progress,
-        now: new Date(),
+        environmentEffect: def.environmentEffect,
+        obstacleCleared,
+        chapterCleared,
+        triggeredCutscene,
+        evidenceAdded: def.evidenceReward || null,
+        progress: updatedProgress,
       });
-
-    return res.json({
-      bypassed: true,
-      outcome: 'INCORRECT',
-      environmentEffect: def.environmentEffect,
-      obstacleCleared,
-      chapterCleared,
-      triggeredCutscene,
-      evidenceAdded: def.evidenceReward || null,
-      progress: updatedProgress,
     });
   } catch (err) {
     console.error('Mock bypass error:', err);
@@ -812,8 +852,10 @@ mockStudentRouter.post('/challenges/:id/bypass', requireMockStudent, async (req:
 mockStudentRouter.post('/checkpoint', requireMockStudent, async (req: MockStudentAuthRequest, res) => {
   try {
     const s = req.mockSession!;
-    const posX = Math.max(60, Math.min(1540, Math.round(Number(req.body?.posX ?? 170))));
-    const posY = Math.max(60, Math.min(900, Math.round(Number(req.body?.posY ?? 310))));
+    const rawPosX = Number(req.body?.posX);
+    const rawPosY = Number(req.body?.posY);
+    const posX = Number.isFinite(rawPosX) ? Math.max(60, Math.min(1540, Math.round(rawPosX))) : 170;
+    const posY = Number.isFinite(rawPosY) ? Math.max(60, Math.min(900, Math.round(rawPosY))) : 310;
     const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId.slice(0, 64) : null;
 
     const prog = await getOrCreateMockProgress(s.studentId, s.batchId);
@@ -835,8 +877,14 @@ mockStudentRouter.post('/checkpoint', requireMockStudent, async (req: MockStuden
 mockStudentRouter.post('/gate-minigame/complete', requireMockStudent, async (req: MockStudentAuthRequest, res) => {
   try {
     const s = req.mockSession!;
+    if (s.batchStatus !== 'RUNNING') {
+      return res.status(403).json({ error: 'Mock batch is not active.' });
+    }
     const gateId = String(req.body?.gateId ?? '').trim().toUpperCase();
-    const attempts = Math.max(1, Math.min(20, Math.round(Number(req.body?.attempts ?? 1))));
+    const rawAttempts = Number(req.body?.attempts ?? 1);
+    const attemptsCount = Number.isFinite(rawAttempts)
+      ? Math.max(1, Math.min(20, Math.round(rawAttempts)))
+      : 1;
     const usedOverride = Boolean(req.body?.usedOverride);
 
     const gate = getGateMinigameById(gateId);
@@ -853,24 +901,7 @@ mockStudentRouter.post('/gate-minigame/complete', requireMockStudent, async (req
       return res.status(403).json({ error: 'Complete all 5 stations in this chamber before breaching the gate.' });
     }
 
-    const existingList = Array.isArray(progress.completedGateMinigames)
-      ? [...progress.completedGateMinigames]
-      : [];
-    const existingRecord = existingList.find((g) => g.gateId === gate.id);
-    if (existingRecord) {
-      return res.json({
-        ok: true,
-        alreadyCleared: true,
-        reward: {
-          bonusPoints: 0,
-          batteryBoostPct: 0,
-          totalBonusPoints: progress.minigameBonusPoints ?? 0,
-        },
-        progress,
-      });
-    }
-
-    const clearedCleanly = !usedOverride && attempts <= 1;
+    const clearedCleanly = !usedOverride && attemptsCount <= 1;
     const bonusPoints = usedOverride
       ? GATE_REWARD_CONFIG.OVERRIDE_POINTS
       : clearedCleanly
@@ -884,34 +915,70 @@ mockStudentRouter.post('/gate-minigame/complete', requireMockStudent, async (req
     const batteryBoostDeltaMs = batteryPctToMs(batteryBoostPct);
 
     const now = new Date();
-    const record: GateMinigameCompletionRecord = {
-      gateId: gate.id,
-      minigameType: gate.minigameType,
-      clearedCleanly,
-      usedOverride,
-      attempts,
-      bonusPoints,
-      batteryBoostPct,
-      completedAt: now.toISOString(),
-    };
+    const txOutcome = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${s.studentId + 16000000})`);
+      const rows = await tx
+        .select()
+        .from(mockPlayerProgress)
+        .where(eq(mockPlayerProgress.studentId, s.studentId))
+        .limit(1);
+      const row = rows[0];
+      if (!row) {
+        return { alreadyCleared: true, nextBonusPoints: 0 };
+      }
 
-    const nextCompleted = [...existingList, record];
-    const nextBonusPoints = (progress.minigameBonusPoints ?? 0) + bonusPoints;
-    const nextBatteryBonusMs = (progress.batteryBonusMs ?? 0) + batteryBoostDeltaMs;
-    const nextUnlocked = Array.from(new Set([...progress.unlockedPathways, `gate_${gate.id}`]));
+      const existingList = Array.isArray(row.completedGateMinigames)
+        ? ([...(row.completedGateMinigames as GateMinigameCompletionRecord[])])
+        : [];
+      if (existingList.some((g) => g.gateId === gate.id)) {
+        return { alreadyCleared: true, nextBonusPoints: row.minigameBonusPoints ?? 0 };
+      }
 
-    await db
-      .update(mockPlayerProgress)
-      .set({
-        completedGateMinigames: nextCompleted,
-        minigameBonusPoints: nextBonusPoints,
-        batteryBonusMs: nextBatteryBonusMs,
-        unlockedPathways: nextUnlocked,
-        updatedAt: now,
-      })
-      .where(eq(mockPlayerProgress.studentId, s.studentId));
+      const record: GateMinigameCompletionRecord = {
+        gateId: gate.id,
+        minigameType: gate.minigameType,
+        clearedCleanly,
+        usedOverride,
+        attempts: attemptsCount,
+        bonusPoints,
+        batteryBoostPct,
+        completedAt: now.toISOString(),
+      };
+
+      const nextCompleted = [...existingList, record];
+      const nextBonusPoints = (row.minigameBonusPoints ?? 0) + bonusPoints;
+      const nextBatteryBonusMs = (row.batteryBonusMs ?? 0) + batteryBoostDeltaMs;
+      const existingUnlocked = Array.isArray(row.unlockedPathways) ? (row.unlockedPathways as string[]) : [];
+      const nextUnlocked = Array.from(new Set([...existingUnlocked, `gate_${gate.id}`]));
+
+      await tx
+        .update(mockPlayerProgress)
+        .set({
+          completedGateMinigames: nextCompleted,
+          minigameBonusPoints: nextBonusPoints,
+          batteryBonusMs: nextBatteryBonusMs,
+          unlockedPathways: nextUnlocked,
+          updatedAt: now,
+        })
+        .where(eq(mockPlayerProgress.studentId, s.studentId));
+
+      return { alreadyCleared: false, nextBonusPoints };
+    });
 
     const updated = await buildMockProgressSnapshot(s.studentId, s.batchId);
+    if (txOutcome.alreadyCleared) {
+      return res.json({
+        ok: true,
+        alreadyCleared: true,
+        reward: {
+          bonusPoints: 0,
+          batteryBoostPct: 0,
+          totalBonusPoints: txOutcome.nextBonusPoints,
+        },
+        progress: updated,
+      });
+    }
+
     realtimeHub.broadcastAdminEvent('mock:student_progress', {
       studentId: s.studentId,
       mockId: s.mockId,
@@ -927,7 +994,7 @@ mockStudentRouter.post('/gate-minigame/complete', requireMockStudent, async (req
       reward: {
         bonusPoints,
         batteryBoostPct,
-        totalBonusPoints: nextBonusPoints,
+        totalBonusPoints: txOutcome.nextBonusPoints,
       },
       progress: updated,
     });
@@ -940,10 +1007,26 @@ mockStudentRouter.post('/gate-minigame/complete', requireMockStudent, async (req
 mockStudentRouter.post('/cutscene/start', requireMockStudent, async (req: MockStudentAuthRequest, res) => {
   try {
     const s = req.mockSession!;
+    if (s.batchStatus !== 'RUNNING') {
+      return res.status(403).json({ error: 'Mock batch is not active.' });
+    }
     const cutsceneId = String(req.body?.cutsceneId ?? '').toUpperCase() as keyof typeof CUTSCENES;
     if (!MOCK_CUTSCENE_SEQUENCE.includes(cutsceneId)) {
       return res.status(400).json({ error: 'Unknown mock cutscene.' });
     }
+    const progressSnap = await buildMockProgressSnapshot(s.studentId, s.batchId);
+    if (progressSnap.proctorLocked) {
+      return res.status(423).json({
+        error: MOCK_PROCTOR_LOCK_MESSAGE,
+        proctorLocked: true,
+        code: 'PROCTOR_LOCKED',
+      });
+    }
+    const eligibility = checkMockCutsceneEligibility(cutsceneId, progressSnap);
+    if (!eligibility.allowed) {
+      return res.status(403).json({ error: eligibility.reason || 'Mock cutscene prerequisites not met.' });
+    }
+
     const def = CUTSCENES[cutsceneId];
     const now = new Date();
     await startMockStopwatch(s.studentId, s.batchId, now);
@@ -985,15 +1068,23 @@ mockStudentRouter.post('/cutscene/start', requireMockStudent, async (req: MockSt
 mockStudentRouter.post('/cutscene/complete', requireMockStudent, async (req: MockStudentAuthRequest, res) => {
   try {
     const s = req.mockSession!;
+    if (s.batchStatus !== 'RUNNING') {
+      return res.status(403).json({ error: 'Mock batch is not active.' });
+    }
     const cutsceneId = String(req.body?.cutsceneId ?? '').toUpperCase() as keyof typeof CUTSCENES;
     if (!MOCK_CUTSCENE_SEQUENCE.includes(cutsceneId)) {
       return res.status(400).json({ error: 'Unknown mock cutscene.' });
     }
     const def = CUTSCENES[cutsceneId];
 
-    const progCheck = await getOrCreateMockProgress(s.studentId, s.batchId);
-    if (progCheck.proctorLocked) {
+    const progressSnap = await buildMockProgressSnapshot(s.studentId, s.batchId);
+    if (progressSnap.proctorLocked) {
       return res.status(423).json({ error: MOCK_PROCTOR_LOCK_MESSAGE, code: 'PROCTOR_LOCKED' });
+    }
+
+    const eligibility = checkMockCutsceneEligibility(cutsceneId, progressSnap);
+    if (!eligibility.allowed) {
+      return res.status(403).json({ error: eligibility.reason || 'Mock cutscene prerequisites not met.' });
     }
 
     const rows = await db
@@ -1105,6 +1196,11 @@ mockStudentRouter.post('/proctor/violation', requireMockStudent, async (req: Moc
         progress: snap,
       });
     }
+    if (lastMockProctorViolationAt.size > 500) {
+      for (const [key, ts] of lastMockProctorViolationAt.entries()) {
+        if (nowMs - ts > 15_000) lastMockProctorViolationAt.delete(key);
+      }
+    }
     lastMockProctorViolationAt.set(s.studentId, nowMs);
 
     const now = new Date(nowMs);
@@ -1151,6 +1247,7 @@ mockStudentRouter.post('/proctor/violation', requireMockStudent, async (req: Moc
 
       realtimeHub.broadcastAdminEvent('mock:proctor_alert', {
         studentId: s.studentId,
+        mockId: s.mockId,
         competitionId: s.mockId,
         fullName: s.fullName,
         batchId: s.batchId,

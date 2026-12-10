@@ -9,6 +9,7 @@ import type {
   StudentSessionBootstrap,
 } from '../shared/types.ts';
 import { soundEngine } from '../audio/soundEngine.ts';
+import { reportClientError } from '../lib/errorReporter.ts';
 import type { ChamberStoryBeat } from '../shared/storyDirector.ts';
 import { getGateMinigameById, type GateMinigameDef } from '../shared/gateMinigames.ts';
 
@@ -90,6 +91,7 @@ interface GameStoreState {
   startCutscene: (cutsceneId: string) => Promise<{ startedAt: string; requiredDurationSec: number } | null>;
   completeCutscene: (cutsceneId: string) => Promise<{ ok: boolean; fatal?: boolean; error?: string }>;
   refreshSession: () => Promise<boolean>;
+  disconnectSession: (targetScreen: 'LOGIN' | 'EXPIRED') => void;
   logout: () => Promise<void>;
   setJournalOpen: (open: boolean) => void;
   openJournalTab: (tab: 'EVIDENCE' | 'STORY') => void;
@@ -125,6 +127,8 @@ function deriveScreen(boot: StudentSessionBootstrap): AppScreen {
   return 'WAITING';
 }
 
+let inFlightSystemModeFetch: Promise<GameMode> | null = null;
+
 export const useGameStore = create<GameStoreState>((set, get) => ({
   activeMode: 'REAL',
   modeLoaded: false,
@@ -158,25 +162,52 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
 
   fetchSystemMode: async () => {
-    try {
-      const res = await fetch('/api/system/mode', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        const nextMode: GameMode = data?.mode === 'MOCK' ? 'MOCK' : 'REAL';
-        const prevMode = get().activeMode;
-        const wasLoaded = get().modeLoaded;
-        if (wasLoaded && prevMode !== nextMode) {
-          get().setActiveMode(nextMode, true);
-        } else {
-          set({ activeMode: nextMode, modeLoaded: true });
-        }
-        return nextMode;
-      }
-    } catch {
-      // keep current mode
+    if (inFlightSystemModeFetch) {
+      return inFlightSystemModeFetch;
     }
-    set({ modeLoaded: true });
-    return get().activeMode;
+
+    const runFetch = async (): Promise<GameMode> => {
+      const maxAttempts = get().modeLoaded ? 1 : 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const res = await fetch(`/api/system/mode?t=${Date.now()}`, {
+            cache: 'no-store',
+            credentials: 'include',
+            headers: {
+              Accept: 'application/json',
+              'Cache-Control': 'no-cache',
+            },
+          });
+          const contentType = (res.headers.get('content-type') || '').toLowerCase();
+          if (res.ok && contentType.includes('application/json')) {
+            const data = await res.json().catch(() => null);
+            const rawMode = data?.mode;
+            if (rawMode === 'MOCK' || rawMode === 'REAL') {
+              const nextMode: GameMode = rawMode;
+              const prevMode = get().activeMode;
+              const wasLoaded = get().modeLoaded;
+              if (wasLoaded && prevMode !== nextMode) {
+                get().setActiveMode(nextMode, true);
+              } else {
+                set({ activeMode: nextMode, modeLoaded: true });
+              }
+              return nextMode;
+            }
+          }
+        } catch {
+          // transient error — keep current mode and retry on initial boot
+        }
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => window.setTimeout(resolve, 750 * attempt));
+        }
+      }
+      return get().activeMode;
+    };
+
+    inFlightSystemModeFetch = runFetch().finally(() => {
+      inFlightSystemModeFetch = null;
+    });
+    return inFlightSystemModeFetch;
   },
 
   setActiveMode: (nextMode, announce = true) => {
@@ -299,6 +330,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status >= 500) {
+          reportClientError('API_ERROR', `Station ${challengeId} load failed (${res.status}): ${data.error || 'Server error'}`, 'openChallenge');
+        }
         get().showToast(data.error || 'Station unavailable.');
         set({ loadingChallenge: false });
         return;
@@ -316,6 +350,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         loadingChallenge: false,
       });
     } catch {
+      reportClientError('NETWORK', `Network interruption while opening station ${challengeId}`, 'openChallenge');
       set({ loadingChallenge: false, connectionState: 'RECONNECTING' });
       get().showToast('Connection interrupted while accessing station.');
     }
@@ -680,13 +715,20 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        reportClientError(
+          'MINIGAME',
+          `Gate ${gateId} completion failed (${res.status}): ${data.error || 'Verification rejected'}`,
+          'completeGateMinigame',
+        );
         get().showToast(data.error || 'Could not verify gate breach.');
         return null;
       }
 
-      const bonusPoints = Number(data.bonusPoints ?? 0);
-      const batteryBoostPct = Number(data.batteryBoostPct ?? 0);
-      const totalBonusPoints = Number(data.totalBonusPoints ?? bonusPoints);
+      const bonusPoints = Number(data.reward?.bonusPoints ?? data.bonusPoints ?? 0);
+      const batteryBoostPct = Number(data.reward?.batteryBoostPct ?? data.batteryBoostPct ?? 0);
+      const totalBonusPoints = Number(
+        data.reward?.totalBonusPoints ?? data.totalBonusPoints ?? bonusPoints
+      );
 
       if (data.progress) {
         get().updateProgress(data.progress);
@@ -718,6 +760,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
       return { bonusPoints, batteryBoostPct, totalBonusPoints };
     } catch {
+      reportClientError('MINIGAME', `Network failure syncing gate ${gateId} breach`, 'completeGateMinigame');
       set({ connectionState: 'RECONNECTING' });
       return null;
     }
@@ -738,7 +781,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       if (res.status === 401) {
         const data = await res.json().catch(() => ({}));
         const msg = String(data.error || '').toLowerCase();
-        set({ screen: msg.includes('expired') ? 'EXPIRED' : 'LOGIN' });
+        get().disconnectSession(msg.includes('expired') ? 'EXPIRED' : 'LOGIN');
         return null;
       }
       if (!res.ok) return null;
@@ -763,7 +806,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
         const msg = String(data.error || '').toLowerCase();
-        set({ screen: msg.includes('expired') ? 'EXPIRED' : 'LOGIN' });
+        get().disconnectSession(msg.includes('expired') ? 'EXPIRED' : 'LOGIN');
         return { ok: false, fatal: true, error: data.error || 'Session expired.' };
       }
       if (!res.ok) {
@@ -785,20 +828,26 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     try {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`${apiBase}/session`, {
+      const res = await fetch(`${apiBase}/session?t=${Date.now()}`, {
         headers,
         credentials: 'include',
+        cache: 'no-store',
       });
       if (res.status === 401) {
         const currentScreen = get().screen;
         if (currentScreen === 'PLAYING' || currentScreen === 'WAITING') {
           const data = await res.json().catch(() => ({}));
           const msg = String(data.error || '').toLowerCase();
-          set({ screen: msg.includes('expired') ? 'EXPIRED' : 'LOGIN' });
+          get().disconnectSession(msg.includes('expired') ? 'EXPIRED' : 'LOGIN');
         }
         return false;
       }
-      if (!res.ok) {
+      if (res.status >= 500) {
+        set({ connectionState: 'RECONNECTING' });
+        return false;
+      }
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || !contentType.includes('application/json')) {
         return false;
       }
       const data = (await res.json()) as StudentSessionBootstrap & {
@@ -807,14 +856,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         modeMismatch?: boolean;
         activeMode?: GameMode;
       };
-      if (data.modeMismatch && data.activeMode) {
+      if (data.modeMismatch && (data.activeMode === 'MOCK' || data.activeMode === 'REAL')) {
         get().setActiveMode(data.activeMode, true);
         return false;
       }
       if (data.authenticated === false) {
         const currentScreen = get().screen;
         if (currentScreen === 'PLAYING' || currentScreen === 'WAITING') {
-          set({ screen: data.expired ? 'EXPIRED' : 'LOGIN' });
+          get().disconnectSession(data.expired ? 'EXPIRED' : 'LOGIN');
         }
         return false;
       }
@@ -824,6 +873,47 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({ connectionState: 'RECONNECTING' });
       return false;
     }
+  },
+
+  disconnectSession: (targetScreen) => {
+    soundEngine.stopSpeech();
+    soundEngine.stopAmbient();
+    if (targetScreen === 'EXPIRED') {
+      set({
+        activeChallenge: null,
+        activeChallengeOutcome: null,
+        activeChallengeAttempts: 0,
+        activeStoryBeat: null,
+        activeGateMinigame: null,
+        journalOpen: false,
+        settingsOpen: false,
+        controlsOpen: false,
+        rulesOpen: false,
+        accessibilityOpen: false,
+        screen: 'EXPIRED',
+      });
+      return;
+    }
+    set({
+      authToken: null,
+      bootstrap: null,
+      activeChallenge: null,
+      activeChallengeOutcome: null,
+      activeChallengeAttempts: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      overdriveActive: false,
+      activeStoryBeat: null,
+      activeGateMinigame: null,
+      batteryRechargeNotice: null,
+      worldAnomalyPulse: null,
+      journalOpen: false,
+      settingsOpen: false,
+      controlsOpen: false,
+      rulesOpen: false,
+      accessibilityOpen: false,
+      screen: 'LOGIN',
+    });
   },
 
   logout: async () => {

@@ -39,9 +39,9 @@ export const MOCK_OBSTACLES_COUNT = 4;
 export const MOCK_DEFAULT_DURATION_MINUTES = 180; // Personal 3-hour battery window matching Real Arena
 
 export const MAX_TOTAL_STUDENTS = 500;
-export const MAX_COMPETITION_BATCHES = 2;
+export const MAX_COMPETITION_BATCHES = 10;
 export const QUALIFIERS_PER_BATCH = 10;
-export const TOTAL_QUALIFIER_TARGET = MAX_COMPETITION_BATCHES * QUALIFIERS_PER_BATCH; // 20 (10 Boys + 10 Girls)
+export const TOTAL_QUALIFIER_TARGET = MAX_COMPETITION_BATCHES * QUALIFIERS_PER_BATCH;
 export const DEFAULT_BATCH_DURATION_MINUTES = 180; // 3 hours per batch
 
 export interface SystemModeSnapshot {
@@ -131,7 +131,10 @@ export interface CutsceneBeat {
 export type GateMinigameType =
   | 'REACTOR_STABILIZER'
   | 'KEYCARD_FREQUENCY'
-  | 'LASER_SHIELD_DODGE';
+  | 'LASER_SHIELD_DODGE'
+  | 'NEURAL_GRID_MEMORY'
+  | 'QUANTUM_RING_ALIGN'
+  | 'EMP_CORE_INTERCEPTOR';
 
 export interface GateMinigameCompletionRecord {
   gateId: string;

@@ -803,15 +803,50 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
   const challengeStartedAtRef = useRef<number>(Date.now());
   const lastKindRef = useRef<PeakBreachKind>(challenge.kind);
 
-  // Kinetic feedback
+  // Kinetic feedback (timed classes so PeakRushCanvas and breach panel never unmount/lose VFX)
   const [callout, setCallout] = useState<FloatingCallout | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
-  const [glitchKey, setGlitchKey] = useState(0);
+  const [isShaking, setIsShaking] = useState(false);
+  const [isGlitching, setIsGlitching] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
+  const glitchTimerRef = useRef<number | null>(null);
   const [bestAltitude, setBestAltitude] = useState(0);
   const prevRankRef = useRef(5);
   const canvasHandleRef = useRef<PeakCanvasHandle | null>(null);
   const altitudeRef = useRef(0);
   altitudeRef.current = altitude;
+  const freezeRemainingRef = useRef(0);
+  freezeRemainingRef.current = freezeRemainingSec;
+
+  const triggerShake = useCallback(() => {
+    setIsShaking(false);
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setIsShaking(true);
+      shakeTimerRef.current = window.setTimeout(() => {
+        shakeTimerRef.current = null;
+        setIsShaking(false);
+      }, 320);
+    });
+  }, []);
+
+  const triggerGlitch = useCallback(() => {
+    setIsGlitching(false);
+    if (glitchTimerRef.current !== null) window.clearTimeout(glitchTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setIsGlitching(true);
+      glitchTimerRef.current = window.setTimeout(() => {
+        glitchTimerRef.current = null;
+        setIsGlitching(false);
+      }, 360);
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+      if (glitchTimerRef.current !== null) window.clearTimeout(glitchTimerRef.current);
+    };
+  }, []);
 
   const triggerCallout = useCallback((text: string, color: string, subtext?: string) => {
     const id = `co_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
@@ -887,7 +922,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
       // Advance rising Zero-Hour Storm (paused during Cryo Freeze)
       setStormAltitude((prevStorm) => {
-        if (freezeRemainingSec > 0) return prevStorm;
+        if (freezeRemainingRef.current > 0) return prevStorm;
         const speedEscalation = Math.min(18, altitudeRef.current * 0.009);
         const stormSpeed = 7.4 + speedEscalation;
         const nextStorm = prevStorm + stormSpeed * dt;
@@ -905,7 +940,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
     }, 100);
 
     return () => window.clearInterval(interval);
-  }, [freezeRemainingSec, mode, phase]);
+  }, [mode, phase]);
 
   // Compute live race rank & detect overtakes
   const currentRank = useMemo(() => {
@@ -951,7 +986,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
         setBreachesCleared((c) => c + 1);
         setAltitude(nextAlt);
         setBestAltitude((b) => Math.max(b, Math.round(nextAlt)));
-        setShakeKey((k) => k + 1);
+        triggerShake();
 
         // Award tactical power-up charge every 3rd consecutive breach
         if (nextStreak % 3 === 0) {
@@ -997,14 +1032,14 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
         }
         soundEngine.playReject();
         setStreak(0);
-        setGlitchKey((k) => k + 1);
+        triggerGlitch();
         setStormAltitude((s) => Math.min(altitude - 8, s + 22));
         canvasHandleRef.current?.burst('#FF2A5F', 28, false);
         triggerCallout('BREACH MISSED!', '#FF4D79', 'STREAK RESET · STORM SURGING');
         spawnNextChallenge(altitude);
       }
     },
-    [altitude, breachTimerPct, mode, phase, shieldArmed, spawnNextChallenge, streak, triggerCallout]
+    [altitude, breachTimerPct, mode, phase, shieldArmed, spawnNextChallenge, streak, triggerCallout, triggerGlitch, triggerShake]
   );
 
   // Tactical power-up handlers (Q / E / R)
@@ -1014,7 +1049,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
     const nextAlt = altitude + 140;
     setAltitude(nextAlt);
     setBestAltitude((b) => Math.max(b, Math.round(nextAlt)));
-    setShakeKey((k) => k + 1);
+    triggerShake();
     soundEngine.playPowerupActivate('BOOST');
     canvasHandleRef.current?.burst('#FFB800', 75, true);
     triggerCallout('PHASE JET +140m!', '#FFB800', 'ROCKET THRUST ENGAGED');
@@ -1024,7 +1059,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
       soundEngine.playPeakSummitFanfare();
       setPhase('SUMMARY');
     }
-  }, [altitude, boostCharges, mode, phase, triggerCallout]);
+  }, [altitude, boostCharges, mode, phase, triggerCallout, triggerShake]);
 
   const useFreeze = useCallback(() => {
     if (phase !== 'PLAYING' || freezeCharges <= 0) return;
@@ -1087,9 +1122,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
   return (
     <div
-      key={`shake-${shakeKey}`}
       className={`relative min-h-screen w-full overflow-hidden bg-[#02040A] text-[#F5F8FC] flex flex-col justify-between ${
-        shakeKey > 0 ? 'kinetic-screen-shake' : ''
+        isShaking ? 'kinetic-screen-shake' : ''
       }`}
     >
       {/* 60fps Parallax Spire, Warp Speedlines & Explosion Particle Canvas */}
@@ -1403,9 +1437,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
             {/* Active Pragmata Cyber-Breach Panel */}
             <div
-              key={`glitch-${glitchKey}`}
               className={`relative flex-1 chrono-glass pragmata-chamfer p-6 sm:p-7 flex flex-col justify-between overflow-hidden ${
-                glitchKey > 0 ? 'kinetic-glitch-hit' : ''
+                isGlitching ? 'kinetic-glitch-hit' : ''
               } ${
                 isOverdrive
                   ? '!border-[#FFB800]/65 shadow-[0_0_45px_rgba(255,184,0,0.16)]'

@@ -66,25 +66,25 @@ describe('Isolated 20-Question Mock Mode Round 2 Catalog & Map', () => {
     }
   });
 
-  it('validates M11 6x6 maze solvability, M10/M14/M19 answers, and M20 three-part finale code 7438 (7, 43, 8)', () => {
+  it('validates M11 6x6 maze solvability, M10/M14/M19 answers, and M20 three-part finale code 9584 (9, 58, 4)', () => {
     const m11 = MOCK_SERVER_CHALLENGES.find((c) => c.id === 'M11')!;
     expect(m11.validationRule.type).toBe('MAZE_GRID');
     if (m11.validationRule.type === 'MAZE_GRID') {
       const validPath = [
         [0, 0],
         [0, 1],
-        [1, 1],
-        [2, 1],
+        [0, 2],
+        [1, 2],
         [2, 2],
-        [2, 3],
-        [1, 3],
-        [0, 3],
-        [0, 4],
-        [0, 5],
-        [1, 5],
-        [2, 5],
-        [3, 5],
-        [4, 5],
+        [2, 1],
+        [2, 0],
+        [3, 0],
+        [4, 0],
+        [4, 1],
+        [4, 2],
+        [4, 3],
+        [4, 4],
+        [5, 4],
         [5, 5],
       ];
       expect(validateMazePath(m11.validationRule.grid, validPath)).toBe(true);
@@ -93,36 +93,36 @@ describe('Isolated 20-Question Mock Mode Round 2 Catalog & Map', () => {
     const m10 = MOCK_SERVER_CHALLENGES.find((c) => c.id === 'M10')!;
     expect(
       validateChallengeSubmission(m10.validationRule, {
-        code: 'total = 0\nfor n in range(1, 5):\n    total = total + n\nprint(total)',
+        code: 'total = 0\nfor k in range(2, 7):\n    total = total + k\nprint(total)',
       })
     ).toBe(true);
     expect(
       validateChallengeSubmission(m10.validationRule, {
-        code: 'total = 0\nfor n in range(1, 5):\n    total += n\nprint(total)',
+        code: 'total = 0\nfor k in range(2, 7):\n    total += k\nprint(total)',
       })
     ).toBe(true);
 
     const m14 = MOCK_SERVER_CHALLENGES.find((c) => c.id === 'M14')!;
-    expect(validateChallengeSubmission(m14.validationRule, { values: [54, 486] })).toBe(true);
-    expect(validateChallengeSubmission(m14.validationRule, { values: [54, 324] })).toBe(false);
+    expect(validateChallengeSubmission(m14.validationRule, { values: [31, 127] })).toBe(true);
+    expect(validateChallengeSubmission(m14.validationRule, { values: [31, 125] })).toBe(false);
 
     const m19 = MOCK_SERVER_CHALLENGES.find((c) => c.id === 'M19')!;
-    expect(validateChallengeSubmission(m19.validationRule, { answer: '16' })).toBe(true);
+    expect(validateChallengeSubmission(m19.validationRule, { answer: '24' })).toBe(true);
 
     const m20 = MOCK_SERVER_CHALLENGES.find((c) => c.id === 'M20')!;
     expect(m20).toBeDefined();
     expect(
       validateChallengeSubmission(m20.validationRule, {
-        section1: '7',
-        section2: '43',
-        section3: '8',
+        section1: '9',
+        section2: '58',
+        section3: '4',
       })
     ).toBe(true);
     expect(
       validateChallengeSubmission(m20.validationRule, {
-        section1: '4',
-        section2: '27',
-        section3: '9',
+        section1: '7',
+        section2: '43',
+        section3: '8',
       })
     ).toBe(false);
   });

@@ -10,17 +10,17 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q01: { answer: 'CARD_DESK_B' },
   Q02: { answer: 'CIRCLE' },
   Q03: { connections: { A: 'S3', B: 'S4', C: 'S1', D: 'S2' } },
-  Q04: { answer: 79 },
+  Q04: { answer: 112 },
   Q05: { code: 'power = 100\nif power == 100:\n    print("ONLINE")' },
   Q06: { connections: { R1: 'TURB', R2: 'COOL', R3: 'TEL', R4: 'SEC' } },
-  Q07: { answer: 60 },
+  Q07: { answer: 95 },
   Q08: { answer: 'COOLANT_PUMP' },
   Q09: { switches: { A: true, B: false, C: true, D: false } },
-  Q10: { answer: 127 },
+  Q10: { answer: 157 },
   Q11: { sequence: ['ALPHA', 'GAMMA', 'BETA', 'DELTA', 'EPSILON'] },
   Q12: { answer: '4729' },
   Q13: { sequence: ['CIRCLE', 'TRIANGLE', 'STAR', 'SQUARE', 'CIRCLE', 'STAR'] },
-  Q14: { answer: 12 },
+  Q14: { answer: 21 },
   Q15: { answer: 'B000' },
   Q16: {
     path: [
@@ -28,23 +28,23 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
     ],
   },
   Q17: { connections: { U: 'T4', V: 'T2', W: 'T1', BRK: 'T3' } },
-  Q18: { answer: 4 },
+  Q18: { answer: 6 },
   Q19: { code: 'stopped = True\naligned = True\nif stopped and aligned:\n    print("OPEN")' },
-  Q20: { answer: '4248' },
+  Q20: { answer: '4268' },
 
   // CHAPTER 2 (Q21–Q40)
   Q21: { answer: 'TAPE_BAND7' },
   Q22: { answer: 745 },
   Q23: { answer: 'MIRA' },
-  Q24: { answer: 191 },
-  Q25: { answer: 10 },
+  Q24: { answer: 221 },
+  Q25: { answer: 24 },
   Q26: { answer: '8316' },
   Q27: { connections: { N: 'PD', E: 'PB', S: 'PA', W: 'PC' } },
   Q28: { beats: [['D'], ['F'], ['J'], ['K'], ['J'], ['F'], ['D'], ['K']] },
-  Q29: { answer: 20 },
+  Q29: { answer: 30 },
   Q30: { answer: 'PLL' },
   Q31: { beats: [['D'], ['REST'], ['J'], ['K'], ['REST'], ['F'], ['D'], ['REST']] },
-  Q32: { values: [54, 486] },
+  Q32: { values: [81, 729] },
   Q33: { switches: { P1: false, P2: true, P3: true, P4: false } },
   Q34: { code: 'for band in range(1, 4):\n    print(band)' },
   Q35: { sequence: ['STAR', 'SQUARE', 'CIRCLE', 'TRIANGLE', 'STAR', 'SQUARE'] },
@@ -54,8 +54,8 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
       [0, 0], [0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [2, 2], [2, 1], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [4, 3], [4, 4],
     ],
   },
-  Q38: { left: [8, 12], right: [4, 6, 10] },
-  Q39: { answer: 6 },
+  Q38: { left: [9, 16], right: [5, 7, 13] },
+  Q39: { answer: 13 },
   Q40: { answer: 'ECHO_ROOT' },
 
   // CHAPTER 3 (Q41–Q60)
@@ -67,19 +67,19 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q46: { sequence: ['CAL', 'TAPE', 'ALERT', 'WIPE', 'AWAKE'] },
   Q47: { connections: { CH1: 'COBALT', CH2: 'AMBER', CH3: 'SILVER' } },
   Q48: { sequence: ['R1', 'R2', 'R3', 'R5', 'R4'] },
-  Q49: { answer: 94 },
+  Q49: { answer: 187 },
   Q50: { connections: { BLUE: 'RD2', GREEN: 'RD4', AMBER: 'RD1', IR: 'RD3' } },
   Q51: { answer: 'PROBE' },
-  Q52: { answer: 4 },
-  Q53: { answer: 150 },
+  Q52: { answer: 13 },
+  Q53: { answer: 800 },
   Q54: { connections: { CORE: 'P3', INDEX: 'P1', BACKUP: 'P4', MIRROR: 'P2' } },
   Q55: { switches: { X: true, Y: true, Z: false, W: false } },
   Q56: { code: 'score = 80\nif score >= 80:\n    print("RESTORED")' },
   Q57: { sequence: ['TRIANGLE', 'CIRCLE', 'SQUARE', 'STAR', 'CIRCLE', 'TRIANGLE', 'SQUARE'] },
-  Q58: { answer: 10 },
+  Q58: { answer: 12 },
   Q59: {
     path: [
-      [0, 0], [1, 0], [1, 1], [2, 1], [3, 1], [3, 2], [3, 3], [3, 4], [4, 4],
+      [0, 0], [1, 0], [1, 1], [2, 1], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 4], [0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5],
     ],
   },
   Q60: { answer: 'FAIRNESS' },
@@ -87,19 +87,19 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   // CHAPTER 4 (Q61–Q80)
   Q61: { answer: 'KEY_T2' },
   Q62: { answer: '6194' },
-  Q63: { values: [33, 65] },
-  Q64: { answer: 8 },
-  Q65: { answer: 14 },
+  Q63: { values: [49, 97] },
+  Q64: { answer: 12 },
+  Q65: { answer: 17 },
   Q66: { sequence: ['P2', 'P5', 'P1', 'P3', 'P4'] },
   Q67: { answer: 'SPOOF' },
   Q68: { connections: { ALPHA: 'NULL', BETA: 'CHRONO', GAMMA: 'PHASE' } },
-  Q69: { answer: 34 },
+  Q69: { answer: 55 },
   Q70: { sequence: ['SQUARE', 'STAR', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'STAR', 'CIRCLE'] },
   Q71: { beats: [['D'], ['F'], ['D', 'J'], ['K'], ['F', 'K'], ['J'], ['D', 'J'], ['K']] },
   Q72: { code: 'for n in range(1, 6):\n    print(n)' },
   Q73: { beats: [['D', 'K'], ['REST'], ['F', 'J'], ['D'], ['REST'], ['F', 'J'], ['K'], ['D', 'K']] },
   Q74: { connections: { FN: 'A4', FS: 'A2', FE: 'A3', FW: 'A1' } },
-  Q75: { answer: 72 },
+  Q75: { answer: 144 },
   Q76: {
     // START(0,0)E -> STRAIGHT(0,1)E-W[rot1] -> CORNER(0,2)S-W[rot2] -> CORNER(1,2)N-W[rot3] -> CORNER(1,1)E-S[rot1] -> CORNER(2,1)N-E[rot0] -> STRAIGHT(2,2)E-W[rot1] -> CORNER(2,3)S-W[rot2] -> GOAL(3,3)
     rotations: [
@@ -109,16 +109,16 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
       [0, 0, 0, 0],
     ],
   },
-  Q77: { left: [9, 14], right: [5, 7, 11] },
+  Q77: { left: [12, 18], right: [7, 9, 14] },
   Q78: { answer: 'FIELD_STEADY' },
-  Q79: { answer: 12 },
+  Q79: { answer: 19 },
   Q80: { answer: 13 },
 
   // CHAPTER 5 (Q81–Q100)
   Q81: { answer: 'CARD_C3' },
   Q82: { answer: 'FREQ' },
-  Q83: { answer: 4320 },
-  Q84: { answer: 50 },
+  Q83: { answer: 5850 },
+  Q84: { answer: 67 },
   Q85: { connections: { CRYO: 'INJ_B', PLASMA: 'INJ_D', MAG: 'INJ_A', GND: 'INJ_C' } },
   Q86: { switches: { S1: true, S2: false, S3: true, S4: true } },
   Q87: { code: 'level = 5\nif level == 5:\n    print("GRANTED")' },
@@ -127,12 +127,12 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
   Q90: { sequence: ['S1', 'S2', 'S3', 'S4', 'S5'] },
   Q91: {
     path: [
-      [0, 0], [0, 1], [0, 2], [1, 2], [1, 3], [2, 3], [3, 3], [4, 3], [4, 4],
+      [0, 0], [0, 1], [0, 2], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [3, 5], [4, 5], [5, 5],
     ],
   },
   Q92: { answer: 'OUTER' },
-  Q93: { values: [108, 972] },
-  Q94: { answer: 14 },
+  Q93: { values: [135, 1215] },
+  Q94: { answer: 16 },
   Q95: {
     // START(0,0)S -> STRAIGHT(1,0)N-S[rot0] -> CORNER(2,0)N-E[rot0] -> CORNER(2,1)N-W[rot3] -> CORNER(1,1)E-S[rot1] -> STRAIGHT(1,2)E-W[rot1] -> CORNER(1,3)S-W[rot2] -> STRAIGHT(2,3)N-S[rot0] -> GOAL(3,3)
     rotations: [
@@ -142,7 +142,7 @@ const VALID_SOLUTIONS: Record<string, Record<string, unknown>> = {
       [0, 0, 0, 0],
     ],
   },
-  Q96: { left: [10, 16], right: [6, 8, 12] },
+  Q96: { left: [13, 19], right: [7, 9, 16] },
   Q97: { sequence: ['CIRCLE', 'STAR', 'TRIANGLE', 'SQUARE', 'STAR', 'CIRCLE', 'SQUARE', 'TRIANGLE'] },
   Q98: { answer: 'EVALUATION' },
   Q99: { sequence: ['HANDSHAKE', 'MERGE', 'RESTORE', 'SYNC', 'LOCK'] },
@@ -196,9 +196,9 @@ describe('CHRONOSPHERE: ZERO HOUR — 100-Challenge Catalog, 15 Python Trials & 
       })
     ).toBe(true);
 
-    // Q38 reversed balance sides (both equal 20)
-    expect(validateChallengeSubmission(CHALLENGE_BY_ID.Q38.validationRule, { left: [4, 6, 10], right: [8, 12] })).toBe(true);
-    expect(validateChallengeSubmission(CHALLENGE_BY_ID.Q38.validationRule, { left: [4, 6], right: [8, 10, 12] })).toBe(false);
+    // Q38 reversed balance sides (both equal 25)
+    expect(validateChallengeSubmission(CHALLENGE_BY_ID.Q38.validationRule, { left: [5, 7, 13], right: [9, 16] })).toBe(true);
+    expect(validateChallengeSubmission(CHALLENGE_BY_ID.Q38.validationRule, { left: [5, 7], right: [9, 13, 16] })).toBe(false);
   });
 
   it('enforces all 10 expanded mandatory official story cutscenes with valid positive durations', () => {

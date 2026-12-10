@@ -655,6 +655,18 @@ function PipeTileSvg({ type, rotation, energized }: { type: string; rotation: nu
     >
       {type === 'STRAIGHT' && <line x1="30" y1="0" x2="30" y2="60" stroke={stroke} strokeWidth="10" strokeLinecap="butt" />}
       {type === 'CORNER' && <path d="M 30 0 L 30 30 L 60 30" fill="none" stroke={stroke} strokeWidth="10" strokeLinejoin="round" />}
+      {type === 'TEE' && (
+        <>
+          <line x1="30" y1="0" x2="30" y2="60" stroke={stroke} strokeWidth="10" strokeLinecap="butt" />
+          <line x1="30" y1="30" x2="60" y2="30" stroke={stroke} strokeWidth="10" strokeLinecap="butt" />
+        </>
+      )}
+      {type === 'CROSS' && (
+        <>
+          <line x1="30" y1="0" x2="30" y2="60" stroke={stroke} strokeWidth="10" strokeLinecap="butt" />
+          <line x1="0" y1="30" x2="60" y2="30" stroke={stroke} strokeWidth="10" strokeLinecap="butt" />
+        </>
+      )}
       {type === 'START' && (
         <>
           <path d="M 30 60 L 30 30 L 60 30" fill="none" stroke="#35D9FF" strokeWidth="10" strokeLinejoin="round" />
@@ -670,6 +682,15 @@ function PipeTileSvg({ type, rotation, energized }: { type: string; rotation: nu
     </svg>
   );
 }
+
+const GRID_COLS_CLASS: Record<number, string> = {
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+  6: 'grid-cols-6',
+  7: 'grid-cols-7',
+  8: 'grid-cols-8',
+};
 
 export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
   const cfg = challenge.interactiveConfig as Record<string, unknown>;
@@ -691,38 +712,42 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
   );
   const [submitting, setSubmitting] = useState(false);
 
-  if (mode === 'ROTATING_PIPES') {
-    const baseTiles = (cfg.baseTiles as string[][]) || [];
-    const rows = Number(cfg.rows || 4);
-    const cols = Number(cfg.cols || 4);
-    const start = (cfg.start as [number, number]) || [0, 0];
+  const baseTiles = useMemo(() => (cfg.baseTiles as string[][]) || [], [cfg.baseTiles]);
+  const pipeRows = Number(cfg.rows || baseTiles.length || 4);
+  const pipeCols = Number(cfg.cols || baseTiles[0]?.length || 4);
+  const pipeStart = useMemo<[number, number]>(
+    () => (cfg.start as [number, number]) || [0, 0],
+    [cfg.start]
+  );
 
-    // Live energized visualization from start cell
-    const energizedSet = useMemo(() => {
-      const dr = [-1, 0, 1, 0];
-      const dc = [0, 1, 0, -1];
-      const opp = [2, 3, 0, 1];
-      const visited = new Set<string>([`${start[0]},${start[1]}`]);
-      const q: Array<[number, number]> = [start];
-      while (q.length > 0) {
-        const [r, c] = q.shift()!;
-        const dirs = (PIPE_OPENINGS[baseTiles[r]?.[c]] || []).map((d) => (d + (rotations[r]?.[c] || 0)) % 4);
-        for (const d of dirs) {
-          const nr = r + dr[d];
-          const nc = c + dc[d];
-          if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-          const key = `${nr},${nc}`;
-          if (visited.has(key)) continue;
-          const nDirs = (PIPE_OPENINGS[baseTiles[nr]?.[nc]] || []).map((nd) => (nd + (rotations[nr]?.[nc] || 0)) % 4);
-          if (nDirs.includes(opp[d])) {
-            visited.add(key);
-            q.push([nr, nc]);
-          }
+  // Live energized visualization from start cell (unconditional hook call per Rules of Hooks)
+  const energizedSet = useMemo(() => {
+    if (mode !== 'ROTATING_PIPES' || baseTiles.length === 0) return new Set<string>();
+    const dr = [-1, 0, 1, 0];
+    const dc = [0, 1, 0, -1];
+    const opp = [2, 3, 0, 1];
+    const visited = new Set<string>([`${pipeStart[0]},${pipeStart[1]}`]);
+    const q: Array<[number, number]> = [pipeStart];
+    while (q.length > 0) {
+      const [r, c] = q.shift()!;
+      const dirs = (PIPE_OPENINGS[baseTiles[r]?.[c]] || []).map((d) => (d + (rotations[r]?.[c] || 0)) % 4);
+      for (const d of dirs) {
+        const nr = r + dr[d];
+        const nc = c + dc[d];
+        if (nr < 0 || nr >= pipeRows || nc < 0 || nc >= pipeCols) continue;
+        const key = `${nr},${nc}`;
+        if (visited.has(key)) continue;
+        const nDirs = (PIPE_OPENINGS[baseTiles[nr]?.[nc]] || []).map((nd) => (nd + (rotations[nr]?.[nc] || 0)) % 4);
+        if (nDirs.includes(opp[d])) {
+          visited.add(key);
+          q.push([nr, nc]);
         }
       }
-      return visited;
-    }, [baseTiles, cols, rotations, rows, start]);
+    }
+    return visited;
+  }, [baseTiles, mode, pipeCols, pipeRows, pipeStart, rotations]);
 
+  if (mode === 'ROTATING_PIPES') {
     const rotateCell = (r: number, c: number) => {
       if (disabled || submitting) return;
       if (baseTiles[r][c] === 'BLOCK' || baseTiles[r][c] === 'START' || baseTiles[r][c] === 'GOAL') return;
@@ -732,12 +757,13 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
       );
     };
 
+    const pipeColsClass = GRID_COLS_CLASS[pipeCols] || 'grid-cols-4';
     return (
       <div className="space-y-4">
         <div className="text-xs text-slate-400">
           Click rotatable pathway tiles to turn them 90° clockwise until power flows continuously from Start (top-left) to Goal (bottom-right).
         </div>
-        <div className="grid grid-cols-4 gap-2 max-w-xs mx-auto bg-[#070A12] p-3 rounded-lg border border-slate-800">
+        <div className={`grid ${pipeColsClass} gap-2 max-w-xs mx-auto bg-[#070A12] p-3 rounded-lg border border-slate-800`}>
           {baseTiles.map((row, r) =>
             row.map((tileType, c) => {
               const fixed = tileType === 'BLOCK' || tileType === 'START' || tileType === 'GOAL';
@@ -814,13 +840,17 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
 
   const inPath = (r: number, c: number) => path.some(([pr, pc]) => pr === r && pc === c);
 
+  const gridCols = grid[0]?.length || 5;
+  const gridColsClass = GRID_COLS_CLASS[gridCols] || 'grid-cols-5';
+  const cellSizeClass = gridCols >= 6 ? 'w-10 h-10 sm:w-11 sm:h-11' : 'w-12 h-12';
+
   return (
     <div className="space-y-4">
       <div className="text-xs text-slate-400">
         Click adjacent open cells (or use the directional buttons) to plot an orthogonal route from S to G. Click the previous cell to backtrack.
       </div>
       <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-        <div className="grid grid-cols-5 gap-1.5 bg-[#070A12] p-3 rounded-lg border border-slate-800">
+        <div className={`grid ${gridColsClass} gap-1.5 bg-[#070A12] p-3 rounded-lg border border-slate-800`}>
           {grid.map((rowStr, r) =>
             rowStr.split('').map((ch, c) => {
               const isHead = head[0] === r && head[1] === c;
@@ -833,7 +863,7 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
                   type="button"
                   disabled={blocked}
                   onClick={() => handleCellClick(r, c)}
-                  className={`w-12 h-12 rounded font-mono text-sm font-bold flex items-center justify-center border transition-colors ${
+                  className={`${cellSizeClass} rounded font-mono text-sm font-bold flex items-center justify-center border transition-colors ${
                     blocked
                       ? 'bg-slate-900 border-slate-800 text-slate-700 cursor-not-allowed'
                       : isHead

@@ -322,7 +322,7 @@ export function OperatorXRayModal({
         method: 'POST',
         body: JSON.stringify({ action, ...(extra || {}) }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', data.error || 'Root intervention failed.');
         return;
@@ -332,6 +332,8 @@ export function OperatorXRayModal({
       setConfirmFinish(false);
       await loadDossier();
       onMutated();
+    } catch {
+      notify('ERROR', 'Network error while executing root intervention.');
     } finally {
       setBusyAction(null);
     }
@@ -344,7 +346,7 @@ export function OperatorXRayModal({
         method: 'POST',
         body: JSON.stringify({ mode }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', data.error || 'Operation failed.');
         return;
@@ -352,6 +354,8 @@ export function OperatorXRayModal({
       notify('SUCCESS', data.message || 'Bless applied.');
       await loadDossier();
       onMutated();
+    } catch {
+      notify('ERROR', 'Network error while applying operator boost.');
     } finally {
       setBusyAction(null);
     }
@@ -447,13 +451,15 @@ export function OperatorXRayModal({
           message: whisperText.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', data.error || 'Whisper failed.');
         return;
       }
       setWhisperText('');
-      notify('SUCCESS', `Direct transmission sent (${data.deliveredSockets} live socket).`);
+      notify('SUCCESS', `Direct transmission sent (${data.deliveredSockets ?? 0} live socket).`);
+    } catch {
+      notify('ERROR', 'Network error while sending direct transmission.');
     } finally {
       setBusyAction(null);
     }
@@ -1336,6 +1342,8 @@ export function GodModeCommandDeck({
       setConfirmMassKick(false);
       onMutated();
       void loadTelemetry();
+    } catch {
+      notify('ERROR', 'Network error executing batch mass operation.');
     } finally {
       setMassBusy(null);
     }
@@ -1356,6 +1364,8 @@ export function GodModeCommandDeck({
       notify('SUCCESS', data.message || 'Batch blessed.');
       onMutated();
       void loadTelemetry();
+    } catch {
+      notify('ERROR', 'Network error executing batch bless.');
     } finally {
       setMassBusy(null);
     }
@@ -1384,6 +1394,9 @@ export function GodModeCommandDeck({
     const t = window.setInterval(loadTelemetry, 5000);
     return () => window.clearInterval(t);
   }, [loadTelemetry]);
+
+  const wiretapPausedRef = useRef(wiretapPaused);
+  wiretapPausedRef.current = wiretapPaused;
 
   // Real-time SSE wiretap stream from /api/admin/events
   useEffect(() => {
@@ -1437,7 +1450,7 @@ export function GodModeCommandDeck({
               try {
                 const evt = JSON.parse(dataLines.join('\n')) as WiretapItem;
                 setWiretap((prev) => {
-                  if (wiretapPaused) return prev;
+                  if (wiretapPausedRef.current) return prev;
                   if (prev.some((x) => x.id === evt.id)) return prev;
                   return [evt, ...prev].slice(0, 80);
                 });
@@ -1461,7 +1474,7 @@ export function GodModeCommandDeck({
       if (retryTimer !== null) clearTimeout(retryTimer);
       controller?.abort();
     };
-  }, [getBearerToken, wiretapPaused]);
+  }, [getBearerToken]);
 
   useEffect(() => {
     if (cliScrollRef.current) {
@@ -1602,6 +1615,8 @@ export function GodModeCommandDeck({
       setBcastMessage('');
       notify('SUCCESS', `Broadcast transmitted to ${data.deliveredSockets} live student socket(s).`);
       void loadTelemetry();
+    } catch {
+      notify('ERROR', 'Network error transmitting broadcast.');
     } finally {
       setBcastBusy(false);
     }
@@ -2016,7 +2031,7 @@ export function GodModeCommandDeck({
                     className="w-full px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
                   >
                     <option value="">Select Student...</option>
-                    {students.slice(0, 200).map((s) => (
+                    {students.map((s) => (
                       <option key={s.id} value={String(s.id)}>
                         {s.competitionId} — {s.fullName}
                       </option>
@@ -2326,7 +2341,7 @@ export function GodModeCommandDeck({
             </div>
             <div>
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FCD34D]">
-                MOCK ROUND 2 — 20-QUESTION PDF GENERATOR (M01–M20)
+                MOCK ARENA — 20-QUESTION PDF GENERATOR (M01–M20)
               </div>
               <div className="text-xs text-[#8B97AB]">
                 Export all 20 isolated Mock Arena questions across all 4 chambers as a practice booklet or confidential Master Answer Key.

@@ -1,5 +1,5 @@
 /**
- * SERVER-ONLY MOCK EDITION ROUND 2 — 20-CHALLENGE CATALOG (M01–M20)
+ * SERVER-ONLY MOCK EDITION ROUND 3 — BRAND-NEW 20-CHALLENGE CATALOG (M01–M20)
  * 100% isolated from the official 100-question competition catalog — zero real spoilers!
  * Covers all 12 interactive puzzle engines + the 3-part Final Protocol Ring across 4 training chambers.
  */
@@ -18,67 +18,67 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 1,
     category: 'HIDDEN_OBJECT',
-    title: 'Round 2 Keyfob Audit',
+    title: 'Docking Passcard Inspection',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'Welcome to Mock Round 2! Inspect all four practice lockers below and collect the ONLY valid operator keyfob that satisfies all four security rules.',
+      'Welcome to the refreshed Mock Arena! Inspect all four docking trays below and collect the ONLY valid operator passcard that satisfies all four security checks.',
     evidenceAssets: [
       {
         id: 'ev-m01-rules',
-        title: 'Round 2 Keyfob Rules',
+        title: 'Docking Passcard Rules',
         type: 'DIRECTORY',
         content:
-          'A valid Round 2 keyfob satisfies ALL FOUR conditions:\n1. Its badge number is a multiple of 3 (divisible by 3).\n2. Its clearance timestamp is BEFORE 14:30.\n3. Its upper drawer holds a titanium stylus.\n4. Its tag color is AMBER.',
+          'A valid Mock passcard satisfies ALL FOUR conditions:\n1. Its serial number is divisible by 4.\n2. Its clearance timestamp is AFTER 09:15.\n3. Its upper tray holds a Sapphire lens.\n4. Its tag color is COBALT.',
       },
     ],
     interactiveConfig: {
       mode: 'INSPECT_CONTAINERS',
       containers: [
         {
-          id: 'locker_1',
-          label: 'Locker 01',
-          subtitle: 'North Bay',
+          id: 'bay_1',
+          label: 'Dock Tray 01',
+          subtitle: 'North Bench',
           compartments: [
-            { id: 'l1_top', label: 'Upper Drawer', item: 'Titanium stylus' },
-            { id: 'l1_bin', label: 'Key Tray', item: 'Keyfob #R-27 · AMBER (Cleared 14:45)', collectId: 'MOCK_R2_FOB_1' },
+            { id: 'b1_top', label: 'Upper Tray', item: 'Sapphire lens' },
+            { id: 'b1_bin', label: 'Card Slot', item: 'Passcard #S-28 · COBALT (Issued 09:05)', collectId: 'MOCK_R3_PASS_1' },
           ],
         },
         {
-          id: 'locker_2',
-          label: 'Locker 02',
-          subtitle: 'East Bay',
+          id: 'bay_2',
+          label: 'Dock Tray 02',
+          subtitle: 'East Bench',
           compartments: [
-            { id: 'l2_top', label: 'Upper Drawer', item: 'Brass stylus' },
-            { id: 'l2_bin', label: 'Key Tray', item: 'Keyfob #R-36 · AMBER (Cleared 14:10)', collectId: 'MOCK_R2_FOB_2' },
+            { id: 'b2_top', label: 'Upper Tray', item: 'Quartz lens' },
+            { id: 'b2_bin', label: 'Card Slot', item: 'Passcard #S-32 · COBALT (Issued 09:30)', collectId: 'MOCK_R3_PASS_2' },
           ],
         },
         {
-          id: 'locker_3',
-          label: 'Locker 03',
-          subtitle: 'South Bay',
+          id: 'bay_3',
+          label: 'Dock Tray 03',
+          subtitle: 'South Bench',
           compartments: [
-            { id: 'l3_top', label: 'Upper Drawer', item: 'Titanium stylus' },
-            { id: 'l3_bin', label: 'Key Tray', item: 'Keyfob #R-32 · AMBER (Cleared 14:15)', collectId: 'MOCK_R2_FOB_3' },
+            { id: 'b3_top', label: 'Upper Tray', item: 'Sapphire lens' },
+            { id: 'b3_bin', label: 'Card Slot', item: 'Passcard #S-36 · COBALT (Issued 09:25)', collectId: 'MOCK_R3_PASS_3' },
           ],
         },
         {
-          id: 'locker_4',
-          label: 'Locker 04',
-          subtitle: 'West Bay',
+          id: 'bay_4',
+          label: 'Dock Tray 04',
+          subtitle: 'West Bench',
           compartments: [
-            { id: 'l4_top', label: 'Upper Drawer', item: 'Titanium stylus' },
-            { id: 'l4_bin', label: 'Key Tray', item: 'Keyfob #R-39 · AMBER (Cleared 14:20)', collectId: 'MOCK_R2_FOB_4' },
+            { id: 'b4_top', label: 'Upper Tray', item: 'Sapphire lens' },
+            { id: 'b4_bin', label: 'Card Slot', item: 'Passcard #S-34 · COBALT (Issued 09:40)', collectId: 'MOCK_R3_PASS_4' },
           ],
         },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Inspect Lockers 01 through 04 and collect the keyfob matching all four rules.',
+      screenReaderSummary: 'Inspect Dock Trays 01 through 04 and collect the passcard matching all four rules.',
     },
     environmentEffect: 'MOCK_PASSCARD_COLLECTED',
-    validationRule: { type: 'EXACT_STRING', expected: 'MOCK_R2_FOB_4' },
+    validationRule: { type: 'EXACT_STRING', expected: 'MOCK_R3_PASS_3' },
   },
   {
     id: 'M02',
@@ -87,23 +87,23 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 2,
     category: 'LOCK_AND_KEY',
-    title: 'Geometric Receptor Alignment',
+    title: 'Bulkhead Emblem Receptor',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'Calibrate the bulkhead lock receptor by inserting the ONLY geometric token that satisfies every specification below.',
+      'Unseal the Orientation Bay receptor by inserting the ONLY geometric emblem that matches every specification below.',
     evidenceAssets: [
       {
         id: 'ev-m02-rules',
-        title: 'Receptor Calibration Specs',
+        title: 'Emblem Lock Specifications',
         type: 'MANUAL',
         content:
-          '• Rule 1: The token must be a regular polygon with an EVEN number of straight sides.\n• Rule 2: All interior angles are equal right angles summing to 360°.\n• Rule 3: Curved rings and star-pointed emblems are rejected.',
+          '• Rule 1: The emblem must be a closed polygon with an ODD number of straight sides.\n• Rule 2: Its interior angles must sum to exactly 180°.\n• Rule 3: Curved rings, 4-sided squares, and star-pointed seals are rejected.',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_TOKEN',
-      prompt: 'Select & Insert Receptor Alignment Token',
+      prompt: 'Select & Insert Bulkhead Emblem Token',
       tokens: [
         { id: 'CIRCLE', label: 'Orbital Ring', shape: 'circle' },
         { id: 'TRIANGLE', label: 'Tri-Apex Seal', shape: 'triangle' },
@@ -113,10 +113,10 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Select the square token matching the geometric rules.',
+      screenReaderSummary: 'Select the triangle emblem matching all three geometric rules.',
     },
     environmentEffect: 'MOCK_SEAL_CALIBRATED',
-    validationRule: { type: 'EXACT_STRING', expected: 'SQUARE' },
+    validationRule: { type: 'EXACT_STRING', expected: 'TRIANGLE' },
   },
   {
     id: 'M03',
@@ -125,40 +125,40 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 3,
     category: 'WIRING',
-    title: 'Cross-Bus Signal Patch',
+    title: 'Auxiliary Power Matrix',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Deduce the exact cross-bus patch map from the four clues below and wire each input line (A1–A4) to its matching terminal (B1–B4).',
+      'Use the four wiring rules below to route each auxiliary line (L1–L4) into its exact matching port (P1–P4).',
     evidenceAssets: [
       {
         id: 'ev-m03-wire',
-        title: 'Cross-Bus Wiring Notes',
+        title: 'Auxiliary Wiring Notes',
         type: 'DIAGRAM',
         content:
-          '• Line A2 connects to Terminal B4.\n• Line A4 connects to the terminal whose number is HALF of Line A2’s terminal number.\n• Line A1 does NOT connect to Terminal B1.\n• Line A3 takes the final remaining terminal.',
+          '• Line L3 connects directly to Port P1.\n• Line L1 connects to the port whose number is 3× Line L3’s port number.\n• Line L4 does NOT connect to Port P2.\n• Line L2 takes the final remaining port.',
       },
     ],
     interactiveConfig: {
       sources: [
-        { id: 'A1', label: 'Line A1 (Telemetry)', symbol: 'circle' },
-        { id: 'A2', label: 'Line A2 (Main Bus)', symbol: 'triangle' },
-        { id: 'A3', label: 'Line A3 (Sync)', symbol: 'square' },
-        { id: 'A4', label: 'Line A4 (Backup)', symbol: 'star' },
+        { id: 'L1', label: 'Line L1 (Primary)', symbol: 'circle' },
+        { id: 'L2', label: 'Line L2 (Telemetry)', symbol: 'triangle' },
+        { id: 'L3', label: 'Line L3 (Ground)', symbol: 'square' },
+        { id: 'L4', label: 'Line L4 (Reserve)', symbol: 'star' },
       ],
       targets: [
-        { id: 'B1', label: 'Terminal B1' },
-        { id: 'B2', label: 'Terminal B2' },
-        { id: 'B3', label: 'Terminal B3' },
-        { id: 'B4', label: 'Terminal B4' },
+        { id: 'P1', label: 'Port P1' },
+        { id: 'P2', label: 'Port P2' },
+        { id: 'P3', label: 'Port P3' },
+        { id: 'P4', label: 'Port P4' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Wire Lines A1 through A4 to Terminals B1 through B4 using the four clues.',
+      screenReaderSummary: 'Wire Lines L1 through L4 to Ports P1 through P4 using the four clues.',
     },
     environmentEffect: 'MOCK_CONDUIT_ONLINE',
-    validationRule: { type: 'MAP_EXACT', expected: { A1: 'B3', A2: 'B4', A3: 'B1', A4: 'B2' } },
+    validationRule: { type: 'MAP_EXACT', expected: { L1: 'P3', L2: 'P2', L3: 'P1', L4: 'P4' } },
   },
   {
     id: 'M04',
@@ -167,30 +167,30 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 4,
     category: 'MATHEMATICS',
-    title: 'Harmonic Drift Sequence',
+    title: 'Pulse Frequency Escalation',
     difficulty: 'MEDIUM',
     estimatedSeconds: 40,
     instructions:
-      'Analyze how the difference between consecutive readings grows in the harmonic drift log, then enter the next value in the sequence.',
+      'Check how much the jump between consecutive readings increases at each step, then enter the 6th reading in the log.',
     evidenceAssets: [
       {
         id: 'ev-m04-seq',
-        title: 'Harmonic Drift Telemetry',
+        title: 'Pulse Escalation Log',
         type: 'LOG',
-        content: 'Reading 1: 6  |  Reading 2: 10  |  Reading 3: 16  |  Reading 4: 24  |  Reading 5: 34  |  Reading 6: ?',
+        content: 'Step 1: 5  |  Step 2: 8  |  Step 3: 14  |  Step 4: 23  |  Step 5: 35  |  Step 6: ?',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['6', '10', '16', '24', '34', '?'],
+      sequence: ['5', '8', '14', '23', '35', '?'],
       unit: 'kHz',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the next number in the sequence 6, 10, 16, 24, 34.',
+      screenReaderSummary: 'Find the next number in the sequence 5, 8, 14, 23, 35.',
     },
     environmentEffect: 'MOCK_ROTOR_CALIBRATED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 46 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 50 },
   },
   {
     id: 'M05',
@@ -199,16 +199,16 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 5,
     category: 'PYTHON_DEBUG',
-    title: 'Python Condition & Print Trace',
+    title: 'Python Threshold Branch Trace',
     difficulty: 'EASY',
     estimatedSeconds: 40,
     instructions:
-      'Trace the basic Python `if / else` snippet below and enter the exact integer printed. Resolving this station unlocks Bulkhead 01 and logs Mock Fragment I in your Evidence Journal!',
+      'Trace the Python `if / else` snippet below and enter the exact integer printed. Resolving this station unlocks Bulkhead 01 and logs Mock Fragment I in your Evidence Journal!',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
       objective: 'Enter the exact integer printed by this Python code.',
-      initialCode: 'score = 12\nif score > 10:\n    score = score + 5\nelse:\n    score = score - 2\nprint(score * 2)',
+      initialCode: 'power = 15\nif power >= 15:\n    power = power - 4\nelse:\n    power = power + 6\nprint(power * 3)',
       inputLabel: 'Printed Output',
       placeholder: 'Enter integer output',
     },
@@ -217,12 +217,12 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
       screenReaderSummary: 'Trace the Python if-else code and enter the printed integer.',
     },
     environmentEffect: 'MOCK_BULKHEAD_01_OPENED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 34 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 33 },
     evidenceReward: {
       itemKey: 'mock_frag_1',
-      title: 'Mock Protocol Fragment I — Value: 7',
+      title: 'Mock Protocol Fragment I — Value: 9',
       category: 'FRAGMENT',
-      content: 'Orientation Bay Key Fragment I = 7. Save this in your Evidence Journal for Station M20 (Mock Simulation Ring).',
+      content: 'Orientation Bay Key Fragment I = 9. Save this in your Evidence Journal for Station M20 (Mock Simulation Ring).',
     },
   },
 
@@ -236,34 +236,34 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 6,
     category: 'PHYSICS',
-    title: 'Kinetic Energy Calibration',
+    title: 'Gravitational Potential Lift Check',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Calculate the exact kinetic energy of the test shuttle gliding down the Diagnostics rail using the formula below.',
+      'Compute the exact gravitational potential energy gained when the Diagnostics crane raises a 6 kg core module by 7 meters.',
     evidenceAssets: [
       {
         id: 'ev-m06-formula',
         title: 'Mechanics Reference',
         type: 'FORMULA',
-        content: 'Kinetic Energy KE = 0.5 × m × v², where m is mass in kg and v is velocity in m/s.',
+        content: 'Potential Energy PE = m × g × h, where m is mass (kg), g = 10 m/s², and h is height (m).',
       },
     ],
     interactiveConfig: {
-      formulaDisplay: 'KE = 0.5 × m × v²',
+      formulaDisplay: 'PE = m × g × h',
       readings: [
-        { label: 'Shuttle Mass (m)', value: '4 kg' },
-        { label: 'Rail Velocity (v)', value: '5 m/s' },
+        { label: 'Module Mass (m)', value: '6 kg' },
+        { label: 'Gravity (g) / Lift Height (h)', value: '10 m/s² · 7 m' },
       ],
       unit: 'Joules',
-      inputLabel: 'Kinetic Energy (J)',
+      inputLabel: 'Potential Energy (J)',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Calculate kinetic energy for a 4 kg mass moving at 5 m/s.',
+      screenReaderSummary: 'Calculate potential energy for a 6 kg mass lifted 7 meters with g = 10 m/s^2.',
     },
     environmentEffect: 'MOCK_CIRCUIT_BALANCED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 50 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 420 },
   },
   {
     id: 'M07',
@@ -272,40 +272,40 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 7,
     category: 'TECHNICAL_DIAGNOSIS',
-    title: 'Thermal & Unit Cross-Check',
+    title: 'Sensor Unit Drift Audit',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Check the units carefully! Compare all four live telemetry values against the safe thresholds below and isolate the ONLY module operating outside limits.',
+      'Convert the units carefully! Compare all four live Diagnostics readings against the safe limits below and isolate the ONLY module operating outside tolerance.',
     evidenceAssets: [
       {
         id: 'ev-m07-limits',
         title: 'Diagnostics Safe Limits',
         type: 'MANUAL',
         content:
-          '• Bus Current: 2.0 A – 3.5 A (2000 – 3500 mA)\n• Coolant Pressure: 140 kPa – 180 kPa\n• Optical Laser Power: 0.40 W – 0.60 W (400 – 600 mW)\n• Core Fan Speed: 1800 – 2400 RPM',
+          '• Battery Voltage: 11.5 – 12.5 V (1 V = 1,000 mV)\n• Coolant Flow: 1.5 – 2.5 L/s (1 min = 60 s)\n• Gyro Tilt Error: < 0.50° (1° = 60 arcmin)\n• Thermal Draw: 200 – 400 W (1 kW = 1,000 W)',
       },
     ],
     interactiveConfig: {
       telemetry: [
-        { label: 'Bus Current', value: '2950 mA' },
-        { label: 'Coolant Pressure', value: '162 kPa' },
-        { label: 'Optical Laser Power', value: '720 mW' },
-        { label: 'Core Fan Speed', value: '2150 RPM' },
+        { label: 'Battery Voltage', value: '12,100 mV' },
+        { label: 'Coolant Flow Rate', value: '120 L/min' },
+        { label: 'Gyro Tilt Error', value: '42 arcmin' },
+        { label: 'Thermal Heater Draw', value: '0.32 kW' },
       ],
       modules: [
-        { id: 'BUS', label: 'Main Power Bus' },
-        { id: 'COOLANT', label: 'Coolant Pump' },
-        { id: 'LASER', label: 'Optical Laser Emitter' },
-        { id: 'FAN', label: 'Core Cooling Fan' },
+        { id: 'BATTERY', label: 'Battery Bus Module' },
+        { id: 'COOLANT', label: 'Coolant Flow Pump' },
+        { id: 'GYRO', label: 'Gyroscopic Stabilizer' },
+        { id: 'HEATER', label: 'Thermal Heater Core' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Convert units if needed and select the single module exceeding safe thresholds.',
+      screenReaderSummary: 'Convert units and select the single module exceeding safe thresholds.',
     },
     environmentEffect: 'MOCK_FAULT_ISOLATED',
-    validationRule: { type: 'EXACT_STRING', expected: 'LASER' },
+    validationRule: { type: 'EXACT_STRING', expected: 'GYRO' },
   },
   {
     id: 'M08',
@@ -314,38 +314,38 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 8,
     category: 'LOGIC',
-    title: 'Diagnostics Interlock Matrix',
+    title: 'Diagnostics Relay Interlock',
     difficulty: 'MEDIUM',
     estimatedSeconds: 55,
     instructions:
-      'Set Switches K1, K2, K3, and K4 ON or OFF so that all four safety interlock rules below are satisfied at the same time.',
+      'Set Switches S1, S2, S3, and S4 ON or OFF so that all four relay safety rules below are satisfied simultaneously.',
     evidenceAssets: [
       {
         id: 'ev-m08-logic',
-        title: 'Interlock Safety Rules',
+        title: 'Relay Interlock Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly TWO switches must be ON.\n2. Switch K2 MUST be ON.\n3. Switch K1 and Switch K3 must have the SAME state (both ON or both OFF).\n4. If Switch K1 is ON, then Switch K4 must be OFF.',
+          '1. Exactly TWO switches must be ON.\n2. Switch S3 MUST be ON.\n3. Switch S2 and Switch S4 must have the SAME state (both ON or both OFF).\n4. If Switch S2 is OFF, then Switch S1 MUST be ON.',
       },
     ],
     interactiveConfig: {
       mode: 'TOGGLE_SWITCHES',
-      ruleDescription: 'Find the unique ON/OFF combination for K1–K4 that satisfies all four rules.',
+      ruleDescription: 'Find the unique ON/OFF combination for S1–S4 that satisfies all four rules.',
       switches: [
-        { id: 'K1', label: 'Switch K1' },
-        { id: 'K2', label: 'Switch K2' },
-        { id: 'K3', label: 'Switch K3' },
-        { id: 'K4', label: 'Switch K4' },
+        { id: 'S1', label: 'Switch S1' },
+        { id: 'S2', label: 'Switch S2' },
+        { id: 'S3', label: 'Switch S3' },
+        { id: 'S4', label: 'Switch S4' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Set switches K1 through K4 to satisfy the four interlock rules.',
+      screenReaderSummary: 'Set switches S1 through S4 to satisfy all four interlock rules.',
     },
     environmentEffect: 'MOCK_INTERLOCKS_SYNCED',
     validationRule: {
       type: 'ANY_OF_MAPS',
-      expectedList: [{ K1: false, K2: true, K3: false, K4: true }],
+      expectedList: [{ S1: true, S2: false, S3: true, S4: false }],
     },
   },
   {
@@ -355,16 +355,16 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 9,
     category: 'MEMORY',
-    title: 'Hex-Pulse Pattern Recall',
+    title: 'Optical Pulse Sequence Recall',
     difficulty: 'MEDIUM',
     estimatedSeconds: 40,
     instructions:
-      'Observe the 6-symbol calibration flash carefully, then reproduce the exact sequence to lock the Diagnostics optical array.',
+      'Watch the 6-symbol Diagnostics flash carefully for 5 seconds, then click the symbols in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
-      displayDurationSec: 5.5,
+      displayDurationSec: 5.0,
       sequenceLength: 6,
-      previewSequence: ['TRIANGLE', 'STAR', 'CIRCLE', 'SQUARE', 'STAR', 'TRIANGLE'],
+      previewSequence: ['SQUARE', 'CIRCLE', 'TRIANGLE', 'STAR', 'CIRCLE', 'SQUARE'],
       palette: [
         { id: 'CIRCLE', label: 'Circle' },
         { id: 'STAR', label: 'Star' },
@@ -374,12 +374,12 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Memorize and repeat the 6-symbol optical sequence.',
+      screenReaderSummary: 'Memorize and repeat the 6-symbol optical pulse sequence.',
     },
     environmentEffect: 'MOCK_SCANNER_VERIFIED',
     validationRule: {
       type: 'ORDERED_LIST',
-      expected: ['TRIANGLE', 'STAR', 'CIRCLE', 'SQUARE', 'STAR', 'TRIANGLE'],
+      expected: ['SQUARE', 'CIRCLE', 'TRIANGLE', 'STAR', 'CIRCLE', 'SQUARE'],
     },
   },
   {
@@ -389,33 +389,33 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 10,
     category: 'PYTHON_DEBUG',
-    title: 'Basic Python Loop Patch',
+    title: 'Python Accumulator Operator Fix',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'The Python `for` loop below subtracts instead of adding! Fix the single arithmetic operator so `total` sums `1 + 2 + 3 + 4` and prints `10`. Resolving this unlocks Bulkhead 02 and logs Mock Fragment II!',
+      'The Python `for` loop below multiplies `total` by `k` (keeping it stuck at 0) instead of adding! Fix the operator so `total` sums `2 + 3 + 4 + 5 + 6` and prints `20`. Resolving this unlocks Bulkhead 02 and logs Mock Fragment II!',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
-      objective: 'Change `-` to `+` (or use `+=`) inside the loop so total adds `n`.',
-      initialCode: 'total = 0\nfor n in range(1, 5):\n    total = total - n\nprint(total)',
+      objective: 'Change `*` to `+` (or use `+=`) inside the loop so total adds `k`.',
+      initialCode: 'total = 0\nfor k in range(2, 7):\n    total = total * k\nprint(total)',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Fix the subtraction operator inside the Python for loop so it adds n.',
+      screenReaderSummary: 'Fix the multiplication operator inside the Python for loop so it adds k.',
     },
     environmentEffect: 'MOCK_BULKHEAD_02_OPENED',
     validationRule: {
       type: 'PYTHON_PATCH',
-      requiredPattern: 'total\\s*=\\s*total\\s*\\+\\s*n|total\\s*\\+=\\s*n',
-      forbiddenSubstrings: ['total - n'],
-      mustContainAll: ['for n in range(1, 5):', 'print(total)'],
+      requiredPattern: 'total\\s*=\\s*total\\s*\\+\\s*k|total\\s*\\+=\\s*k',
+      forbiddenSubstrings: ['total * k'],
+      mustContainAll: ['for k in range(2, 7):', 'print(total)'],
     },
     evidenceReward: {
       itemKey: 'mock_frag_2',
-      title: 'Mock Protocol Fragment II — Value: 43',
+      title: 'Mock Protocol Fragment II — Value: 58',
       category: 'FRAGMENT',
-      content: 'Diagnostics Wing Key Fragment II = 43. Save this in your Evidence Journal for Station M20 (Mock Simulation Ring).',
+      content: 'Diagnostics Wing Key Fragment II = 58. Save this in your Evidence Journal for Station M20 (Mock Simulation Ring).',
     },
   },
 
@@ -429,24 +429,24 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 11,
     category: 'MAZE',
-    title: 'Relay Conduit 6×6 Maze',
+    title: 'Quantum Conduit 6×6 Maze',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Route the diagnostic probe from Start (S) to Goal (G) through the 6×6 relay conduit grid without colliding with sealed walls (#).',
+      'Navigate the relay probe from Start (S) to Goal (G) through the 6×6 shielded quantum duct without crossing any solid wall (#).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
-      grid: ['S.#...', '#.#.#.', '....#.', '.####.', '..#...', '#####G'],
+      grid: ['S..#..', '##.#.#', '...#..', '.###.#', '.....#', '####.G'],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Navigate the 6x6 relay conduit maze from S to G.',
+      screenReaderSummary: 'Navigate the 6x6 quantum conduit maze from S to G.',
     },
     environmentEffect: 'MOCK_DUCT_CLEARED',
     validationRule: {
       type: 'MAZE_GRID',
-      grid: ['S.#...', '#.#.#.', '....#.', '.####.', '..#...', '#####G'],
+      grid: ['S..#..', '##.#.#', '...#..', '.###.#', '.....#', '####.G'],
     },
   },
   {
@@ -456,36 +456,36 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 12,
     category: 'DETECTIVE',
-    title: 'Relay Vault Keycard Timeline',
+    title: 'Vault Shift Checkout Audit',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Every technician must return their Relay Vault keycard within 15 minutes of checking it out. Calculate each operator’s elapsed time and identify the ONLY badge that broke the 15-minute rule.',
+      'Every engineer must return their Quantum Vault badge within 18 minutes of checkout. Compute each engineer’s elapsed time and identify the ONLY badge that broke the 18-minute cap.',
     evidenceAssets: [
       {
         id: 'ev-m12-log',
-        title: 'Relay Vault Keycard Log',
+        title: 'Quantum Vault Badge Log',
         type: 'LOG',
         content:
-          '11:00 · #R-08 (K. Nair) — Keycard Checkout\n11:06 · #R-14 (D. Mehta) — Keycard Checkout\n11:12 · #R-08 (K. Nair) — Keycard Returned\n11:15 · #R-19 (T. Roy) — Keycard Checkout\n11:20 · #R-25 (N. Rao) — Keycard Checkout\n11:24 · #R-14 (D. Mehta) — Keycard Returned\n11:28 · #R-19 (T. Roy) — Keycard Returned\n11:34 · #R-25 (N. Rao) — Keycard Returned',
+          '13:04 · #V-11 (P. Verma) — Badge Checkout\n13:09 · #V-22 (S. Jain) — Badge Checkout\n13:12 · #V-33 (R. Bose) — Badge Checkout\n13:18 · #V-44 (M. Das) — Badge Checkout\n13:19 · #V-11 (P. Verma) — Badge Returned\n13:26 · #V-22 (S. Jain) — Badge Returned\n13:33 · #V-33 (R. Bose) — Badge Returned\n13:34 · #V-44 (M. Das) — Badge Returned',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which operator held their Relay Vault keycard LONGER than 15 minutes?',
+      question: 'Which engineer kept their Quantum Vault badge LONGER than 18 minutes?',
       options: [
-        { id: 'R08', label: 'Badge #R-08 — K. Nair' },
-        { id: 'R14', label: 'Badge #R-14 — D. Mehta' },
-        { id: 'R19', label: 'Badge #R-19 — T. Roy' },
-        { id: 'R25', label: 'Badge #R-25 — N. Rao' },
+        { id: 'V11', label: 'Badge #V-11 — P. Verma' },
+        { id: 'V22', label: 'Badge #V-22 — S. Jain' },
+        { id: 'V33', label: 'Badge #V-33 — R. Bose' },
+        { id: 'V44', label: 'Badge #V-44 — M. Das' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Calculate checkout durations and pick the badge that exceeded 15 minutes.',
+      screenReaderSummary: 'Calculate checkout durations and select the badge exceeding 18 minutes.',
     },
     environmentEffect: 'MOCK_AUDIT_COMPLETE',
-    validationRule: { type: 'EXACT_STRING', expected: 'R14' },
+    validationRule: { type: 'EXACT_STRING', expected: 'V33' },
   },
   {
     id: 'M13',
@@ -494,25 +494,25 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 13,
     category: 'RHYTHM',
-    title: 'Quantum Pulse Sync',
+    title: 'Harmonic Carrier Pulse Sync',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Lock the relay frequency! Watch the 8-beat light pulse sequence, then press D, F, J, and K in rhythm to synchronize the quantum carrier.',
+      'Synchronize the vault transmitter! Watch the 8-beat light sequence, then press D, F, J, and K in rhythm to lock the carrier wave.',
     evidenceAssets: [],
     interactiveConfig: {
-      bpm: 94,
+      bpm: 96,
       allowSimultaneous: false,
-      pattern: [['D'], ['F'], ['K'], ['J'], ['D'], ['J'], ['F'], ['K']],
+      pattern: [['F'], ['D'], ['J'], ['K'], ['J'], ['D'], ['K'], ['F']],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Watch and repeat the 8-beat quantum pulse rhythm pattern.',
+      screenReaderSummary: 'Watch and repeat the 8-beat harmonic carrier rhythm pattern.',
     },
     environmentEffect: 'MOCK_RHYTHM_LOCKED',
     validationRule: {
       type: 'RHYTHM_PATTERN',
-      expectedBeats: [['D'], ['F'], ['K'], ['J'], ['D'], ['J'], ['F'], ['K']],
+      expectedBeats: [['F'], ['D'], ['J'], ['K'], ['J'], ['D'], ['K'], ['F']],
       minAccuracy: 0.7,
     },
   },
@@ -523,31 +523,31 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 14,
     category: 'MATHEMATICS',
-    title: 'Geometric Multiplier Series',
+    title: 'Relay Doubling + Offset Series',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Every stage amplifies the previous relay signal by the same constant multiplier. Fill in BOTH missing readings in the geometric sequence.',
+      'Each relay stage doubles the previous reading and adds 1 (`2n + 1`). Fill in BOTH missing readings in the amplifier series.',
     evidenceAssets: [
       {
         id: 'ev-m14-seq',
-        title: 'Amplifier Stage Readout',
+        title: 'Relay Amplifier Readout',
         type: 'LOG',
-        content: 'Stage 1: 2  |  Stage 2: 6  |  Stage 3: 18  |  Stage 4: ?  |  Stage 5: 162  |  Stage 6: ?',
+        content: 'Stage 1: 3  |  Stage 2: 7  |  Stage 3: 15  |  Stage 4: ?  |  Stage 5: 63  |  Stage 6: ?',
       },
     ],
     interactiveConfig: {
       mode: 'MULTI_BLANK',
       blankCount: 2,
-      sequence: ['2', '6', '18', '?', '162', '?'],
+      sequence: ['3', '7', '15', '?', '63', '?'],
       unit: 'mV',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Fill in the two missing numbers in the geometric sequence 2, 6, 18, ?, 162, ?.',
+      screenReaderSummary: 'Fill in the two missing numbers in the sequence 3, 7, 15, ?, 63, ?.',
     },
     environmentEffect: 'MOCK_AMPLIFIER_TUNED',
-    validationRule: { type: 'NUMBER_LIST', expected: [54, 486] },
+    validationRule: { type: 'NUMBER_LIST', expected: [31, 127] },
   },
   {
     id: 'M15',
@@ -556,30 +556,30 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 15,
     category: 'PYTHON_DEBUG',
-    title: 'Python List Index & Length Trace',
+    title: 'Python List Index & Difference Trace',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Remember that Python lists start at index `0`! Trace the two lines below and enter the exact integer printed. Resolving this unlocks Bulkhead 03 and records Mock Fragment III!',
+      'Remember that Python lists are 0-indexed! Evaluate the two lines below and enter the exact integer printed. Resolving this unlocks Bulkhead 03 and records Mock Fragment III!',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Enter the exact integer printed by `nums[1] + len(nums)`.',
-      initialCode: 'nums = [5, 10, 15, 20]\nprint(nums[1] + len(nums))',
+      objective: 'Enter the exact integer printed by `vals[2] - vals[0] + len(vals)`.',
+      initialCode: 'vals = [4, 9, 14, 19, 24]\nprint(vals[2] - vals[0] + len(vals))',
       inputLabel: 'Printed Output',
       placeholder: 'Enter integer output',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Evaluate nums[1] + len(nums) for [5, 10, 15, 20] and enter the output.',
+      screenReaderSummary: 'Evaluate vals[2] - vals[0] + len(vals) for [4, 9, 14, 19, 24].',
     },
     environmentEffect: 'MOCK_BULKHEAD_03_OPENED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 14 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 15 },
     evidenceReward: {
       itemKey: 'mock_frag_3',
-      title: 'Mock Protocol Fragment III — Value: 8',
+      title: 'Mock Protocol Fragment III — Value: 4',
       category: 'FRAGMENT',
-      content: 'Quantum Relay Vault Key Fragment III = 8. Combine with Fragments I and II at Station M20!',
+      content: 'Quantum Relay Vault Key Fragment III = 4. Combine with Fragments I and II at Station M20!',
     },
   },
 
@@ -593,40 +593,40 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 16,
     category: 'WIRING',
-    title: 'Core Phase Bus Re-Routing',
+    title: 'Core Conduit Phase Sync',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Re-route the four Simulation Core phase lines (P1–P4) into Channels C1–C4 using the deduction rules below.',
+      'Deduce the exact Simulation Core routing map from the four clues below and wire Lines Q1–Q4 into Terminals T1–T4.',
     evidenceAssets: [
       {
         id: 'ev-m16-wire',
-        title: 'Core Phase Routing Spec',
+        title: 'Core Conduit Routing Spec',
         type: 'DIAGRAM',
         content:
-          '• Phase P3 connects directly to Channel C1.\n• Phase P1 connects to an EVEN channel numbered higher than C2.\n• Phase P4 connects to the channel numbered 2 lower than Phase P1’s channel.\n• Phase P2 takes the remaining channel.',
+          '• Line Q2 connects directly to Terminal T1.\n• Line Q4 connects to an ODD-numbered terminal higher than T1.\n• Line Q1 connects to the highest-numbered terminal.\n• Line Q3 takes the remaining terminal.',
       },
     ],
     interactiveConfig: {
       sources: [
-        { id: 'P1', label: 'Phase P1 (Alpha)', symbol: 'circle' },
-        { id: 'P2', label: 'Phase P2 (Beta)', symbol: 'triangle' },
-        { id: 'P3', label: 'Phase P3 (Gamma)', symbol: 'square' },
-        { id: 'P4', label: 'Phase P4 (Delta)', symbol: 'star' },
+        { id: 'Q1', label: 'Line Q1 (Alpha)', symbol: 'circle' },
+        { id: 'Q2', label: 'Line Q2 (Beta)', symbol: 'triangle' },
+        { id: 'Q3', label: 'Line Q3 (Gamma)', symbol: 'square' },
+        { id: 'Q4', label: 'Line Q4 (Delta)', symbol: 'star' },
       ],
       targets: [
-        { id: 'C1', label: 'Channel C1' },
-        { id: 'C2', label: 'Channel C2' },
-        { id: 'C3', label: 'Channel C3' },
-        { id: 'C4', label: 'Channel C4' },
+        { id: 'T1', label: 'Terminal T1' },
+        { id: 'T2', label: 'Terminal T2' },
+        { id: 'T3', label: 'Terminal T3' },
+        { id: 'T4', label: 'Terminal T4' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Wire Phases P1 through P4 to Channels C1 through C4.',
+      screenReaderSummary: 'Wire Lines Q1 through Q4 to Terminals T1 through T4.',
     },
     environmentEffect: 'MOCK_CORE_BUS_ROUTED',
-    validationRule: { type: 'MAP_EXACT', expected: { P1: 'C4', P2: 'C3', P3: 'C1', P4: 'C2' } },
+    validationRule: { type: 'MAP_EXACT', expected: { Q1: 'T4', Q2: 'T1', Q3: 'T2', Q4: 'T3' } },
   },
   {
     id: 'M17',
@@ -635,35 +635,34 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 17,
     category: 'PHYSICS',
-    title: 'Core Electrical Energy Check',
+    title: 'Core Resistor Thermal Energy',
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'Compute the total electrical energy delivered to the Simulation Core coil during a 4-second ignition pulse.',
+      'Calculate the total thermal energy dissipated in the Simulation Core resistor during a 4-second charge pulse.',
     evidenceAssets: [
       {
         id: 'ev-m17-formula',
-        title: 'Electrical Energy Formula',
+        title: 'Joule Heating Formula',
         type: 'FORMULA',
-        content: 'Power P = V × I (Watts), and Energy E = P × t = V × I × t (Joules).',
+        content: 'Power P = I² × R (Watts), and Thermal Energy E = P × t = I² × R × t (Joules).',
       },
     ],
     interactiveConfig: {
-      formulaDisplay: 'E = V × I × t',
+      formulaDisplay: 'E = I² × R × t',
       readings: [
-        { label: 'Coil Voltage (V)', value: '12 V' },
-        { label: 'Coil Current (I)', value: '2.5 A' },
-        { label: 'Pulse Duration (t)', value: '4 s' },
+        { label: 'Core Current (I)', value: '3 A' },
+        { label: 'Resistor Load (R) / Time (t)', value: '5 Ω · 4 s' },
       ],
       unit: 'Joules',
-      inputLabel: 'Total Energy (J)',
+      inputLabel: 'Total Thermal Energy (J)',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Calculate total electrical energy E = 12 V * 2.5 A * 4 s.',
+      screenReaderSummary: 'Calculate thermal energy E = 3^2 * 5 * 4 Joules.',
     },
     environmentEffect: 'MOCK_CORE_COIL_CHARGED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 120 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 180 },
   },
   {
     id: 'M18',
@@ -672,37 +671,37 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 18,
     category: 'LOGIC',
-    title: 'Five-Stage Reactor Boot Order',
+    title: 'Five-Step Core Ignition Sequence',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Arrange all five Simulation Core startup stages from Step 1 to Step 5 so every safety ordering constraint holds.',
+      'Place all five Simulation Core ignition steps in order from Step 1 to Step 5 so every safety constraint below holds.',
     evidenceAssets: [
       {
         id: 'ev-m18-order',
-        title: 'Reactor Startup Sequence Rules',
+        title: 'Core Ignition Rules',
         type: 'MANUAL',
         content:
-          '• PURGE must run first (Step 1).\n• IGNITE must run last (Step 5).\n• COOL must run immediately BEFORE CHARGE.\n• ALIGN must run immediately AFTER CHARGE.',
+          '• VERIFY must run first (Step 1).\n• LAUNCH must run last (Step 5).\n• SYNC must run immediately AFTER PRIME.\n• LOCK must run immediately AFTER SYNC.',
       },
     ],
     interactiveConfig: {
       mode: 'SEQUENCE_ORDER',
       slotLabels: ['Step 1', 'Step 2', 'Step 3', 'Step 4', 'Step 5'],
       items: [
-        { id: 'ALIGN', label: 'ALIGN — Ring Mirror Lock' },
-        { id: 'PURGE', label: 'PURGE — Vent Chamber' },
-        { id: 'IGNITE', label: 'IGNITE — Core Activation' },
-        { id: 'CHARGE', label: 'CHARGE — Capacitor Fill' },
-        { id: 'COOL', label: 'COOL — Cryo Loop Prime' },
+        { id: 'LOCK', label: 'LOCK — Ring Phase Seal' },
+        { id: 'VERIFY', label: 'VERIFY — Safety Pre-Check' },
+        { id: 'LAUNCH', label: 'LAUNCH — Core Ignition' },
+        { id: 'SYNC', label: 'SYNC — Harmonic Lock' },
+        { id: 'PRIME', label: 'PRIME — Coolant Charge' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Order PURGE, COOL, CHARGE, ALIGN, and IGNITE from Step 1 to Step 5.',
+      screenReaderSummary: 'Order VERIFY, PRIME, SYNC, LOCK, and LAUNCH from Step 1 to Step 5.',
     },
     environmentEffect: 'MOCK_BOOT_ORDERED',
-    validationRule: { type: 'ORDERED_LIST', expected: ['PURGE', 'COOL', 'CHARGE', 'ALIGN', 'IGNITE'] },
+    validationRule: { type: 'ORDERED_LIST', expected: ['VERIFY', 'PRIME', 'SYNC', 'LOCK', 'LAUNCH'] },
   },
   {
     id: 'M19',
@@ -711,25 +710,25 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 19,
     category: 'PYTHON_DEBUG',
-    title: 'Python Even-Number Filter Sum',
+    title: 'Python Threshold Filter Sum',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Trace the basic Python loop below—it adds only the EVEN numbers (`x % 2 == 0`) from the list—and enter the final printed integer.',
+      'Trace the Python loop below — it adds ONLY the values strictly greater than 5 (`x > 5`) — and enter the exact integer printed.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
       objective: 'Enter the exact integer printed by the Python loop.',
-      initialCode: 'ans = 0\nfor x in [2, 5, 8, 3, 6]:\n    if x % 2 == 0:\n        ans = ans + x\nprint(ans)',
+      initialCode: 'total = 0\nfor x in [3, 8, 5, 10, 6]:\n    if x > 5:\n        total = total + x\nprint(total)',
       inputLabel: 'Printed Output',
       placeholder: 'Enter integer output',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Sum the even numbers in [2, 5, 8, 3, 6] and enter the printed result.',
+      screenReaderSummary: 'Sum all numbers strictly greater than 5 in [3, 8, 5, 10, 6].',
     },
     environmentEffect: 'MOCK_FILTER_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 16 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 24 },
   },
   {
     id: 'M20',
@@ -738,18 +737,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 20,
     category: 'LOCK_AND_KEY',
-    title: 'Mock Simulation Ring — Round 2 Ignition',
+    title: 'Mock Simulation Ring — Final Ignition',
     difficulty: 'MEDIUM',
     estimatedSeconds: 55,
     instructions:
-      'Final Round 2 Station! Open your Evidence Journal (top-right button or press J) and enter the three Mock Protocol Fragments you collected in Chambers 01, 02, and 03 to complete the 20-station Mock Arena.',
+      'Final Mock Station! Open your Evidence Journal (top-right button or press J) and enter the three Mock Protocol Fragments you collected in Chambers 01, 02, and 03 to complete the 20-station Mock Arena.',
     evidenceAssets: [
       {
         id: 'ev-m20-ring',
         title: 'Mock Ring Ignition Console',
         type: 'MANUAL',
         content:
-          'Enter your three collected Round 2 Mock Protocol Fragments:\n• Section 1: Mock Fragment I (Chamber 01)\n• Section 2: Mock Fragment II (Chamber 02)\n• Section 3: Mock Fragment III (Chamber 03)\n(Open your Evidence Journal in the top-right corner to view all saved fragments.)',
+          'Enter your three collected Mock Protocol Fragments:\n• Section 1: Mock Fragment I (Chamber 01)\n• Section 2: Mock Fragment II (Chamber 02)\n• Section 3: Mock Fragment III (Chamber 03)\n(Open your Evidence Journal in the top-right corner to view all saved fragments.)',
       },
     ],
     interactiveConfig: {
@@ -762,15 +761,15 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Enter the three Round 2 Mock Protocol Fragments from your Evidence Journal.',
+      screenReaderSummary: 'Enter the three Mock Protocol Fragments from your Evidence Journal.',
     },
     environmentEffect: 'MOCK_CHRONOSPHERE_ACTIVATED',
     validationRule: {
       type: 'FINAL_PROTOCOL_3_PART',
-      part1: '7',
-      part2: '43',
-      part3: '8',
-      combined: '7438',
+      part1: '9',
+      part2: '58',
+      part3: '4',
+      combined: '9584',
     },
   },
 ];
@@ -779,7 +778,7 @@ export const MOCK_CHALLENGE_BY_ID: Record<string, ServerChallengeDef> = Object.f
   MOCK_SERVER_CHALLENGES.map((c) => [c.id, c])
 );
 
-const MOCK_SHUFFLE_SALT = 'chronosphere-mock-arena-shuffle-v2';
+const MOCK_SHUFFLE_SALT = 'chronosphere-mock-arena-shuffle-v3';
 
 function createMockRng(studentId: number, obstacleNumber: number): () => number {
   const hash = crypto
@@ -854,4 +853,3 @@ export function getMockStudentSlotMapping(studentId: number): Map<string, string
   }
   return map;
 }
-

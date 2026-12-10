@@ -81,6 +81,8 @@ export async function resolveMockStudentSession(req: Request): Promise<
     .select({
       sessionId: mockSessions.id,
       sessionStatus: mockSessions.status,
+      sessionConnected: mockSessions.connected,
+      lastHeartbeatAt: mockSessions.lastHeartbeatAt,
       sessionExpiresAt: mockSessions.expiresAt,
       studentId: mockStudents.id,
       mockId: mockStudents.mockId,
@@ -106,10 +108,14 @@ export async function resolveMockStudentSession(req: Request): Promise<
     return { ok: false, reason: 'INVALID', message: 'Mock session revoked or deactivated.' };
   }
 
-  db.update(mockSessions)
-    .set({ lastHeartbeatAt: now, connected: true })
-    .where(eq(mockSessions.id, row.sessionId))
-    .catch(() => {});
+  // Throttle session heartbeat writes to at most once every 15s per student to avoid DB write storms
+  const lastHbMs = row.lastHeartbeatAt instanceof Date ? row.lastHeartbeatAt.getTime() : 0;
+  if (!row.sessionConnected || now.getTime() - lastHbMs >= 15_000) {
+    db.update(mockSessions)
+      .set({ lastHeartbeatAt: now, connected: true })
+      .where(eq(mockSessions.id, row.sessionId))
+      .catch(() => {});
+  }
 
   return {
     ok: true,

@@ -1,5 +1,13 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { AppErrorBoundary } from './components/shared/AppErrorBoundary.tsx';
+import { installGlobalErrorReporter } from './lib/errorReporter.ts';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+installGlobalErrorReporter();
+
+createRoot(document.getElementById('root')!).render(
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>
+);

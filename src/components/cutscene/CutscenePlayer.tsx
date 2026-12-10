@@ -11,15 +11,17 @@ import {
   type PersonalTimerTelemetry,
 } from '../student/SystemBatteryIndicator.tsx';
 
+import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
+
 const ART = {
-  LAB: '/src/assets/images/sector_lab_environment_1795774813947.jpg',
-  TITLE_LAB: '/src/assets/images/title_lab_backdrop_1795605244313.jpg',
-  ELEVATOR: '/src/assets/images/cutscene_elevator_shaft_1795780274618.jpg',
-  COMMS: '/src/assets/images/cutscene_comms_array_1795780275901.jpg',
-  ARCHIVES: '/src/assets/images/cutscene_research_archives_1795780278381.jpg',
-  TEMPORAL: '/src/assets/images/temporal_sector_chamber_1795774814711.jpg',
-  CHAMBER: '/src/assets/images/central_chronosphere_chamber_1795605247717.jpg',
-  MIRA: '/src/assets/images/dr_mira_sen_portrait_1795605246777.jpg',
+  LAB: IMAGE_ASSETS.sectorLabEnvironment,
+  TITLE_LAB: IMAGE_ASSETS.titleLabBackdrop,
+  ELEVATOR: IMAGE_ASSETS.cutsceneElevatorShaft,
+  COMMS: IMAGE_ASSETS.cutsceneCommsArray,
+  ARCHIVES: IMAGE_ASSETS.cutsceneResearchArchives,
+  TEMPORAL: IMAGE_ASSETS.temporalSectorChamber,
+  CHAMBER: IMAGE_ASSETS.centralChronosphereChamber,
+  MIRA: IMAGE_ASSETS.drMiraSenPortrait,
 };
 
 interface Props {
@@ -378,6 +380,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
   const bootstrap = useGameStore((s) => s.bootstrap);
   const startCutscene = useGameStore((s) => s.startCutscene);
   const completeCutscene = useGameStore((s) => s.completeCutscene);
+  const showToast = useGameStore((s) => s.showToast);
   const serverTimeOffsetMs = useGameStore((s) => s.serverTimeOffsetMs);
   const reducedMotion = useGameStore((s) => s.settings.reducedMotion);
 
@@ -394,6 +397,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
   const beatStartRef = useRef<number>(performance.now());
   const finalizingRef = useRef<boolean>(false);
+  const retryTimerRef = useRef<number | null>(null);
   const backdropImgRef = useRef<HTMLImageElement | null>(null);
 
   const beat = def.beats[Math.min(currentBeatIdx, def.beats.length - 1)];
@@ -419,6 +423,10 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
     return () => {
       soundEngine.stopSpeech();
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
     };
   }, [cutsceneId, startCutscene]);
 
@@ -590,11 +598,13 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     const finish = () => {
       completeCutscene(cutsceneId).then((result) => {
         if (!result.ok && !result.fatal) {
-          window.setTimeout(() => {
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
             completeCutscene(cutsceneId).then((retryRes) => {
               if (!retryRes.ok && !retryRes.fatal) {
                 finalizingRef.current = false;
                 setFinalizing(false);
+                showToast(retryRes.error || 'Could not sync cutscene completion — click OK to retry.');
               }
             });
           }, 1100);

@@ -399,6 +399,7 @@ async function applyInstantFinish(studentId: number, batchId: number) {
       completedChallenges: counts.completedCount,
       correctChallenges: counts.correctCount,
       incorrectChallenges: counts.incorrectCount,
+      minigameBonusPoints: prog.minigameBonusPoints ?? 0,
       completedObstacles: 20,
       completedChapters: 5,
       completedCutscenes: 6,
@@ -415,6 +416,7 @@ async function applyInstantFinish(studentId: number, batchId: number) {
         completedChallenges: counts.completedCount,
         correctChallenges: counts.correctCount,
         incorrectChallenges: counts.incorrectCount,
+        minigameBonusPoints: prog.minigameBonusPoints ?? 0,
         completedObstacles: 20,
         completedChapters: 5,
         completedCutscenes: 6,
@@ -460,40 +462,49 @@ async function applyTeleportChapter(studentId: number, batchId: number, targetCh
 }
 
 async function applyResetProgress(studentId: number, batchId: number) {
-  await Promise.all([
-    db.delete(challengeCompletions).where(eq(challengeCompletions.studentId, studentId)),
-    db.delete(obstacleCompletions).where(eq(obstacleCompletions.studentId, studentId)),
-    db.delete(chapterCompletions).where(eq(chapterCompletions.studentId, studentId)),
-    db.delete(cutsceneCheckpoints).where(eq(cutsceneCheckpoints.studentId, studentId)),
-    db.delete(evidenceInventory).where(eq(evidenceInventory.studentId, studentId)),
-    db.delete(attempts).where(eq(attempts.studentId, studentId)),
-    db.delete(competitionResults).where(eq(competitionResults.studentId, studentId)),
-  ]);
-
   const mapDef = WORLD_MAPS.SECTOR_1_ENGINEERING;
   await getOrCreateProgress(studentId, batchId);
-  await db
-    .update(playerProgress)
-    .set({
-      currentChapter: 1,
-      currentObstacle: 1,
-      currentSector: 'SECTOR_1_ENGINEERING',
-      posX: mapDef.spawnX,
-      posY: mapDef.spawnY,
-      discoveredRooms: [mapDef.rooms[0].id],
-      repairedMachinery: [],
-      unlockedPathways: [],
-      completedChallengesCount: 0,
-      correctChallengesCount: 0,
-      incorrectChallengesCount: 0,
-      incorrectSubmissionsCount: 0,
-      startedPlayingAt: null,
-      accumulatedElapsedMs: 0,
-      activeTimerStartedAt: null,
-      completedGameAt: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(playerProgress.studentId, studentId));
+  await db.transaction(async (tx) => {
+    await Promise.all([
+      tx.delete(challengeCompletions).where(eq(challengeCompletions.studentId, studentId)),
+      tx.delete(obstacleCompletions).where(eq(obstacleCompletions.studentId, studentId)),
+      tx.delete(chapterCompletions).where(eq(chapterCompletions.studentId, studentId)),
+      tx.delete(cutsceneCheckpoints).where(eq(cutsceneCheckpoints.studentId, studentId)),
+      tx.delete(evidenceInventory).where(eq(evidenceInventory.studentId, studentId)),
+      tx.delete(attempts).where(eq(attempts.studentId, studentId)),
+      tx.delete(competitionResults).where(eq(competitionResults.studentId, studentId)),
+    ]);
+
+    await tx
+      .update(playerProgress)
+      .set({
+        currentChapter: 1,
+        currentObstacle: 1,
+        currentSector: 'SECTOR_1_ENGINEERING',
+        posX: mapDef.spawnX,
+        posY: mapDef.spawnY,
+        discoveredRooms: [mapDef.rooms[0].id],
+        repairedMachinery: [],
+        unlockedPathways: [],
+        completedGateMinigames: [],
+        minigameBonusPoints: 0,
+        batteryBonusMs: 0,
+        completedChallengesCount: 0,
+        correctChallengesCount: 0,
+        incorrectChallengesCount: 0,
+        incorrectSubmissionsCount: 0,
+        proctorWarningsCount: 0,
+        proctorLocked: false,
+        proctorLockedAt: null,
+        proctorLastViolation: null,
+        startedPlayingAt: null,
+        accumulatedElapsedMs: 0,
+        activeTimerStartedAt: null,
+        completedGameAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(playerProgress.studentId, studentId));
+  });
 }
 
 /* ============================================================================
@@ -810,13 +821,17 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
           }
         : null,
       stationMatrix,
-      recentAttempts: attemptRows.map((a) => ({
-        id: a.id,
-        challengeId: a.challengeId,
-        title: CHALLENGE_BY_ID[a.challengeId]?.title || a.challengeId,
-        isCorrect: a.isCorrect,
-        createdAt: a.createdAt.toISOString(),
-      })),
+      recentAttempts: attemptRows.map((a) => {
+        const sourceId = slotMap.get(a.challengeId) || a.challengeId;
+        const contentDef = getChallengeByIdForSet(activeQuestionSet, sourceId) || CHALLENGE_BY_ID[sourceId];
+        return {
+          id: a.id,
+          challengeId: a.challengeId,
+          title: contentDef?.title || a.challengeId,
+          isCorrect: a.isCorrect,
+          createdAt: a.createdAt.toISOString(),
+        };
+      }),
     });
   } catch (err) {
     console.error('Student dossier error:', err);
@@ -2197,7 +2212,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         await db
           .update(sessions)
           .set({ status: 'EXPIRED', connected: false })
-          .where(and(eq(sessions.batchId, batch.id), ne(sessions.status, 'COMPLETED')));
+          .where(and(eq(sessions.batchId, batch.id), inArray(sessions.status, ['ACTIVE', 'WAITING'])));
       }
       const serialized = serializeBatch(updated);
       realtimeHub.broadcastBatchUpdate(batch.id, serialized);

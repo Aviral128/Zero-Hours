@@ -675,8 +675,12 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
   }
 
   /* ============================================================================
-   * 3. MANDATORY FULLSCREEN / MAXIMIZED WINDOW GATE (ENFORCED ACROSS ALL SCREENS)
+   * 3. MANDATORY FULLSCREEN / MAXIMIZED WINDOW GATE (ENFORCED UNTIL COMPLETION)
    * ========================================================================== */
+  if (screen === 'COMPLETED' || screen === 'EXPIRED') {
+    return null;
+  }
+
   const showWindowShrunkGate = !inFullscreen && fullscreenBlockedByEmbed && windowSizeState.shrunk;
   if ((!inFullscreen && !fullscreenBlockedByEmbed) || showWindowShrunkGate) {
     const isPreLogin = screen === 'TITLE' || screen === 'LOGIN';

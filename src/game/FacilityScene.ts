@@ -1915,6 +1915,7 @@ export class FacilityScene extends Phaser.Scene {
       this.spawnVfxBurst(x, y, 0xffffff, 12);
       this.spawnShockwave(x, y, 0x00ff9d, 150);
       this.time.delayedCall(90, () => {
+        if (!this.sys || !this.sys.isActive()) return;
         this.spawnShockwave(x, y, 0x00f0ff, 210);
       });
       this.cameras.main.shake(120, 0.0028);
@@ -1930,6 +1931,7 @@ export class FacilityScene extends Phaser.Scene {
       this.spawnVfxBurst(x, y, 0xff2a5f, 30);
       this.spawnShockwave(x, y, 0xff2a5f, 165);
       this.time.delayedCall(75, () => {
+        if (!this.sys || !this.sys.isActive()) return;
         this.spawnShockwave(x, y, 0xff8fa8, 110);
       });
       this.cameras.main.shake(210, 0.0055);
@@ -1941,6 +1943,7 @@ export class FacilityScene extends Phaser.Scene {
       this.spawnVfxBurst(x, y, 0x00ff9d, 22);
       this.spawnShockwave(x, y, 0x00f0ff, 195);
       this.time.delayedCall(100, () => {
+        if (!this.sys || !this.sys.isActive()) return;
         this.spawnShockwave(x, y, 0xffb800, 255);
       });
       this.cameras.main.shake(260, 0.006);

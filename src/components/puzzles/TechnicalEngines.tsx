@@ -48,9 +48,10 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
   const flashKey = useCallback((k: 'D' | 'F' | 'J' | 'K') => {
     soundEngine.playRhythmKey(k);
     setLitKeys((prev) => (prev.includes(k) ? prev : [...prev, k]));
-    window.setTimeout(() => {
+    const t = window.setTimeout(() => {
       setLitKeys((prev) => prev.filter((x) => x !== k));
     }, 180);
+    timersRef.current.push(t);
   }, []);
 
   const registerHit = useCallback(
@@ -71,6 +72,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
   );
 
   useEffect(() => {
+    if (disabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
       const key = e.key.toUpperCase();
@@ -81,7 +83,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [registerHit]);
+  }, [disabled, registerHit]);
 
   const startDemo = () => {
     clearTimers();
@@ -183,7 +185,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
         <div className="flex gap-2">
           <button
             type="button"
-            disabled={phase === 'DEMO' || phase === 'COUNTIN' || phase === 'RECORDING'}
+            disabled={disabled || phase === 'DEMO' || phase === 'COUNTIN' || phase === 'RECORDING'}
             onClick={startDemo}
             className="px-3.5 py-1.5 text-xs font-medium bg-[#101827] border border-slate-700 hover:border-[#35D9FF] rounded flex items-center gap-1.5 disabled:opacity-40"
           >
@@ -191,7 +193,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
           </button>
           <button
             type="button"
-            disabled={phase === 'DEMO' || phase === 'COUNTIN' || phase === 'RECORDING'}
+            disabled={disabled || phase === 'DEMO' || phase === 'COUNTIN' || phase === 'RECORDING'}
             onClick={startRecording}
             className="px-3.5 py-1.5 text-xs font-semibold bg-[#8B5CF6] text-white rounded hover:bg-[#9d74f8] disabled:opacity-40"
           >
@@ -255,8 +257,11 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
             <button
               key={key}
               type="button"
-              onMouseDown={() => registerHit(key)}
-              className={`h-20 rounded-lg border font-mono text-xl font-bold transition-all ${
+              onPointerDown={(e) => {
+                e.preventDefault();
+                registerHit(key);
+              }}
+              className={`h-20 rounded-lg border font-mono text-xl font-bold transition-all touch-none select-none ${
                 lit
                   ? 'bg-[#35D9FF] border-[#35D9FF] text-[#070A12] scale-[0.98]'
                   : 'bg-[#101827] border-slate-700 text-[#E5F1FF] hover:border-[#35D9FF]/60'

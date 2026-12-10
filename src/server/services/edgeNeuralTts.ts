@@ -350,7 +350,7 @@ async function synthesizeOnce(text: string, opts: EdgeSynthOptions): Promise<Buf
       if (res.statusCode === 403 && typeof serverDate === 'string') {
         const parsedMs = Date.parse(serverDate);
         if (!Number.isNaN(parsedMs)) {
-          clockSkewSeconds += (parsedMs - Date.now()) / 1000;
+          clockSkewSeconds = (parsedMs - Date.now()) / 1000;
         }
       }
       const err = new Error(`Edge Neural TTS handshake failed with HTTP ${res.statusCode}`) as Error & {

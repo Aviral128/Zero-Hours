@@ -638,9 +638,9 @@ export function MockOperatorXRayModal({
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F829C] mr-1">Quick Presets:</span>
                   {[
                     { sev: 'INFO' as const, label: 'Invigilator Coming', text: 'Stay seated — an invigilator is coming over to assist your mock workstation.' },
-                    { sev: 'ALERT' as const, label: 'Final 5 Min', text: 'Mock Round 2 Notice: Final stretch! Complete your remaining stations up to M20.' },
+                    { sev: 'ALERT' as const, label: 'Final 5 Min', text: 'Mock Arena Notice: Final stretch! Complete your remaining stations up to M20.' },
                     { sev: 'OVERRIDE' as const, label: 'Stations Synced', text: 'Admin synced your Mock Arena station records. Continue your practice run.' },
-                    { sev: 'ECHO_GLITCH' as const, label: 'ECHO Taunt', text: 'ECHO SIMULATION OVERRIDE: Round 2 difficulty spike active. Prove your readiness.' },
+                    { sev: 'ECHO_GLITCH' as const, label: 'ECHO Taunt', text: 'ECHO SIMULATION OVERRIDE: Mock Arena difficulty spike active. Prove your readiness.' },
                   ].map((preset) => (
                     <button
                       key={preset.label}

@@ -254,25 +254,25 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           notes:
-            '• Line K1 connects to Port 2.\n• Line K3 connects to an even-numbered port higher than Line K1’s port.\n• Line K2 connects to Port 1.\n• Line K4 connects to the remaining odd-numbered port.',
+            '• Line K3 connects to a socket number exactly DOUBLE Line K1’s socket number.\n• Line K1 connects to an even-numbered socket.\n• Line K2 connects to an odd-numbered socket lower than Line K4’s socket.\n• Every line connects to a different socket.',
           srcLabels: ['Line K1 (Primary)', 'Line K2 (Sensor)', 'Line K3 (Logic)', 'Line K4 (Ground)'],
           expected: { A: 'S2', B: 'S1', C: 'S4', D: 'S3' },
         },
         {
           notes:
-            '• Conduit M1 connects to Socket 4.\n• Conduit M4 connects to Socket 1.\n• Conduit M2 connects to an odd-numbered socket higher than Conduit M4’s socket.\n• Conduit M3 connects to the remaining socket.',
+            '• Conduit M1 connects to a socket number exactly DOUBLE Conduit M3’s socket number.\n• Conduit M3 connects to an even-numbered socket.\n• Conduit M2 connects to an odd-numbered socket higher than Conduit M4’s socket.\n• Every conduit connects to a different socket.',
           srcLabels: ['Conduit M1 (Primary)', 'Conduit M2 (Sensor)', 'Conduit M3 (Logic)', 'Conduit M4 (Ground)'],
           expected: { A: 'S4', B: 'S3', C: 'S2', D: 'S1' },
         },
         {
           notes:
-            '• Bus P1 connects to Socket 1.\n• Bus P3 connects to Socket 3.\n• Bus P4 connects to the highest-numbered socket.\n• Bus P2 connects to the remaining even-numbered socket.',
+            '• Bus P4 connects to a socket number exactly DOUBLE Bus P2’s socket number.\n• Bus P2 connects to an even-numbered socket.\n• Bus P3 connects to an odd-numbered socket higher than Bus P1’s socket.\n• Every bus connects to a different socket.',
           srcLabels: ['Bus P1 (Primary)', 'Bus P2 (Sensor)', 'Bus P3 (Logic)', 'Bus P4 (Ground)'],
           expected: { A: 'S1', B: 'S2', C: 'S3', D: 'S4' },
         },
         {
           notes:
-            '• Lead V2 connects to Socket 2.\n• Lead V1 connects to Socket 4.\n• Lead V4 connects to Socket 3.\n• Lead V3 connects to the lowest-numbered socket.',
+            '• Lead V1 connects to a socket number exactly DOUBLE Lead V2’s socket number.\n• Lead V2 connects to an even-numbered socket.\n• Lead V4 connects to an odd-numbered socket higher than Lead V3’s socket.\n• Every lead connects to a different socket.',
           srcLabels: ['Lead V1 (Primary)', 'Lead V2 (Sensor)', 'Lead V3 (Logic)', 'Lead V4 (Ground)'],
           expected: { A: 'S4', B: 'S2', C: 'S1', D: 'S3' },
         },
@@ -289,10 +289,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q04': {
       // Differences grow by +d each step: a1, a1+d, a1+3d, a1+6d, a1+10d, a1+15d
       const configs = [
-        { seq: [6, 12, 24, 42, 66], ans: 96 }, // +6,+12,+18,+24,+30
-        { seq: [3, 7, 15, 27, 43], ans: 63 }, // +4,+8,+12,+16,+20
-        { seq: [5, 12, 26, 47, 75], ans: 110 }, // +7,+14,+21,+28,+35
-        { seq: [8, 14, 26, 44, 68], ans: 98 }, // +6,+12,+18,+24,+30
+        { seq: [9, 17, 33, 57, 89], ans: 129 }, // +8,+16,+24,+32,+40
+        { seq: [6, 15, 33, 60, 96], ans: 141 }, // +9,+18,+27,+36,+45
+        { seq: [11, 18, 32, 53, 81], ans: 116 }, // +7,+14,+21,+28,+35
+        { seq: [13, 21, 37, 61, 93], ans: 133 }, // +8,+16,+24,+32,+40
       ][v];
       setEvidenceContent(
         def,
@@ -364,14 +364,14 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q07': {
       const cases = [
-        { I: 5, r1: 7, r2: 11, ans: 90 },
-        { I: 3, r1: 8, r2: 14, ans: 66 },
-        { I: 6, r1: 5, r2: 9, ans: 84 },
-        { I: 4, r1: 11, r2: 13, ans: 96 },
+        { I: 6, r1: 5, r2: 7, r3: 6, ans: 108 },
+        { I: 4, r1: 6, r2: 9, r3: 8, ans: 92 },
+        { I: 7, r1: 3, r2: 5, r3: 6, ans: 98 },
+        { I: 5, r1: 8, r2: 6, r3: 9, ans: 115 },
       ][v];
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
         { label: 'Series Current (I)', value: `${cases.I} A` },
-        { label: 'Ballast R1 / R2', value: `${cases.r1} Ω + ${cases.r2} Ω` },
+        { label: 'Ballast R1 / R2 / R3', value: `${cases.r1} Ω + ${cases.r2} Ω + ${cases.r3} Ω` },
       ];
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
@@ -430,17 +430,17 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Breaker A and Breaker D must have the SAME state.\n3. Breaker B and Breaker C must both be OFF if Breaker D is ON.\n4. Breaker A must be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Breaker A and Breaker D must have the SAME state.\n3. Breaker B and Breaker C must have the SAME state.\n4. If Breaker B is ON, then Breaker A must also be ON.',
           expected: { A: true, B: false, C: false, D: true },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Breaker A must be OFF.\n3. Breaker D must be OFF.\n4. Both remaining breakers must be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Exactly ONE of Breaker A or Breaker C must be ON (never both).\n3. If Breaker A is ON, then Breaker B and Breaker D must BOTH be OFF.\n4. Breaker D can only be ON if Breaker A is ON.',
           expected: { A: false, B: true, C: true, D: false },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Breaker A and Breaker B must BOTH be OFF.\n3. Both remaining switches stay energized.',
+            '1. Exactly TWO switches must be ON.\n2. Breaker C and Breaker D must have the SAME state.\n3. Breaker A and Breaker B must have the SAME state.\n4. If Breaker A is ON, then Breaker C must also be ON.',
           expected: { A: false, B: false, C: true, D: true },
         },
       ][v];
@@ -452,10 +452,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q10': {
       // Recurrence a_{n+1} = 2*a_n + c
       const cases = [
-        { seq: [2, 5, 11, 23, 47], ans: 95 },
-        { seq: [4, 9, 19, 39, 79], ans: 159 },
-        { seq: [2, 6, 14, 30, 62], ans: 126 },
-        { seq: [5, 12, 26, 54, 110], ans: 222 },
+        { seq: [3, 9, 21, 45, 93], ans: 189 },
+        { seq: [4, 11, 25, 53, 109], ans: 221 },
+        { seq: [2, 9, 23, 51, 107], ans: 219 },
+        { seq: [5, 14, 32, 68, 140], ans: 284 },
       ][v];
       setEvidenceContent(def, 0, `Bank Readings (kJ): ${cases.seq.join(' → ')} → [?]`);
       (def.interactiveConfig as { sequence: string[] }).sequence = [...cases.seq.map(String), '?'];
@@ -522,12 +522,12 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q14': {
       const cases = [
-        { v1: 'x', a: 8, v2: 'y', b: 9, ans: 17 },
-        { v1: 'p', a: 6, v2: 'q', b: 13, ans: 19 },
-        { v1: 'm', a: 11, v2: 'n', b: 14, ans: 25 },
-        { v1: 'c', a: 9, v2: 'd', b: 12, ans: 21 },
+        { v1: 'x', a: 7, v2: 'y', b: 8, ans: 22 },
+        { v1: 'p', a: 9, v2: 'q', b: 6, ans: 24 },
+        { v1: 'm', a: 8, v2: 'n', b: 11, ans: 27 },
+        { v1: 'c', a: 11, v2: 'd', b: 7, ans: 29 },
       ][v];
-      (def.interactiveConfig as { initialCode: string }).initialCode = `${cases.v1} = ${cases.a}\n${cases.v2} = ${cases.b}\nprint(${cases.v1} + ${cases.v2})`;
+      (def.interactiveConfig as { initialCode: string }).initialCode = `${cases.v1} = ${cases.a}\n${cases.v2} = ${cases.b}\nprint(${cases.v1} * 2 + ${cases.v2})`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
@@ -583,23 +583,23 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Phase U connects to Terminal 1.\n• Brake Sense connects to the highest-numbered terminal.\n• Phase W connects to an even-numbered terminal lower than Brake Sense.\n• Phase V connects to the remaining odd-numbered terminal.',
+            '• Phase U connects to the lowest-numbered terminal.\n• Brake Sense connects to a terminal number exactly DOUBLE Phase W’s terminal number.\n• Phase W connects to an even-numbered terminal.\n• Phase V connects to the remaining odd-numbered terminal.',
           expected: { U: 'T1', V: 'T3', W: 'T2', BRK: 'T4' },
         },
         {
           rules:
-            '• Brake Sense connects to Terminal 1.\n• Phase V connects to Terminal 4.\n• Phase U connects to Terminal 2.\n• Phase W connects to the remaining odd-numbered terminal.',
+            '• Brake Sense connects to the lowest-numbered terminal.\n• Phase V connects to a terminal number exactly DOUBLE Phase U’s terminal number.\n• Phase U connects to an even-numbered terminal.\n• Phase W connects to the remaining terminal.',
           expected: { U: 'T2', V: 'T4', W: 'T3', BRK: 'T1' },
         },
         {
           rules:
-            '• Phase V connects to Terminal 1.\n• Phase U connects to Terminal 3.\n• Phase W connects to the highest-numbered terminal.\n• Brake Sense connects to Terminal 2.',
+            '• Phase V connects to the lowest-numbered terminal.\n• Phase W connects to a terminal number exactly DOUBLE Brake Sense’s terminal number.\n• Brake Sense connects to an even-numbered terminal.\n• Phase U connects to the remaining odd-numbered terminal.',
           expected: { U: 'T3', V: 'T1', W: 'T4', BRK: 'T2' },
         },
         {
           rules:
-            '• Phase W connects to Terminal 2.\n• Brake Sense connects to Terminal 4.\n• Phase U connects to Terminal 1.\n• Phase V connects to Terminal 3.',
-          expected: { U: 'T1', V: 'T3', W: 'T2', BRK: 'T4' },
+            '• Phase U connects to a terminal number exactly DOUBLE Phase W’s terminal number.\n• Phase W connects to an even-numbered terminal.\n• Brake Sense connects to an odd-numbered terminal higher than Phase V’s terminal.\n• Every phase connects to a distinct terminal.',
+          expected: { U: 'T4', V: 'T1', W: 'T2', BRK: 'T3' },
         },
       ][v];
       setEvidenceContent(def, 0, variants.rules);
@@ -609,10 +609,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q18': {
       const cases = [
-        { fa: 190, ff: 40, mg: '30,000 g', ans: 5 },
-        { fa: 175, ff: 55, mg: '20,000 g', ans: 6 },
-        { fa: 210, ff: 60, mg: '50,000 g', ans: 3 },
-        { fa: 260, ff: 50, mg: '30,000 g', ans: 7 },
+        { fa: 235, ff: 55, mg: '30,000 g', ans: 6 },
+        { fa: 215, ff: 35, mg: '20,000 g', ans: 9 },
+        { fa: 270, ff: 70, mg: '40,000 g', ans: 5 },
+        { fa: 305, ff: 65, mg: '30,000 g', ans: 8 },
       ][v];
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
         { label: 'Applied / Friction Force', value: `${cases.fa} N / ${cases.ff} N` },
@@ -648,25 +648,25 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       // Tied to Set's Protocol Fragment I (meta.protocolFragments.part1)
       const p1 = meta.protocolFragments.part1;
       const cases = [
-        // Set 2: p1='5' -> d1=3 (even ints between 1 and 8: 2,4,6), d2=5, d3=5 (150N/30kg), d4=d1+d2=8 -> '3558'
+        // Set 2: p1='5' -> d1=3, d2=5, d3=6 (180N/30kg), d4=d1+d2=8 -> '3568'
         {
-          clues: `• Digit 1: Count of even integers strictly between 1 and 8.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 190 N lift and 40 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
-          expected: '3558',
+          clues: `• Digit 1: Count of even integers strictly between 1 and 8.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 235 N lift and 55 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          expected: '3568',
         },
-        // Set 3: p1='7' -> d1=2 (even ints between 1 and 6: 2,4), d2=7, d3=6 (120N/20kg), d4=d1+d2=9 -> '2769'
+        // Set 3: p1='7' -> d1=2, d2=7, d3=9 (180N/20kg), d4=d1+d2=9 -> '2799'
         {
-          clues: `• Digit 1: Count of even integers strictly between 1 and 6.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 20 kg counterweight under 175 N lift and 55 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
-          expected: '2769',
+          clues: `• Digit 1: Count of even integers strictly between 1 and 6.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 20 kg counterweight under 215 N lift and 35 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          expected: '2799',
         },
-        // Set 4: p1='4' -> d1=5 (odd ints strictly between 0 and 10: 1,3,5,7,9), d2=4, d3=3 (150N/50kg), d4=d1+d2=9 -> '5439'
+        // Set 4: p1='4' -> d1=5, d2=4, d3=5 (200N/40kg), d4=d1+d2=9 -> '5459'
         {
-          clues: `• Digit 1: Count of odd integers strictly between 0 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 50 kg counterweight under 210 N lift and 60 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
-          expected: '5439',
+          clues: `• Digit 1: Count of odd integers strictly between 0 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 40 kg counterweight under 270 N lift and 70 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          expected: '5459',
         },
-        // Set 5: p1='8' -> d1=1 (even ints strictly between 1 and 4: 2), d2=8, d3=7 (210N/30kg), d4=d1+d2=9 -> '1879'
+        // Set 5: p1='8' -> d1=1, d2=8, d3=8 (240N/30kg), d4=d1+d2=9 -> '1889'
         {
-          clues: `• Digit 1: Count of even integers strictly between 1 and 4.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 260 N lift and 50 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
-          expected: '1879',
+          clues: `• Digit 1: Count of even integers strictly between 1 and 4.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 305 N lift and 65 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          expected: '1889',
         },
       ][v];
       setEvidenceContent(def, 0, cases.clues);
@@ -749,12 +749,12 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     }
 
     case 'Q24': {
-      // a_{n+1} = 2*a_n + 1 or +3
+      // a_{n+1} = 2*a_n + c
       const cases = [
-        { seq: [4, 9, 19, 39, 79], ans: 159 },
-        { seq: [6, 13, 27, 55, 111], ans: 223 },
-        { seq: [3, 9, 21, 45, 93], ans: 189 },
-        { seq: [7, 15, 31, 63, 127], ans: 255 },
+        { seq: [5, 13, 29, 61, 125], ans: 253 },
+        { seq: [3, 11, 27, 59, 123], ans: 251 },
+        { seq: [6, 15, 33, 69, 141], ans: 285 },
+        { seq: [7, 18, 40, 84, 172], ans: 348 },
       ][v];
       setEvidenceContent(def, 0, `Hops (kHz): ${cases.seq.join(' → ')} → [?]`);
       (def.interactiveConfig as { sequence: string[] }).sequence = [...cases.seq.map(String), '?'];
@@ -764,12 +764,12 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q25': {
       const cases = [
-        { arr: [4, 6, 7], ans: 17 },
-        { arr: [3, 8, 9], ans: 20 },
-        { arr: [5, 7, 11], ans: 23 },
-        { arr: [6, 9, 12], ans: 27 },
+        { arr: [4, 6, 7, 5], ans: 26 },
+        { arr: [3, 8, 9, 4], ans: 28 },
+        { arr: [5, 7, 11, 3], ans: 30 },
+        { arr: [6, 9, 12, 5], ans: 36 },
       ][v];
-      (def.interactiveConfig as { initialCode: string }).initialCode = `packets = [${cases.arr.join(', ')}]\nprint(sum(packets))`;
+      (def.interactiveConfig as { initialCode: string }).initialCode = `packets = [${cases.arr.join(', ')}]\nprint(sum(packets) + len(packets))`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
@@ -795,22 +795,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• North Dish connects to High Band (Port A).\n• South Dish connects to Deep Band (Port D).\n• West Dish connects to Mid Band (Port B).\n• East Dish uses the remaining port.',
+            '• Neither North Dish nor West Dish connects to Port C or Port D.\n• West Dish connects to the Mid Band port.\n• East Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
           expected: { N: 'PA', E: 'PC', S: 'PD', W: 'PB' },
         },
         {
           rules:
-            '• East Dish connects to Deep Band (Port D).\n• West Dish connects to High Band (Port A).\n• North Dish connects to Mid Band (Port B).\n• South Dish uses the remaining port.',
+            '• Neither North Dish nor West Dish connects to Port C or Port D.\n• North Dish connects to the Mid Band port.\n• South Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
           expected: { N: 'PB', E: 'PD', S: 'PC', W: 'PA' },
         },
         {
           rules:
-            '• South Dish connects to Mid Band (Port B).\n• North Dish connects to Sync Band (Port C).\n• East Dish connects to High Band (Port A).\n• West Dish uses the remaining port.',
+            '• Neither East Dish nor South Dish connects to Port C or Port D.\n• South Dish connects to the Mid Band port.\n• North Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
           expected: { N: 'PC', E: 'PA', S: 'PB', W: 'PD' },
         },
         {
           rules:
-            '• West Dish connects to Deep Band (Port D).\n• South Dish connects to Sync Band (Port C).\n• North Dish connects to High Band (Port A).\n• East Dish uses the remaining port.',
+            '• Neither North Dish nor East Dish connects to Port C or Port D.\n• East Dish connects to the Mid Band port.\n• South Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
           expected: { N: 'PA', E: 'PB', S: 'PC', W: 'PD' },
         },
       ][v];
@@ -833,10 +833,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q29': {
       const cases = [
-        { vel: '0.36 km/s', freq: '12 Hz', ans: 30 },
-        { vel: '0.45 km/s', freq: '18 Hz', ans: 25 },
-        { vel: '0.64 km/s', freq: '16 Hz', ans: 40 },
-        { vel: '0.36 km/s', freq: '20 Hz', ans: 18 },
+        { vel: '0.63 km/s', freq: '18 Hz', ans: 35 },
+        { vel: '0.54 km/s', freq: '12 Hz', ans: 45 },
+        { vel: '0.72 km/s', freq: '18 Hz', ans: 40 },
+        { vel: '0.64 km/s', freq: '20 Hz', ans: 32 },
       ][v];
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
         { label: 'Wave Velocity (v)', value: cases.vel },
@@ -905,10 +905,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q32': {
       // Geometric progressions with 2 blanks
       const cases = [
-        { seq: ['3', '9', '27', '?', '243', '?'], ans: [81, 729] },
-        { seq: ['5', '10', '20', '?', '80', '?'], ans: [40, 160] },
+        { seq: ['4', '12', '36', '?', '324', '?'], ans: [108, 972] },
+        { seq: ['5', '15', '45', '?', '405', '?'], ans: [135, 1215] },
         { seq: ['3', '12', '48', '?', '768', '?'], ans: [192, 3072] },
-        { seq: ['4', '8', '16', '?', '64', '?'], ans: [32, 128] },
+        { seq: ['6', '18', '54', '?', '486', '?'], ans: [162, 1458] },
       ][v];
       setEvidenceContent(
         def,
@@ -929,17 +929,17 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly ONE of P1 or P2 must be ON.\n2. Exactly ONE of P3 or P4 must be ON.\n3. P2 must be OFF.\n4. P4 must be OFF.',
+            '1. Exactly ONE of P1 or P2 must be ON.\n2. Exactly ONE of P3 or P4 must be ON.\n3. If P2 is ON, then P3 and P4 must BOTH be OFF.\n4. If P1 is ON, then P4 must be OFF.',
           expected: { P1: true, P2: false, P3: true, P4: false },
         },
         {
           rules:
-            '1. Exactly ONE of P1 or P2 must be ON.\n2. Exactly ONE of P3 or P4 must be ON.\n3. P1 must be OFF.\n4. P3 must be OFF.',
+            '1. Exactly ONE of P1 or P2 must be ON.\n2. Exactly ONE of P3 or P4 must be ON.\n3. If P1 is ON, then P3 and P4 must BOTH be OFF.\n4. If P2 is ON, then P3 must be OFF.',
           expected: { P1: false, P2: true, P3: false, P4: true },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. P1 and P2 must BOTH be ON.\n3. P3 and P4 must BOTH be OFF.',
+            '1. Exactly TWO switches must be ON.\n2. P1 and P2 must have the SAME state.\n3. P3 and P4 must have the SAME state.\n4. If P3 is ON, then P1 must also be ON.',
           expected: { P1: true, P2: true, P3: false, P4: false },
         },
       ][v];
@@ -1039,10 +1039,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q38': {
       // Every weight set has an exact 50/50 partition!
       const sets = [
-        [3, 5, 7, 9, 10], // sum 34 -> 17 vs 17 (10+7 = 9+5+3)
-        [2, 6, 8, 10, 14], // sum 40 -> 20 vs 20 (14+6 = 10+8+2)
-        [5, 6, 9, 11, 13], // sum 44 -> 22 vs 22 (13+9 = 11+6+5)
-        [4, 7, 9, 12, 14], // sum 46 -> 23 vs 23 (14+9 = 12+7+4)
+        [5, 8, 11, 13, 15], // sum 52 -> 26 vs 26 (15+11 = 13+8+5)
+        [6, 9, 11, 12, 14], // sum 52 -> 26 vs 26 (14+12 = 11+9+6)
+        [7, 8, 12, 13, 16], // sum 56 -> 28 vs 28 (16+12 = 13+8+7)
+        [6, 9, 13, 15, 17], // sum 60 -> 30 vs 30 (17+13 = 15+9+6)
       ][v];
       def.instructions = `Dr. Mira Sen’s safe uses a weight lock so only a careful thinker can open it. Place ALL FIVE weights (${sets.join(', ')}) onto the LEFT and RIGHT pans so both sides match.`;
       (def.interactiveConfig as { weights: number[] }).weights = sets;
@@ -1052,13 +1052,13 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q39': {
       const words = [
-        { word: 'SECTOR', ans: 6 },
-        { word: 'TEMPORAL', ans: 8 },
-        { word: 'ARCHIVE', ans: 7 },
-        { word: 'ZERO_HOUR', ans: 9 },
+        { word: 'SECTOR', add: 3, ans: 15 },
+        { word: 'TEMPORAL', add: 1, ans: 17 },
+        { word: 'ARCHIVE', add: 5, ans: 19 },
+        { word: 'ZERO_HOUR', add: 3, ans: 21 },
       ][v];
-      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `code = "${words.word}"\nprint(len(code))`;
-      (def.interactiveConfig as { objective: string }).objective = `Count the number of characters returned by len(code) and enter the printed integer.`;
+      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `code = "${words.word}"\nprint(len(code) * 2 + ${words.add})`;
+      (def.interactiveConfig as { objective: string }).objective = `Find the length of code, apply the arithmetic, and enter the printed integer.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: words.ans };
       return def;
     }
@@ -1300,12 +1300,12 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     }
 
     case 'Q49': {
-      // a_{n+1} = 2*a_n + 2
+      // a_{n+1} = 2*a_n + c
       const cases = [
-        { seq: [2, 6, 14, 30, 62], ans: 126 },
-        { seq: [3, 8, 18, 38, 78], ans: 158 },
-        { seq: [5, 12, 26, 54, 110], ans: 222 },
-        { seq: [2, 7, 17, 37, 77], ans: 157 },
+        { seq: [3, 11, 27, 59, 123], ans: 251 },
+        { seq: [4, 13, 31, 67, 139], ans: 283 },
+        { seq: [2, 10, 26, 58, 122], ans: 250 },
+        { seq: [5, 16, 38, 82, 170], ans: 346 },
       ][v];
       setEvidenceContent(def, 0, `Dossier IDs: ${cases.seq.join(' → ')} → [?]`);
       (def.interactiveConfig as { sequence: string[] }).sequence = [...cases.seq.map(String), '?'];
@@ -1317,22 +1317,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• The shortest wavelength fiber connects to Reader 1.\n• The longest wavelength fiber connects to Reader 4.\n• The 530nm fiber connects to Reader 3.\n• Every reader receives one unique fiber.',
+            '• The shortest wavelength fiber connects to the lowest-numbered reader.\n• The longest wavelength fiber connects to the highest-numbered reader.\n• The 530nm fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
           expected: { BLUE: 'RD1', GREEN: 'RD3', AMBER: 'RD2', IR: 'RD4' },
         },
         {
           rules:
-            '• The 780nm fiber connects to Reader 1.\n• The 450nm fiber connects to Reader 4.\n• The 620nm fiber connects to Reader 3.\n• Every reader receives one unique fiber.',
+            '• The longest wavelength fiber connects to the lowest-numbered reader.\n• The shortest wavelength fiber connects to the highest-numbered reader.\n• The 620nm fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
           expected: { BLUE: 'RD4', GREEN: 'RD2', AMBER: 'RD3', IR: 'RD1' },
         },
         {
           rules:
-            '• The 530nm fiber connects to Reader 1.\n• The 620nm fiber connects to Reader 4.\n• The 450nm fiber connects to Reader 3.\n• Every reader receives one unique fiber.',
+            '• The 530nm fiber connects to the lowest-numbered reader.\n• The 620nm fiber connects to the highest-numbered reader.\n• The shortest wavelength fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
           expected: { BLUE: 'RD3', GREEN: 'RD1', AMBER: 'RD4', IR: 'RD2' },
         },
         {
           rules:
-            '• The 620nm fiber connects to Reader 2.\n• The 780nm fiber connects to Reader 4.\n• The 530nm fiber connects to Reader 1.\n• Every reader receives one unique fiber.',
+            '• The longest wavelength fiber connects to the highest-numbered reader.\n• The 620nm fiber connects to the remaining even-numbered reader.\n• The shortest wavelength fiber connects to an odd-numbered reader higher than the 530nm fiber’s reader.\n• Every reader receives one unique fiber.',
           expected: { BLUE: 'RD3', GREEN: 'RD1', AMBER: 'RD2', IR: 'RD4' },
         },
       ][v];
@@ -1387,22 +1387,23 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q52': {
       const cases = [
-        { arr: [5, 10, 15, 20, 25], ans: 5 },
-        { arr: [12, 24, 36, 48, 60, 72], ans: 6 },
-        { arr: [7, 14, 21], ans: 3 },
-        { arr: [2, 4, 6, 8, 10, 12, 14], ans: 7 },
+        { arr: [5, 10, 15, 20, 25, 30], expr: 'len(sensors) * 3 - 2', ans: 16 },
+        { arr: [12, 24, 36, 48], expr: 'len(sensors) * 3 + 2', ans: 14 },
+        { arr: [7, 14, 21, 28, 35, 42, 49], expr: 'len(sensors) * 3 - 4', ans: 17 },
+        { arr: [2, 4, 6, 8, 10, 12, 14, 16], expr: 'len(sensors) * 2 + 3', ans: 19 },
       ][v];
-      (def.interactiveConfig as { initialCode: string }).initialCode = `sensors = [${cases.arr.join(', ')}]\nprint(len(sensors))`;
+      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `sensors = [${cases.arr.join(', ')}]\nprint(${cases.expr})`;
+      (def.interactiveConfig as { objective: string }).objective = `Compute ${cases.expr} and enter the printed integer.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
 
     case 'Q53': {
       const cases = [
-        { m: 10, kmh: 36, ans: 500 }, // 10 m/s -> 0.5*10*100 = 500
-        { m: 8, kmh: 27, ans: 225 }, // 7.5 m/s -> 0.5*8*56.25 = 225
-        { m: 16, kmh: 18, ans: 200 }, // 5 m/s -> 0.5*16*25 = 200
-        { m: 6, kmh: 36, ans: 300 }, // 10 m/s -> 0.5*6*100 = 300
+        { m: 12, kmh: 54, ans: 1350 }, // 15 m/s -> 0.5*12*225 = 1350
+        { m: 16, kmh: 27, ans: 450 }, // 7.5 m/s -> 0.5*16*56.25 = 450
+        { m: 10, kmh: 72, ans: 2000 }, // 20 m/s -> 0.5*10*400 = 2000
+        { m: 14, kmh: 36, ans: 700 }, // 10 m/s -> 0.5*14*100 = 700
       ][v];
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
         { label: 'Sled Mass (m)', value: `${cases.m} kg` },
@@ -1416,22 +1417,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Trunk Core connects to Port 1.\n• Trunk Index connects to Port 4.\n• Trunk Mirror connects to Port 3.\n• Trunk Backup connects to Port 2.',
+            '• Trunk Index connects to a port number exactly DOUBLE Trunk Backup’s port number.\n• Trunk Backup connects to an even-numbered port.\n• Trunk Mirror connects to an odd-numbered port higher than Trunk Core’s port.\n• Every trunk uses a unique bridge port.',
           expected: { CORE: 'P1', INDEX: 'P4', BACKUP: 'P2', MIRROR: 'P3' },
         },
         {
           rules:
-            '• Trunk Index connects to Port 2.\n• Trunk Backup connects to Port 1.\n• Trunk Core connects to Port 4.\n• Trunk Mirror connects to Port 3.',
+            '• Trunk Core connects to a port number exactly DOUBLE Trunk Index’s port number.\n• Trunk Index connects to an even-numbered port.\n• Trunk Mirror connects to an odd-numbered port higher than Trunk Backup’s port.\n• Every trunk uses a unique bridge port.',
           expected: { CORE: 'P4', INDEX: 'P2', BACKUP: 'P1', MIRROR: 'P3' },
         },
         {
           rules:
-            '• Trunk Mirror connects to Port 1.\n• Trunk Core connects to Port 2.\n• Trunk Backup connects to Port 3.\n• Trunk Index connects to Port 4.',
+            '• Trunk Index connects to a port number exactly DOUBLE Trunk Core’s port number.\n• Trunk Core connects to an even-numbered port.\n• Trunk Backup connects to an odd-numbered port higher than Trunk Mirror’s port.\n• Every trunk uses a unique bridge port.',
           expected: { CORE: 'P2', INDEX: 'P4', BACKUP: 'P3', MIRROR: 'P1' },
         },
         {
           rules:
-            '• Trunk Backup connects to Port 3.\n• Trunk Mirror connects to Port 4.\n• Trunk Index connects to Port 2.\n• Trunk Core connects to Port 1.',
+            '• Trunk Mirror connects to a port number exactly DOUBLE Trunk Index’s port number.\n• Trunk Index connects to an even-numbered port.\n• Trunk Backup connects to an odd-numbered port higher than Trunk Core’s port.\n• Every trunk uses a unique bridge port.',
           expected: { CORE: 'P1', INDEX: 'P2', BACKUP: 'P3', MIRROR: 'P4' },
         },
       ][v];
@@ -1449,17 +1450,17 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must have the SAME state.\n3. Gate Y and Gate W must have the SAME state.\n4. Gate Y must be OFF.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must have the SAME state.\n3. Gate Y and Gate W must have the SAME state.\n4. If Gate Y is ON, then Gate X must also be ON.',
           expected: { X: true, Y: false, Z: true, W: false },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate Y and Gate W must BOTH be ON.\n3. Gate X and Gate Z must BOTH be OFF.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must have the SAME state.\n3. Gate Y and Gate W must have the SAME state.\n4. If Gate X is ON, then Gate Y must also be ON.',
           expected: { X: false, Y: true, Z: false, W: true },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate W must BOTH be ON.\n3. Gate Y and Gate Z must BOTH be OFF.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate W must have the SAME state.\n3. Gate Y and Gate Z must have the SAME state.\n4. If Gate Z is ON, then Gate W must also be ON.',
           expected: { X: true, Y: false, Z: false, W: true },
         },
       ][v];
@@ -1504,22 +1505,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q58': {
       const cases = [
-        { arr: [5, 9, 8], ans: 13 },
-        { arr: [7, 3, 11], ans: 18 },
-        { arr: [6, 12, 9], ans: 15 },
-        { arr: [8, 4, 13], ans: 21 },
+        { arr: [5, 9, 8, 12], ans: 16 },
+        { arr: [7, 11, 3, 14], ans: 18 },
+        { arr: [6, 12, 9, 15], ans: 21 },
+        { arr: [8, 13, 4, 19], ans: 24 },
       ][v];
-      (def.interactiveConfig as { initialCode: string }).initialCode = `nums = [${cases.arr.join(', ')}]\nprint(nums[0] + nums[2])`;
+      (def.interactiveConfig as { initialCode: string }).initialCode = `nums = [${cases.arr.join(', ')}]\nprint(nums[1] + nums[3] - nums[0])`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
 
     case 'Q59': {
       const grids = [
-        ['S..#.', '##.#.', '...#.', '.###.', '....G'],
-        ['S....', '####.', '.....', '.####', '....G'],
-        ['S.#..', '.#..#', '....#', '###..', '...#G'],
-        ['S..##', '##..#', '..#..', '.##.#', '....G'],
+        ['S..#..', '##.#.#', '...#.#', '.###.#', '.....#', '####.G'],
+        ['S....#', '####.#', '.....#', '.####.', '....#.', '###..G'],
+        ['S.#...', '.##.#.', '....#.', '###.#.', '....#.', '.###.G'],
+        ['S..##.', '##..#.', '..#.#.', '.##...', '....#.', '###..G'],
       ][v];
       (def.interactiveConfig as { grid: string[] }).grid = grids;
       def.validationRule = { type: 'MAZE_GRID', grid: grids };
@@ -1545,7 +1546,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           note:
-            'NOTE PZ-03 (02:14):\n"Dr. Sen intentionally partitioned TEMI’s answer cache to keep Phase One 100% fair with zero hints for every operator."',
+            'NOTE PZ-03 (02:14):\n"Dr. Sen intentionally partitioned TEMI’s answer cache to keep Project Zero 100% fair with zero hints for every operator."',
           expected: 'FAIRNESS',
         },
       ][v];
@@ -1591,10 +1592,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q63': {
       // Differences double each step: +d, +2d, +4d, +8d, +16d
       const cases = [
-        { seq: ['2', '5', '11', '23', '?', '?'], ans: [47, 95] }, // +3,+6,+12,+24,+48
-        { seq: ['4', '6', '10', '18', '?', '?'], ans: [34, 66] }, // +2,+4,+8,+16,+32
-        { seq: ['5', '8', '14', '26', '?', '?'], ans: [50, 98] }, // +3,+6,+12,+24,+48
-        { seq: ['1', '5', '13', '29', '?', '?'], ans: [61, 125] }, // +4,+8,+16,+32,+64
+        { seq: ['5', '9', '17', '33', '?', '?'], ans: [65, 129] }, // +4,+8,+16,+32,+64
+        { seq: ['2', '7', '17', '37', '?', '?'], ans: [77, 157] }, // +5,+10,+20,+40,+80
+        { seq: ['6', '10', '18', '34', '?', '?'], ans: [66, 130] }, // +4,+8,+16,+32,+64
+        { seq: ['3', '9', '21', '45', '?', '?'], ans: [93, 189] }, // +6,+12,+24,+48,+96
       ][v];
       setEvidenceContent(def, 0, `Readings: ${cases.seq.slice(0, 4).join(' → ')} → [?] → [?]`);
       (def.interactiveConfig as { sequence: string[] }).sequence = cases.seq;
@@ -1607,7 +1608,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { l1: 3, t1: 5, l2: 27, ans: 15 },
         { l1: 2, t1: 6, l2: 18, ans: 18 },
         { l1: 5, t1: 3, l2: 45, ans: 9 },
-        { l1: 4, t1: 3, l2: 64, ans: 12 },
+        { l1: 4, t1: 5, l2: 64, ans: 20 },
       ][v];
       def.instructions = `To steady Sector 04’s master clock, TEMI extended the room’s pendulum from ${cases.l1} m to ${cases.l2} m. Using the scaling law below, find its new swing time T2 (in seconds).`;
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
@@ -1620,12 +1621,12 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q65': {
       const cases = [
-        { fn: 'triple', mult: 3, arg: 6, ans: 18 },
-        { fn: 'double', mult: 2, arg: 11, ans: 22 },
-        { fn: 'quad', mult: 4, arg: 7, ans: 28 },
-        { fn: 'triple', mult: 3, arg: 9, ans: 27 },
+        { fn: 'scale', body: 'x * 3 + 2', arg: 6, ans: 20 },
+        { fn: 'shift', body: 'x * 2 + 5', arg: 11, ans: 27 },
+        { fn: 'amp', body: 'x * 4 - 3', arg: 7, ans: 25 },
+        { fn: 'pulse', body: 'x * 3 + 4', arg: 9, ans: 31 },
       ][v];
-      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `def ${cases.fn}(x):\n    return x * ${cases.mult}\n\nprint(${cases.fn}(${cases.arg}))`;
+      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `def ${cases.fn}(x):\n    return ${cases.body}\n\nprint(${cases.fn}(${cases.arg}))`;
       (def.interactiveConfig as { objective: string }).objective = `Trace ${cases.fn}(${cases.arg}) and enter the printed integer.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
@@ -1734,10 +1735,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q69': {
       // Fibonacci-like additive sequences: a_n = a_{n-1} + a_{n-2}
       const cases = [
-        { seq: [3, 4, 7, 11, 18, 29], ans: 47 },
-        { seq: [1, 4, 5, 9, 14, 23], ans: 37 },
-        { seq: [2, 5, 7, 12, 19, 31], ans: 50 },
-        { seq: [3, 5, 8, 13, 21, 34], ans: 55 },
+        { seq: [4, 7, 11, 18, 29, 47], ans: 76 },
+        { seq: [5, 6, 11, 17, 28, 45], ans: 73 },
+        { seq: [4, 9, 13, 22, 35, 57], ans: 92 },
+        { seq: [6, 7, 13, 20, 33, 53], ans: 86 },
       ][v];
       setEvidenceContent(def, 0, `Harmonics (Hz): ${cases.seq.join(' → ')} → [?]`);
       (def.interactiveConfig as { sequence: string[] }).sequence = [...cases.seq.map(String), '?'];
@@ -1807,23 +1808,23 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Flux North connects to Anchor 1.\n• Flux East connects to Anchor 2.\n• Flux South connects to Anchor 3.\n• Flux West connects to Anchor 4.',
+            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux North connects to Anchor 1.\n• Flux East connects to an even-numbered anchor lower than Flux West’s anchor.',
           expected: { FN: 'A1', FS: 'A3', FE: 'A2', FW: 'A4' },
         },
         {
           rules:
-            '• Flux East connects to Anchor 1.\n• Flux North connects to Anchor 2.\n• Flux West connects to Anchor 3.\n• Flux South connects to Anchor 4.',
+            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux East connects to Anchor 1.\n• Flux North connects to an even-numbered anchor lower than Flux South’s anchor.',
           expected: { FN: 'A2', FS: 'A4', FE: 'A1', FW: 'A3' },
         },
         {
           rules:
-            '• Flux South connects to Anchor 1.\n• Flux West connects to Anchor 2.\n• Flux North connects to Anchor 3.\n• Flux East connects to Anchor 4.',
+            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux South connects to Anchor 1.\n• Flux West connects to an even-numbered anchor lower than Flux East’s anchor.',
           expected: { FN: 'A3', FS: 'A1', FE: 'A4', FW: 'A2' },
         },
         {
           rules:
-            '• Flux West connects to Anchor 4.\n• Flux North connects to Anchor 1.\n• Flux South connects to Anchor 3.\n• Flux East connects to Anchor 2.',
-          expected: { FN: 'A1', FS: 'A3', FE: 'A2', FW: 'A4' },
+            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux East connects to Anchor 1.\n• Flux South connects to an even-numbered anchor lower than Flux North’s anchor.',
+          expected: { FN: 'A4', FS: 'A2', FE: 'A1', FW: 'A3' },
         },
       ][v];
       setEvidenceContent(def, 0, variants.rules);
@@ -1833,10 +1834,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q75': {
       const cases = [
-        { V: 30, R: 10, ans: 90 },
-        { V: 36, R: 12, ans: 108 },
-        { V: 20, R: 5, ans: 80 },
-        { V: 28, R: 7, ans: 112 },
+        { V: 42, R: 7, ans: 252 },
+        { V: 48, R: 12, ans: 192 },
+        { V: 30, R: 6, ans: 150 },
+        { V: 45, R: 9, ans: 225 },
       ][v];
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
         { label: 'Coil Voltage (V)', value: `${cases.V} V` },
@@ -1927,29 +1928,16 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     }
 
     case 'Q77': {
-      const sets = [
-        [4, 6, 8, 12, 16], // 46 -> 23? no sum=46 -> 16+7? Wait check: 4+6+8+12+16=46 -> 16+6=22, 16+8=24! Not 23!
-        // Let's use ONLY verified equal-sum partitions:
-        [3, 7, 9, 11, 14], // sum 44 -> 22 vs 22 (14+8? no: 11+7+4? no: 11+11! Wait: 14+3+? = 17, 11+9=20, 14+7=21... Let's compute!)
-      ];
-      void sets;
-      const verifiedSets = [
-        [4, 8, 10, 12, 14], // sum 48 -> 24 vs 24 (14+10 = 24; 12+8+4 = 24)
-        [3, 5, 8, 10, 12], // sum 38 -> 19 vs 19 (11? no: 12+7? no: 10+9? Wait: 12+5+2? Let's verify exact sums!)
-        [6, 7, 9, 12, 14], // sum 48 -> 24 vs 24 (12+12? 14+10? Wait: 14+7+3? NO! Let's write mathematically exact!)
-        [5, 7, 10, 12, 16], // sum 50 -> 25 vs 25 (16+9? no: 12+8+5? NO!)
-      ];
-      void verifiedSets;
-      // Exact mathematically verified partitions (a + b = c + d + e):
-      // 1) [4, 8, 10, 12, 14]: 14 + 10 = 24; 12 + 8 + 4 = 24 ✓
-      // 2) [3, 6, 9, 11, 13]:  13 + 8? no 13 + 9 = 22? 11+6+3=20. Try [3, 6, 8, 11, 12]: 12 + 8 = 20; 11 + 6 + 3 = 20 ✓
-      // 3) [5, 8, 11, 13, 15]: 15 + 11 = 26; 13 + 8 + 5 = 26 ✓
-      // 4) [4, 7, 10, 13, 14]: 14 + 10 = 24; 13 + 7 + 4 = 24 ✓
+      // Exact mathematically verified equal-sum partitions (a + b = c + d + e):
+      // 1) [6, 8, 13, 15, 16]: 16 + 13 = 29; 15 + 8 + 6 = 29
+      // 2) [5, 9, 11, 13, 16]: 16 + 11 = 27; 13 + 9 + 5 = 27
+      // 3) [8, 9, 13, 14, 18]: 18 + 13 = 31; 14 + 9 + 8 = 31
+      // 4) [6, 11, 14, 15, 18]: 18 + 14 = 32; 15 + 11 + 6 = 32
       const exactSets = [
-        [4, 8, 10, 12, 14],
-        [3, 6, 8, 11, 12],
-        [5, 8, 11, 13, 15],
-        [4, 7, 10, 13, 14],
+        [6, 8, 13, 15, 16],
+        [5, 9, 11, 13, 16],
+        [8, 9, 13, 14, 18],
+        [6, 11, 14, 15, 18],
       ][v];
       def.instructions = `A gravity gate blocks the passage to Sector 05. Place ALL FIVE weights (${exactSets.join(', ')}) onto the LEFT and RIGHT pans so both sides match.`;
       (def.interactiveConfig as { weights: number[] }).weights = exactSets;
@@ -1987,13 +1975,14 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q79': {
       const cases = [
-        { arr: [4, 6, 8], ans: 18 },
-        { arr: [2, 7, 9], ans: 18 },
-        { arr: [5, 6, 10], ans: 21 },
-        { arr: [3, 8, 11], ans: 22 },
+        { arr: [4, 7, 3, 9], limit: 5, ans: 16 },
+        { arr: [2, 8, 5, 11], limit: 4, ans: 24 },
+        { arr: [6, 3, 9, 7], limit: 5, ans: 22 },
+        { arr: [5, 10, 8, 12], limit: 6, ans: 30 },
       ][v];
-      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `total = 0\nfor n in [${cases.arr.join(', ')}]:\n    total = total + n\nprint(total)`;
-      (def.interactiveConfig as { objective: string }).objective = `Add each number in [${cases.arr.join(', ')}] and enter the printed total.`;
+      def.instructions = `This short Python loop adds ONLY the numbers strictly greater than ${cases.limit} to \`total\`. Read the code carefully and enter the final number printed.`;
+      (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `total = 0\nfor n in [${cases.arr.join(', ')}]:\n    if n > ${cases.limit}:\n        total = total + n\nprint(total)`;
+      (def.interactiveConfig as { objective: string }).objective = `Add only the numbers greater than ${cases.limit} in [${cases.arr.join(', ')}] and enter the printed total.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
@@ -2011,7 +2000,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        `PKT-A · RING-04 · MASK=OFF · VAL=29\nPKT-B · RING-02 · MASK=ON  · VAL=18\nPKT-C · RING-04 · MASK=ON  · VAL=${String(a).padStart(2, '0')}\nPKT-D · RING-04 · MASK=ON  · VAL=${String(b).padStart(2, '0')}\nPKT-E · RING-01 · MASK=ON  · VAL=14\n\nRule: Sum the VAL numbers of ONLY the packets belonging to RING-04 that have MASK=ON.`
+        `PKT-A · RING-04 · MASK=OFF · VAL=29\nPKT-B · RING-02 · MASK=ON  · VAL=18\nPKT-C · RING-04 · MASK=ON  · VAL=${String(a).padStart(2, '0')}\nPKT-D · RING-04 · MASK=ON  · VAL=${String(b).padStart(2, '0')}\nPKT-E · RING-01 · MASK=ON  · VAL=14\nPKT-F · RING-04 · MASK=OFF · VAL=09\n\nRule: Sum the VAL numbers of ONLY the packets belonging to RING-04 that have MASK=ON.`
       );
       def.validationRule = { type: 'EXACT_NUMBER', expected: p2 };
       if (def.evidenceReward) {
@@ -2065,10 +2054,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q83': {
       const cases = [
-        { P: 500, t: 10, effPct: 75, effDec: '0.75', ans: 3750 },
-        { P: 600, t: 8, effPct: 70, effDec: '0.70', ans: 3360 },
-        { P: 400, t: 15, effPct: 85, effDec: '0.85', ans: 5100 },
-        { P: 550, t: 12, effPct: 60, effDec: '0.60', ans: 3960 },
+        { P: 720, t: 15, effPct: 75, effDec: '0.75', ans: 8100 },
+        { P: 640, t: 12, effPct: 75, effDec: '0.75', ans: 5760 },
+        { P: 550, t: 16, effPct: 85, effDec: '0.85', ans: 7480 },
+        { P: 750, t: 14, effPct: 60, effDec: '0.60', ans: 6300 },
       ][v];
       setEvidenceContent(def, 0, `Total Energy = Power × Time. Useful Energy = Total Energy × ${cases.effDec}.`);
       (def.interactiveConfig as { formulaDisplay: string; readings: Array<{ label: string; value: string }> }).formulaDisplay =
@@ -2084,10 +2073,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     case 'Q84': {
       // n^2 + c
       const cases = [
-        { seq: [6, 11, 18, 27, 38], ans: 51 }, // n^2 + 2 (n=2..7)
-        { seq: [7, 12, 19, 28, 39], ans: 52 }, // n^2 + 3
-        { seq: [10, 17, 26, 37, 50], ans: 65 }, // n^2 + 1 (n=3..8)
-        { seq: [8, 13, 20, 29, 40], ans: 53 }, // n^2 + 4
+        { seq: [11, 18, 27, 38, 51], ans: 66 }, // n^2 + 2 (n=3..8)
+        { seq: [14, 21, 30, 41, 54], ans: 69 }, // n^2 + 5 (n=3..8)
+        { seq: [20, 29, 40, 53, 68], ans: 85 }, // n^2 + 4 (n=4..9)
+        { seq: [14, 23, 34, 47, 62], ans: 79 }, // n^2 - 2 (n=4..9)
       ][v];
       setEvidenceContent(def, 0, `Values (kHz): ${cases.seq.join(' → ')} → [?]`);
       (def.interactiveConfig as { sequence: string[] }).sequence = [...cases.seq.map(String), '?'];
@@ -2099,22 +2088,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Cryo Feed connects to Injector A.\n• Phase Ground connects to Injector B.\n• Magnetic Lock connects to Injector C.\n• Plasma Seed connects to Injector D.',
+            '• Cryo Feed connects to the first injector alphabetically (Injector A).\n• Plasma Seed connects to a higher letter than Magnetic Lock.\n• Magnetic Lock connects to a higher letter than Phase Ground.\n• Every injector receives one unique feed wire.',
           expected: { CRYO: 'INJ_A', PLASMA: 'INJ_D', MAG: 'INJ_C', GND: 'INJ_B' },
         },
         {
           rules:
-            '• Plasma Seed connects to Injector A.\n• Cryo Feed connects to Injector C.\n• Magnetic Lock connects to Injector D.\n• Phase Ground connects to Injector B.',
+            '• Plasma Seed connects to the first injector alphabetically (Injector A).\n• Magnetic Lock connects to a higher letter than Cryo Feed.\n• Cryo Feed connects to a higher letter than Phase Ground.\n• Every injector receives one unique feed wire.',
           expected: { CRYO: 'INJ_C', PLASMA: 'INJ_A', MAG: 'INJ_D', GND: 'INJ_B' },
         },
         {
           rules:
-            '• Phase Ground connects to Injector A.\n• Magnetic Lock connects to Injector B.\n• Plasma Seed connects to Injector C.\n• Cryo Feed connects to Injector D.',
+            '• Phase Ground connects to the first injector alphabetically (Injector A).\n• Cryo Feed connects to a higher letter than Plasma Seed.\n• Plasma Seed connects to a higher letter than Magnetic Lock.\n• Every injector receives one unique feed wire.',
           expected: { CRYO: 'INJ_D', PLASMA: 'INJ_C', MAG: 'INJ_B', GND: 'INJ_A' },
         },
         {
           rules:
-            '• Magnetic Lock connects to Injector B.\n• Plasma Seed connects to Injector A.\n• Cryo Feed connects to Injector D.\n• Phase Ground connects to Injector C.',
+            '• Plasma Seed connects to the first injector alphabetically (Injector A).\n• Cryo Feed connects to a higher letter than Phase Ground.\n• Phase Ground connects to a higher letter than Magnetic Lock.\n• Every injector receives one unique feed wire.',
           expected: { CRYO: 'INJ_D', PLASMA: 'INJ_A', MAG: 'INJ_B', GND: 'INJ_C' },
         },
       ][v];
@@ -2142,7 +2131,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Switch S1 and Switch S3 must BOTH be ON.\n3. Switch S2 and Switch S4 must BOTH be OFF.',
+            '1. Exactly TWO switches must be ON.\n2. Switch S1 and Switch S3 must have the SAME state.\n3. Switch S2 and Switch S4 must have the SAME state.\n4. If Switch S2 is ON, then Switch S1 must also be ON.',
           expected: { S1: true, S2: false, S3: true, S4: false },
         },
       ][v];
@@ -2275,10 +2264,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q91': {
       const grids = [
-        ['S.#..', '..#.#', '.##.#', '....#', '###.G'],
-        ['S....', '####.', '.....', '.####', '....G'],
-        ['S.#..', '.#..#', '....#', '###..', '...#G'],
-        ['S.##.', '..#..', '#.#.#', '#...#', '###.G'],
+        ['S.#...', '..#.#.', '.##.#.', '....#.', '####..', '...#.G'],
+        ['S.#...', '..#.##', '#.#...', '#...#.', '###.#.', '....#G'],
+        ['S...##', '###..#', '...#.#', '.#.#.#', '.#...#', '.###.G'],
+        ['S.##..', '..#...', '#.#.#.', '#...#.', '###.#.', '....#G'],
       ][v];
       (def.interactiveConfig as { grid: string[] }).grid = grids;
       def.validationRule = { type: 'MAZE_GRID', grid: grids };
@@ -2331,10 +2320,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q93': {
       const cases = [
-        { seq: ['5', '15', '45', '?', '405', '?'], ans: [135, 1215] },
-        { seq: ['2', '8', '32', '?', '512', '?'], ans: [128, 2048] },
         { seq: ['6', '18', '54', '?', '486', '?'], ans: [162, 1458] },
-        { seq: ['7', '14', '28', '?', '112', '?'], ans: [56, 224] },
+        { seq: ['3', '12', '48', '?', '768', '?'], ans: [192, 3072] },
+        { seq: ['7', '21', '63', '?', '567', '?'], ans: [189, 1701] },
+        { seq: ['4', '16', '64', '?', '1024', '?'], ans: [256, 4096] },
       ][v];
       setEvidenceContent(def, 0, `Stages (Hz): ${cases.seq.join(' → ')}`);
       (def.interactiveConfig as { sequence: string[] }).sequence = cases.seq;
@@ -2344,12 +2333,12 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
 
     case 'Q94': {
       const cases = [
-        { start: 5, add: 4, mult: 2, ans: 18 },
-        { start: 3, add: 5, mult: 3, ans: 24 },
-        { start: 6, add: 4, mult: 2, ans: 20 },
-        { start: 7, add: 2, mult: 3, ans: 27 },
+        { start: 5, add: 4, expr: 'x * 3 - 6', ans: 21 },
+        { start: 6, add: 5, expr: 'x * 2 + 7', ans: 29 },
+        { start: 7, add: 3, expr: 'x * 3 - 4', ans: 26 },
+        { start: 8, add: 4, expr: 'x * 2 + 9', ans: 33 },
       ][v];
-      (def.interactiveConfig as { initialCode: string }).initialCode = `x = ${cases.start}\nx = x + ${cases.add}\nprint(x * ${cases.mult})`;
+      (def.interactiveConfig as { initialCode: string }).initialCode = `x = ${cases.start}\nx = x + ${cases.add}\nprint(${cases.expr})`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
@@ -2434,18 +2423,16 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
     }
 
     case 'Q96': {
-      // Exact verified equal-sum partitions:
-      // 1) [4, 7, 11, 14, 18]: 18+9? no 18+11=29? sum=54 -> 27 vs 27: 18+9? wait: 4+7+11+14+18 = 54. 14+11+... no!
-      // Let's construct cleanly as [a, b, c, d, e] where d + e = a + b + c (or c + e = a + b + d):
-      // Set 2: a=5, b=7, c=9 -> sum=21; pick d=10, e=11 -> 10+11 = 21! Weights: [5, 7, 9, 10, 11] ✓
-      // Set 3: a=4, b=8, c=12 -> sum=24; pick d=10, e=14 -> 10+14 = 24! Weights: [4, 8, 10, 12, 14] ✓
-      // Set 4: a=6, b=9, c=11 -> sum=26; pick d=12, e=14 -> 12+14 = 26! Weights: [6, 9, 11, 12, 14] ✓
-      // Set 5: a=7, b=8, c=13 -> sum=28; pick d=12, e=16 -> 12+16 = 28! Weights: [7, 8, 12, 13, 16] ✓
+      // Exact verified equal-sum partitions (a + b + c = d + e):
+      // Set 2: [6, 11, 14, 15, 18] -> 14 + 18 = 32; 6 + 11 + 15 = 32 ✓
+      // Set 3: [8, 9, 14, 15, 16]  -> 15 + 16 = 31; 8 + 9 + 14 = 31 ✓
+      // Set 4: [7, 11, 15, 16, 19] -> 15 + 19 = 34; 7 + 11 + 16 = 34 ✓
+      // Set 5: [8, 11, 15, 16, 18] -> 16 + 18 = 34; 8 + 11 + 15 = 34 ✓
       const exactSets = [
-        [5, 7, 9, 10, 11],
-        [4, 8, 10, 12, 14],
-        [6, 9, 11, 12, 14],
-        [7, 8, 12, 13, 16],
+        [6, 11, 14, 15, 18],
+        [8, 9, 14, 15, 16],
+        [7, 11, 15, 16, 19],
+        [8, 11, 15, 16, 18],
       ][v];
       def.instructions = `You are standing on the Central Ring Platform! Before the Chronosphere spins up, place ALL FIVE weights (${exactSets.join(', ')}) onto the LEFT and RIGHT pans so both sides match.`;
       (def.interactiveConfig as { weights: number[] }).weights = exactSets;

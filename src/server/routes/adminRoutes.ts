@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, desc, asc, and, ne, inArray, gt } from 'drizzle-orm';
+import { eq, desc, asc, and, ne, inArray, notInArray, gt, or } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   administrators,
@@ -7,6 +7,9 @@ import {
   auditLogs,
   batches,
   competitionResults,
+  mockBatches,
+  mockPlayerProgress,
+  mockStudents,
   playerProgress,
   sessions,
   students,
@@ -244,7 +247,10 @@ adminRouter.get('/overview', async (_req: AdminAuthRequest, res) => {
       db.select().from(batches).orderBy(desc(batches.createdAt)),
       db.select().from(sessions),
       db.select().from(competitionResults),
-      db.select().from(technicalIncidents).where(eq(technicalIncidents.status, 'OPEN')),
+      db
+        .select()
+        .from(technicalIncidents)
+        .where(and(eq(technicalIncidents.status, 'OPEN'), ne(technicalIncidents.category, 'PROCTORING'))),
     ]);
 
     const now = Date.now();
@@ -327,11 +333,15 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
     const existingBatches = await db.select({ id: batches.id }).from(batches);
     if (existingBatches.length >= MAX_COMPETITION_BATCHES) {
       return res.status(400).json({
-        error: `This competition is configured for ${MAX_COMPETITION_BATCHES} batches only (Boys Batch & Girls Batch). Edit an existing batch instead of creating a third one.`,
+        error: `Maximum of ${MAX_COMPETITION_BATCHES} batches reached. Edit or remove an existing batch first.`,
       });
     }
 
-    const batchCode = String(req.body?.batchCode ?? '').trim().toUpperCase();
+    const checkedCode = sanitizeBatchCode(req.body?.batchCode);
+    if (!checkedCode.ok) {
+      return res.status(400).json({ error: checkedCode.error });
+    }
+    const batchCode = checkedCode.batchCode;
     const name = String(req.body?.name ?? '').trim();
     const rawDuration = Number(req.body?.durationMinutes ?? DEFAULT_BATCH_DURATION_MINUTES);
     const durationMinutes = Math.max(
@@ -340,7 +350,7 @@ adminRouter.post('/batches', async (req: AdminAuthRequest, res) => {
     );
     const questionSet = normalizeQuestionSet(req.body?.questionSet ?? 1);
 
-    if (!batchCode || !name) {
+    if (!name) {
       return res.status(400).json({ error: 'Batch code and name are required.' });
     }
 
@@ -490,6 +500,9 @@ adminRouter.patch('/batches/:id/question-set', async (req: AdminAuthRequest, res
 adminRouter.post('/batches/:id/transition', async (req: AdminAuthRequest, res) => {
   try {
     const batchId = Number(req.params.id);
+    if (!Number.isInteger(batchId) || batchId <= 0) {
+      return res.status(400).json({ error: 'Invalid batch ID.' });
+    }
     const action = String(req.body?.action ?? '').toUpperCase();
     const rows = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
     if (!rows.length) {
@@ -557,7 +570,7 @@ adminRouter.post('/batches/:id/transition', async (req: AdminAuthRequest, res) =
       await db
         .update(sessions)
         .set({ status: 'EXPIRED', connected: false })
-        .where(and(eq(sessions.batchId, batchId), ne(sessions.status, 'COMPLETED')));
+        .where(and(eq(sessions.batchId, batchId), inArray(sessions.status, ['ACTIVE', 'WAITING'])));
     } else {
       return res.status(400).json({ error: 'Unsupported batch transition action.' });
     }
@@ -673,7 +686,15 @@ adminRouter.post('/students', async (req: AdminAuthRequest, res) => {
     const section = String(req.body?.section ?? 'A').trim().toUpperCase() || 'A';
     const rawBatchId = req.body?.batchId;
     const batchId = rawBatchId !== undefined && rawBatchId !== null && rawBatchId !== '' ? Number(rawBatchId) : null;
-    const customCode = req.body?.accessCode ? String(req.body.accessCode).trim().toUpperCase() : '';
+    const rawCustomCode = req.body?.accessCode ? String(req.body.accessCode).trim() : '';
+    let customCode = '';
+    if (rawCustomCode) {
+      const checked = sanitizeCustomAccessCode(rawCustomCode);
+      if (!checked.ok) {
+        return res.status(400).json({ error: checked.error });
+      }
+      customCode = checked.code;
+    }
 
     if (!competitionId || !fullName) {
       return res.status(400).json({ error: 'Competition ID and Student Full Name are required.' });
@@ -681,7 +702,7 @@ adminRouter.post('/students', async (req: AdminAuthRequest, res) => {
     if (!['9', '10', '11'].includes(className)) {
       return res.status(400).json({ error: 'Class must be 9, 10, or 11.' });
     }
-    if (batchId !== null && !Number.isInteger(batchId)) {
+    if (batchId !== null && (!Number.isInteger(batchId) || batchId <= 0)) {
       return res.status(400).json({ error: 'Invalid batch assignment.' });
     }
 
@@ -747,7 +768,7 @@ adminRouter.post('/students', async (req: AdminAuthRequest, res) => {
 adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
+    if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Invalid student ID.' });
     }
 
@@ -801,6 +822,10 @@ adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
       updates.accessCodeEnc = encryptAccessCode(issuedAccessCode);
     }
 
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'No valid student fields provided to update.' });
+    }
+
     const updatedRows = await db
       .update(students)
       .set(updates)
@@ -811,7 +836,14 @@ adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
 
     if (updates.isActive === false) {
       await pauseStudentStopwatch(id, new Date());
-      await db.update(sessions).set({ status: 'REVOKED', connected: false }).where(eq(sessions.studentId, id));
+      await db
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(eq(sessions.studentId, id), inArray(sessions.status, ['ACTIVE', 'WAITING'])));
+      realtimeHub.sendSessionCommand(id, {
+        action: 'KICK',
+        reason: 'Your account has been deactivated by an administrator.',
+      });
     }
     if (updates.batchId) {
       await db
@@ -863,7 +895,7 @@ adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
 adminRouter.delete('/students/:id', async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
+    if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Invalid student ID.' });
     }
 
@@ -999,8 +1031,17 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
     const csvText = String(req.body?.csvText ?? '');
     const entries = Array.isArray(req.body?.entries) ? req.body.entries : null;
 
-    if (!Number.isInteger(batchId)) {
+    if (!Number.isInteger(batchId) || batchId <= 0) {
       return res.status(400).json({ error: 'Valid target batch is required.' });
+    }
+
+    const targetBatchRows = await db
+      .select({ id: batches.id })
+      .from(batches)
+      .where(eq(batches.id, batchId))
+      .limit(1);
+    if (!targetBatchRows.length) {
+      return res.status(404).json({ error: 'Selected target batch does not exist.' });
     }
 
     const parsed: Array<{ competitionId: string; fullName: string; className: string; section: string; accessCode?: string }> = [];
@@ -1010,9 +1051,21 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
         const cid = String(item.competitionId ?? '').trim().toUpperCase();
         const name = String(item.fullName ?? '').trim();
         const cls = String(item.className ?? '10').trim();
-        const sec = String(item.section ?? 'A').trim();
-        const code = item.accessCode ? String(item.accessCode).trim().toUpperCase() : undefined;
-        if (cid && name) parsed.push({ competitionId: cid, fullName: name, className: cls, section: sec, accessCode: code });
+        const sec = String(item.section ?? 'A').trim().toUpperCase() || 'A';
+        const rawCode = item.accessCode ? String(item.accessCode).trim() : '';
+        if (!cid || !name) continue;
+        if (!['9', '10', '11'].includes(cls)) {
+          return res.status(400).json({ error: `Invalid class "${cls}" for ${cid}. Class must be 9, 10, or 11.` });
+        }
+        let validatedCode: string | undefined;
+        if (rawCode) {
+          const checked = sanitizeCustomAccessCode(rawCode);
+          if (!checked.ok) {
+            return res.status(400).json({ error: `Invalid access code for ${cid}: ${checked.error}` });
+          }
+          validatedCode = checked.code;
+        }
+        parsed.push({ competitionId: cid, fullName: name, className: cls, section: sec, accessCode: validatedCode });
       }
     } else if (csvText.trim()) {
       const lines = csvText
@@ -1024,12 +1077,24 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
         if (i === 0 && cols[0].toLowerCase().includes('competition')) continue;
         const [cid, name, cls = '10', sec = 'A', customCode] = cols;
         if (cid && name) {
+          const cleanCls = cls.trim() || '10';
+          if (!['9', '10', '11'].includes(cleanCls)) {
+            return res.status(400).json({ error: `Row ${i + 1} (${cid}): class "${cleanCls}" must be 9, 10, or 11.` });
+          }
+          let validatedCode: string | undefined;
+          if (customCode && customCode.trim()) {
+            const checked = sanitizeCustomAccessCode(customCode);
+            if (!checked.ok) {
+              return res.status(400).json({ error: `Row ${i + 1} (${cid}): ${checked.error}` });
+            }
+            validatedCode = checked.code;
+          }
           parsed.push({
             competitionId: cid.toUpperCase(),
             fullName: name,
-            className: cls,
-            section: sec,
-            accessCode: customCode ? customCode.toUpperCase() : undefined,
+            className: cleanCls,
+            section: sec.trim().toUpperCase() || 'A',
+            accessCode: validatedCode,
           });
         }
       }
@@ -1120,6 +1185,9 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
 adminRouter.post('/students/:id/reset-code', async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
     const plainCode = generateReadableAccessCode();
     const accessCodeHash = hashAccessCode(plainCode);
     const accessCodeEnc = encryptAccessCode(plainCode);
@@ -1566,13 +1634,23 @@ adminRouter.get('/students/export.csv', requireSuperAdmin, async (req: AdminAuth
 adminRouter.post('/students/:id/toggle-active', async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
     const rows = await db.select().from(students).where(eq(students.id, id)).limit(1);
     if (!rows.length) return res.status(404).json({ error: 'Student not found.' });
     const nextActive = !rows[0].isActive;
     await db.update(students).set({ isActive: nextActive }).where(eq(students.id, id));
     if (!nextActive) {
       await pauseStudentStopwatch(id, new Date());
-      await db.update(sessions).set({ status: 'REVOKED', connected: false }).where(eq(sessions.studentId, id));
+      await db
+        .update(sessions)
+        .set({ status: 'REVOKED', connected: false })
+        .where(and(eq(sessions.studentId, id), inArray(sessions.status, ['ACTIVE', 'WAITING'])));
+      realtimeHub.sendSessionCommand(id, {
+        action: 'KICK',
+        reason: 'Your account has been deactivated by an administrator.',
+      });
     }
     return res.json({ id, isActive: nextActive });
   } catch (err) {
@@ -1584,6 +1662,9 @@ adminRouter.post('/students/:id/toggle-active', async (req: AdminAuthRequest, re
 adminRouter.post('/students/:id/recover-session', async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid student ID.' });
+    }
     const found = await db.select().from(students).where(eq(students.id, id)).limit(1);
     if (!found.length) {
       return res.status(404).json({ error: 'Student not found.' });
@@ -1917,7 +1998,7 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
         'Valid Completion',
         'Before Deadline',
         'Status',
-        'Phase Two Qualifier (Top 10/Batch)',
+        'Standing Approved',
       ],
       rows.map((r, idx) => {
         const secs = Math.floor(r.officialElapsedMs / 1000);
@@ -1939,7 +2020,7 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
           r.isValidCompletion ? 'YES' : 'NO',
           r.completedBeforeDeadline ? 'YES' : 'NO',
           r.status,
-          r.qualified ? 'QUALIFIED' : 'NOT_QUALIFIED',
+          r.qualified ? 'APPROVED' : 'RECORDED',
         ];
       })
     );
@@ -1953,14 +2034,35 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
   }
 });
 
+const PROCTOR_AUDIT_ACTIONS = [
+  'PROCTOR_WARNING_ISSUED',
+  'PROCTOR_WORKSTATION_LOCKED',
+  'PROCTOR_WORKSTATION_UNLOCKED',
+  'ADMIN_UNLOCK_PROCTOR',
+  'GOD_UNLOCK_PROCTOR',
+  'CLI_UNLOCK_PROCTOR',
+  'STUDENTS_BULK_PROCTOR_UNLOCKED',
+  'MOCK_PROCTOR_WARNING',
+  'MOCK_PROCTOR_LOCKED',
+  'MOCK_PROCTOR_UNLOCKED',
+  'MOCK_PROCTOR_CLEARED',
+  'MOCK_XRAY_UNLOCK_PROCTOR',
+];
+
 adminRouter.get('/incidents', async (_req: AdminAuthRequest, res) => {
   try {
     const rows = await db
       .select()
       .from(technicalIncidents)
+      .where(ne(technicalIncidents.category, 'PROCTORING'))
       .orderBy(desc(technicalIncidents.createdAt))
-      .limit(100);
-    return res.json({ incidents: rows });
+      .limit(120);
+    const enriched = rows.map((r) => ({
+      ...r,
+      autoReported: r.reportedByAdminId === null,
+    }));
+    const openCount = enriched.filter((r) => r.status !== 'RESOLVED').length;
+    return res.json({ incidents: enriched, openCount });
   } catch (err) {
     console.error('Incidents error:', err);
     return res.status(500).json({ error: 'Failed to fetch incidents.' });
@@ -1969,10 +2071,17 @@ adminRouter.get('/incidents', async (_req: AdminAuthRequest, res) => {
 
 adminRouter.post('/incidents', async (req: AdminAuthRequest, res) => {
   try {
-    const category = String(req.body?.category ?? 'WORKSTATION').trim();
-    const description = String(req.body?.description ?? '').trim();
-    const studentId = req.body?.studentId ? Number(req.body.studentId) : null;
-    const batchId = req.body?.batchId ? Number(req.body.batchId) : null;
+    const rawCat = String(req.body?.category ?? 'WORKSTATION')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '_')
+      .slice(0, 64);
+    const category = rawCat === 'PROCTORING' ? 'OTHER' : rawCat || 'WORKSTATION';
+    const description = String(req.body?.description ?? '').trim().slice(0, 480);
+    const rawStudentId = req.body?.studentId ? Number(req.body.studentId) : null;
+    const rawBatchId = req.body?.batchId ? Number(req.body.batchId) : null;
+    const studentId = rawStudentId !== null && Number.isInteger(rawStudentId) && rawStudentId > 0 ? rawStudentId : null;
+    const batchId = rawBatchId !== null && Number.isInteger(rawBatchId) && rawBatchId > 0 ? rawBatchId : null;
     if (!description) {
       return res.status(400).json({ error: 'Incident description is required.' });
     }
@@ -1994,9 +2103,36 @@ adminRouter.post('/incidents', async (req: AdminAuthRequest, res) => {
   }
 });
 
+adminRouter.post('/incidents/resolve-all', async (req: AdminAuthRequest, res) => {
+  try {
+    const resolution = String(req.body?.resolution ?? '').trim() || `Bulk resolved by ${req.adminUser!.displayName}`;
+    const updated = await db
+      .update(technicalIncidents)
+      .set({
+        resolution,
+        status: 'RESOLVED',
+        resolvedAt: new Date(),
+      })
+      .where(
+        and(
+          ne(technicalIncidents.status, 'RESOLVED'),
+          ne(technicalIncidents.category, 'PROCTORING'),
+        ),
+      )
+      .returning({ id: technicalIncidents.id });
+    return res.json({ ok: true, resolvedCount: updated.length });
+  } catch (err) {
+    console.error('Bulk resolve incidents error:', err);
+    return res.status(500).json({ error: 'Failed to resolve open incidents.' });
+  }
+});
+
 adminRouter.patch('/incidents/:id', async (req: AdminAuthRequest, res) => {
   try {
     const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid incident ID.' });
+    }
     const resolution = String(req.body?.resolution ?? '').trim();
     const updated = await db
       .update(technicalIncidents)
@@ -2015,11 +2151,137 @@ adminRouter.patch('/incidents/:id', async (req: AdminAuthRequest, res) => {
   }
 });
 
+adminRouter.get('/proctor-reports', async (_req: AdminAuthRequest, res) => {
+  try {
+    const [realProgRows, realStudentsRows, realBatchesRows, mockProgRows, mockStudentsRows, mockBatchesRows, proctorHistory] =
+      await Promise.all([
+        db
+          .select()
+          .from(playerProgress)
+          .where(or(eq(playerProgress.proctorLocked, true), gt(playerProgress.proctorWarningsCount, 0))),
+        db.select().from(students),
+        db.select().from(batches),
+        db
+          .select()
+          .from(mockPlayerProgress)
+          .where(or(eq(mockPlayerProgress.proctorLocked, true), gt(mockPlayerProgress.proctorWarningsCount, 0))),
+        db.select().from(mockStudents),
+        db.select().from(mockBatches),
+        db
+          .select()
+          .from(auditLogs)
+          .where(inArray(auditLogs.action, PROCTOR_AUDIT_ACTIONS))
+          .orderBy(desc(auditLogs.createdAt))
+          .limit(80),
+      ]);
+
+    const realStudentMap = new Map(realStudentsRows.map((s) => [s.id, s]));
+    const realBatchMap = new Map(realBatchesRows.map((b) => [b.id, b]));
+    const mockStudentMap = new Map(mockStudentsRows.map((s) => [s.id, s]));
+    const mockBatchMap = new Map(mockBatchesRows.map((b) => [b.id, b]));
+
+    interface ProctorReportEntry {
+      key: string;
+      mode: 'REAL' | 'MOCK';
+      studentId: number;
+      operatorId: string;
+      fullName: string;
+      className: string;
+      section: string;
+      batchCode: string | null;
+      warningsCount: number;
+      proctorLocked: boolean;
+      proctorLockedAt: string | null;
+      proctorLastViolation: string | null;
+      updatedAt: string;
+    }
+
+    const locked: ProctorReportEntry[] = [];
+    const warnings: ProctorReportEntry[] = [];
+
+    for (const p of realProgRows) {
+      const st = realStudentMap.get(p.studentId);
+      if (!st) continue;
+      const batch = st.batchId ? realBatchMap.get(st.batchId) : null;
+      const entry: ProctorReportEntry = {
+        key: `REAL-${st.id}`,
+        mode: 'REAL',
+        studentId: st.id,
+        operatorId: st.competitionId,
+        fullName: st.fullName,
+        className: st.className,
+        section: st.section,
+        batchCode: batch?.batchCode ?? null,
+        warningsCount: p.proctorWarningsCount ?? 0,
+        proctorLocked: Boolean(p.proctorLocked),
+        proctorLockedAt: p.proctorLockedAt ? p.proctorLockedAt.toISOString() : null,
+        proctorLastViolation: p.proctorLastViolation ?? null,
+        updatedAt: p.updatedAt.toISOString(),
+      };
+      if (entry.proctorLocked) locked.push(entry);
+      else if (entry.warningsCount > 0) warnings.push(entry);
+    }
+
+    for (const p of mockProgRows) {
+      const st = mockStudentMap.get(p.studentId);
+      if (!st) continue;
+      const batch = st.batchId ? mockBatchMap.get(st.batchId) : null;
+      const entry: ProctorReportEntry = {
+        key: `MOCK-${st.id}`,
+        mode: 'MOCK',
+        studentId: st.id,
+        operatorId: st.mockId,
+        fullName: st.fullName,
+        className: st.className,
+        section: st.section,
+        batchCode: batch?.batchCode ?? null,
+        warningsCount: p.proctorWarningsCount ?? 0,
+        proctorLocked: Boolean(p.proctorLocked),
+        proctorLockedAt: p.proctorLockedAt ? p.proctorLockedAt.toISOString() : null,
+        proctorLastViolation: p.proctorLastViolation ?? null,
+        updatedAt: p.updatedAt.toISOString(),
+      };
+      if (entry.proctorLocked) locked.push(entry);
+      else if (entry.warningsCount > 0) warnings.push(entry);
+    }
+
+    locked.sort((a, b) => Date.parse(b.proctorLockedAt || b.updatedAt) - Date.parse(a.proctorLockedAt || a.updatedAt));
+    warnings.sort((a, b) => b.warningsCount - a.warningsCount || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+
+    return res.json({
+      locked,
+      warnings,
+      history: proctorHistory.map((h) => ({
+        id: h.id,
+        action: h.action,
+        actorType: h.actorType,
+        actorId: h.actorId,
+        targetType: h.targetType,
+        targetId: h.targetId,
+        details: h.details,
+        createdAt: h.createdAt.toISOString(),
+      })),
+      counts: {
+        lockedTotal: locked.length,
+        warningsTotal: warnings.length,
+        officialLocked: locked.filter((r) => r.mode === 'REAL').length,
+        mockLocked: locked.filter((r) => r.mode === 'MOCK').length,
+        officialWarnings: warnings.filter((r) => r.mode === 'REAL').length,
+        mockWarnings: warnings.filter((r) => r.mode === 'MOCK').length,
+      },
+    });
+  } catch (err) {
+    console.error('Proctor reports error:', err);
+    return res.status(500).json({ error: 'Failed to load proctoring warnings & locked workstations.' });
+  }
+});
+
 adminRouter.get('/audit-logs', async (_req: AdminAuthRequest, res) => {
   try {
     const rows = await db
       .select()
       .from(auditLogs)
+      .where(notInArray(auditLogs.action, PROCTOR_AUDIT_ACTIONS))
       .orderBy(desc(auditLogs.createdAt))
       .limit(80);
     return res.json({ logs: rows });

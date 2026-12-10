@@ -112,13 +112,13 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q63-seq',
         title: 'Drift Sensor Log (ms)',
         type: 'LOG',
-        content: 'Readings: 3 → 5 → 9 → 17 → [?] → [?]',
+        content: 'Readings: 4 → 7 → 13 → 25 → [?] → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'MULTI_BLANK',
       blankCount: 2,
-      sequence: ['3', '5', '9', '17', '?', '?'],
+      sequence: ['4', '7', '13', '25', '?', '?'],
       unit: 'ms',
     },
     accessibilityConfig: {
@@ -126,7 +126,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the two missing numbers in the temporal drift pattern.',
     },
     environmentEffect: 'DRIFT_ARRAY_CALIBRATED',
-    validationRule: { type: 'NUMBER_LIST', expected: [33, 65] },
+    validationRule: { type: 'NUMBER_LIST', expected: [49, 97] },
   },
   {
     id: 'Q64',
@@ -139,7 +139,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'To steady Sector 04’s master clock, TEMI extended the room’s pendulum from 4 m to 16 m. Using the scaling law below, find its new swing time T2 (in seconds).',
+      'To steady Sector 04’s master clock, TEMI extended the room’s pendulum from 3 m to 27 m. Using the scaling law below, find its new swing time T2 (in seconds).',
     evidenceAssets: [
       {
         id: 'ev-q64-pend',
@@ -151,8 +151,8 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'T2 = T1 × √(L2 / L1)',
       readings: [
-        { label: 'Reference Length / Period', value: 'L1 = 4 m · T1 = 4 s' },
-        { label: 'Extended Length (L2)', value: '16 m' },
+        { label: 'Reference Length / Period', value: 'L1 = 3 m · T1 = 4 s' },
+        { label: 'Extended Length (L2)', value: '27 m' },
       ],
       unit: 'seconds',
       inputLabel: 'New Period (T2)',
@@ -162,7 +162,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the new pendulum period from the given lengths and reference time.',
     },
     environmentEffect: 'PENDULUM_SYNCED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 8 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 12 },
   },
   {
     id: 'Q65',
@@ -171,25 +171,25 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Temporal Storage',
     orderIndex: 65,
     category: 'PYTHON_DEBUG',
-    title: 'Simple Double Function (Basic Python)',
+    title: 'Boost Function Trace (Basic Python)',
     difficulty: 'EASY',
-    estimatedSeconds: 30,
+    estimatedSeconds: 35,
     instructions:
-      'Door 13 runs a short Python function that doubles a number. Read the code and enter the exact number it prints.',
+      'Door 13 runs a short Python function that scales and shifts a number. Read the code and enter the exact number it prints.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Trace double(7) and enter the printed integer.',
-      initialCode: 'def double(x):\n    return x * 2\n\nprint(double(7))',
+      objective: 'Trace boost(7) and enter the printed integer.',
+      initialCode: 'def boost(x):\n    return x * 2 + 3\n\nprint(boost(7))',
       inputLabel: 'Printed Integer',
       placeholder: 'Enter integer output',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Calculate what the Python double(7) function prints.',
+      screenReaderSummary: 'Calculate what the Python boost(7) function prints.',
     },
     environmentEffect: 'BULKHEAD_13_OPENED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 14 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 17 },
   },
 
   // OBSTACLE 14 — LOGIC CHAMBER (Q66–Q70)
@@ -328,12 +328,12 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q69-fib',
         title: 'Resonator Harmonic Trace',
         type: 'LOG',
-        content: 'Harmonics (Hz): 2 → 3 → 5 → 8 → 13 → 21 → [?]',
+        content: 'Harmonics (Hz): 3 → 5 → 8 → 13 → 21 → 34 → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['2', '3', '5', '8', '13', '21', '?'],
+      sequence: ['3', '5', '8', '13', '21', '34', '?'],
       unit: 'Hz',
     },
     accessibilityConfig: {
@@ -341,7 +341,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the next number in the resonator sequence.',
     },
     environmentEffect: 'FIBONACCI_RESONATOR_SET',
-    validationRule: { type: 'EXACT_NUMBER', expected: 34 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 55 },
   },
   {
     id: 'Q70',
@@ -354,10 +354,10 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 45,
     instructions:
-      'ECHO flashed a fast 7-symbol barrier across Door 14 leading to the Resonance Bridge. Watch carefully for 4 seconds, then click the symbols in the exact same order.',
+      'ECHO flashed a fast 7-symbol barrier across Door 14 leading to the Resonance Bridge. Watch carefully for 3.5 seconds, then click the symbols in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
-      displayDurationSec: 4,
+      displayDurationSec: 3.5,
       sequenceLength: 7,
       previewSequence: ['SQUARE', 'STAR', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'STAR', 'CIRCLE'],
       palette: [
@@ -393,7 +393,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
       'The Resonance Bridge is shaking under ECHO’s wave pulse! Watch the 8-beat rhythm — including two-key presses (`D+J` and `F+K`) — and repeat it to steady the bridge.',
     evidenceAssets: [],
     interactiveConfig: {
-      bpm: 88,
+      bpm: 94,
       allowSimultaneous: true,
       pattern: [['D'], ['F'], ['D', 'J'], ['K'], ['F', 'K'], ['J'], ['D', 'J'], ['K']],
     },
@@ -452,7 +452,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
       'ECHO switched the bridge dampeners to a tricky beat with silent REST gaps and two-key presses (`D+K` and `F+J`). Watch carefully and repeat all 8 beats.',
     evidenceAssets: [],
     interactiveConfig: {
-      bpm: 86,
+      bpm: 92,
       allowSimultaneous: true,
       pattern: [['D', 'K'], ['REST'], ['F', 'J'], ['D'], ['REST'], ['F', 'J'], ['K'], ['D', 'K']],
     },
@@ -532,8 +532,8 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'P = V² / R',
       readings: [
-        { label: 'Coil Voltage (V)', value: '24 V' },
-        { label: 'Coil Resistance (R)', value: '8 Ω' },
+        { label: 'Coil Voltage (V)', value: '36 V' },
+        { label: 'Coil Resistance (R)', value: '9 Ω' },
       ],
       unit: 'Watts',
       inputLabel: 'Dissipated Power (P)',
@@ -543,7 +543,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the bridge coil power from voltage and resistance.',
     },
     environmentEffect: 'BULKHEAD_15_OPENED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 72 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 144 },
   },
 
   // OBSTACLE 16 — DISTORTED PASSAGE (Q76–Q80)
@@ -609,18 +609,18 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'A gravity gate blocks the passage to Sector 05. Place ALL FIVE weights (5, 7, 9, 11, 14) onto the LEFT and RIGHT pans so both sides match.',
+      'A gravity gate blocks the passage to Sector 05. Place ALL FIVE weights (7, 9, 12, 14, 18) onto the LEFT and RIGHT pans so both sides match.',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'BALANCE_SCALE',
-      weights: [5, 7, 9, 11, 14],
+      weights: [7, 9, 12, 14, 18],
     },
     accessibilityConfig: {
       keyboardSupported: true,
       screenReaderSummary: 'Place all five weights onto the Left and Right pans so both sides balance equally.',
     },
     environmentEffect: 'PARADOX_SCALE_BALANCED',
-    validationRule: { type: 'BALANCE_SCALE', weights: [5, 7, 9, 11, 14] },
+    validationRule: { type: 'BALANCE_SCALE', weights: [7, 9, 12, 14, 18] },
   },
   {
     id: 'Q78',
@@ -667,25 +667,25 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Distorted Passage',
     orderIndex: 79,
     category: 'PYTHON_DEBUG',
-    title: 'Basic Loop Total (Basic Python)',
+    title: 'Filtered Loop Total (Basic Python)',
     difficulty: 'EASY',
-    estimatedSeconds: 30,
+    estimatedSeconds: 35,
     instructions:
-      'This short Python loop adds every number in the list to `total`. Read the code and enter the final number printed.',
+      'This short Python loop adds ONLY the numbers strictly greater than 4 to `total`. Read the code carefully and enter the final number printed.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Add each number in [3, 4, 5] and enter the printed total.',
-      initialCode: 'total = 0\nfor n in [3, 4, 5]:\n    total = total + n\nprint(total)',
+      objective: 'Add only the numbers greater than 4 in [3, 6, 5, 8] and enter the printed total.',
+      initialCode: 'total = 0\nfor n in [3, 6, 5, 8]:\n    if n > 4:\n        total = total + n\nprint(total)',
       inputLabel: 'Printed Sum',
       placeholder: 'Enter integer sum',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Trace the simple Python sum loop over [3, 4, 5].',
+      screenReaderSummary: 'Trace the filtered Python sum loop over [3, 6, 5, 8].',
     },
     environmentEffect: 'EVENT_FILTER_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 12 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 19 },
   },
   {
     id: 'Q80',
@@ -705,7 +705,7 @@ export const CHAPTER_4_CHALLENGES: ServerChallengeDef[] = [
         title: 'ECHO Door Packet Stream',
         type: 'RECORD',
         content:
-          'PKT-A · RING-04 · MASK=OFF · VAL=19\nPKT-B · RING-02 · MASK=ON  · VAL=21\nPKT-C · RING-04 · MASK=ON  · VAL=07\nPKT-D · RING-04 · MASK=ON  · VAL=06\nPKT-E · RING-01 · MASK=ON  · VAL=11\n\nRule: Sum the VAL numbers of ONLY the packets belonging to RING-04 that have MASK=ON.',
+          'PKT-A · RING-04 · MASK=OFF · VAL=19\nPKT-B · RING-02 · MASK=ON  · VAL=21\nPKT-C · RING-04 · MASK=ON  · VAL=07\nPKT-D · RING-04 · MASK=ON  · VAL=06\nPKT-E · RING-01 · MASK=ON  · VAL=11\nPKT-F · RING-04 · MASK=OFF · VAL=09\n\nRule: Sum the VAL numbers of ONLY the packets belonging to RING-04 that have MASK=ON.',
       },
     ],
     interactiveConfig: {

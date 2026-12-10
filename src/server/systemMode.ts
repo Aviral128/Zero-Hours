@@ -14,7 +14,7 @@ const MODE_KEY = 'ACTIVE_GAME_MODE';
 
 let cachedMode: { mode: GameMode; updatedAt: string | null; loadedAt: number } | null = null;
 let inFlightModeRead: Promise<SystemModeSnapshot> | null = null;
-const CACHE_TTL_MS = 5000;
+const NON_STRICT_CACHE_TTL_MS = 1000;
 
 function buildModeSnapshot(mode: GameMode, updatedAt: string | null): SystemModeSnapshot {
   return {
@@ -25,58 +25,91 @@ function buildModeSnapshot(mode: GameMode, updatedAt: string | null): SystemMode
   };
 }
 
-export async function getActiveGameMode(forceRefresh = false): Promise<SystemModeSnapshot> {
-  const now = Date.now();
-  if (!forceRefresh && cachedMode && now - cachedMode.loadedAt < CACHE_TTL_MS) {
-    return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+export class SystemModeUnavailableError extends Error {
+  constructor(message = 'System mode temporarily unavailable while database reconnects.') {
+    super(message);
+    this.name = 'SystemModeUnavailableError';
   }
+}
 
-  if (!forceRefresh && inFlightModeRead) {
-    return inFlightModeRead;
-  }
+async function readModeFromDb(): Promise<SystemModeSnapshot> {
+  try {
+    const rows = await withDbRetry(
+      () =>
+        db
+          .select()
+          .from(systemSettings)
+          .where(eq(systemSettings.key, MODE_KEY))
+          .limit(1),
+      { maxAttempts: 5, initialDelayMs: 300, maxDelayMs: 2200 },
+    );
 
-  const readPromise = (async (): Promise<SystemModeSnapshot> => {
-    try {
-      const rows = await withDbRetry(
+    const loadedAt = Date.now();
+    if (!rows.length) {
+      await withDbRetry(
+        () =>
+          db
+            .insert(systemSettings)
+            .values({ key: MODE_KEY, value: 'REAL' })
+            .onConflictDoNothing(),
+        { maxAttempts: 3, initialDelayMs: 300, maxDelayMs: 1500 },
+      );
+      const verifyRows = await withDbRetry(
         () =>
           db
             .select()
             .from(systemSettings)
             .where(eq(systemSettings.key, MODE_KEY))
             .limit(1),
-        { maxAttempts: 5, initialDelayMs: 350, maxDelayMs: 2500 },
+        { maxAttempts: 3, initialDelayMs: 250, maxDelayMs: 1500 },
       );
-
-      const loadedAt = Date.now();
-      if (!rows.length) {
-        await withDbRetry(
-          () =>
-            db
-              .insert(systemSettings)
-              .values({ key: MODE_KEY, value: 'REAL' })
-              .onConflictDoNothing(),
-          { maxAttempts: 3, initialDelayMs: 300, maxDelayMs: 1500 },
-        );
-        cachedMode = { mode: 'REAL', updatedAt: null, loadedAt };
-      } else {
-        const val: GameMode = rows[0].value === 'MOCK' ? 'MOCK' : 'REAL';
-        cachedMode = {
-          mode: val,
-          updatedAt: rows[0].updatedAt ? rows[0].updatedAt.toISOString() : null,
-          loadedAt,
-        };
-      }
-    } catch (err) {
-      if (!isTransientDbError(err)) {
-        console.error('Failed to read system mode:', err);
-      }
-      if (!cachedMode) {
-        return buildModeSnapshot('REAL', null);
-      }
+      const verifiedVal: GameMode = verifyRows[0]?.value === 'MOCK' ? 'MOCK' : 'REAL';
+      const verifiedUpdatedAt = verifyRows[0]?.updatedAt ? verifyRows[0].updatedAt.toISOString() : null;
+      cachedMode = { mode: verifiedVal, updatedAt: verifiedUpdatedAt, loadedAt };
+    } else {
+      const val: GameMode = rows[0].value === 'MOCK' ? 'MOCK' : 'REAL';
+      cachedMode = {
+        mode: val,
+        updatedAt: rows[0].updatedAt ? rows[0].updatedAt.toISOString() : null,
+        loadedAt,
+      };
     }
 
     return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
-  })();
+  } catch (err) {
+    if (!isTransientDbError(err)) {
+      console.error('Failed to read system mode:', err);
+    }
+    throw new SystemModeUnavailableError();
+  }
+}
+
+export async function getActiveGameMode(
+  forceRefresh = false,
+  options?: { strict?: boolean },
+): Promise<SystemModeSnapshot> {
+  const strict = Boolean(options?.strict);
+  const now = Date.now();
+
+  // Only non-strict callers may use the short 1s memory cache.
+  // Strict callers (/api/system/mode, student/mock login & session) ALWAYS read
+  // authoritatively from PostgreSQL (coalesced across concurrent callers) so
+  // multi-instance Cloud Run containers NEVER serve stale REAL/MOCK mode.
+  if (!strict && !forceRefresh && cachedMode && now - cachedMode.loadedAt < NON_STRICT_CACHE_TTL_MS) {
+    return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+  }
+
+  if (!forceRefresh && inFlightModeRead) {
+    try {
+      return await inFlightModeRead;
+    } catch (err) {
+      if (strict) throw err;
+      if (cachedMode) return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+      return buildModeSnapshot('REAL', null);
+    }
+  }
+
+  const readPromise = readModeFromDb();
 
   if (!forceRefresh) {
     inFlightModeRead = readPromise.finally(() => {
@@ -84,10 +117,26 @@ export async function getActiveGameMode(forceRefresh = false): Promise<SystemMod
         inFlightModeRead = null;
       }
     });
-    return inFlightModeRead;
+    try {
+      return await inFlightModeRead;
+    } catch (err) {
+      if (strict) throw err;
+      if (cachedMode) return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+      return buildModeSnapshot('REAL', null);
+    }
   }
 
-  return readPromise;
+  try {
+    return await readPromise;
+  } catch (err) {
+    if (strict) throw err;
+    if (cachedMode) return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+    return buildModeSnapshot('REAL', null);
+  }
+}
+
+export function getActiveGameModeStrict(forceRefresh = false): Promise<SystemModeSnapshot> {
+  return getActiveGameMode(forceRefresh, { strict: true });
 }
 
 export async function setActiveGameMode(mode: GameMode, adminId: number): Promise<SystemModeSnapshot> {

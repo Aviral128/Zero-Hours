@@ -483,7 +483,7 @@ export function computeOfficialRankings(records: RankableCompletion[]) {
     return a.incorrectSubmissions - b.incorrectSubmissions; // Fewest wrong submissions third
   });
 
-  // Track rank within each batch so Top 10 from each batch (20 total across Boys & Girls batches) qualify
+  // Track rank within each active batch
   const batchRankCounters = new Map<number, number>();
   const lastInBatch = new Map<number, RankableCompletion>();
 
@@ -514,14 +514,16 @@ export function computeOfficialRankings(records: RankableCompletion[]) {
     };
   });
 
+  const activeBatchCount = Math.max(1, batchRankCounters.size);
+  const dynamicTarget = activeBatchCount * QUALIFIERS_PER_BATCH;
   const qualifiedCount = ranked.filter((r) => r.qualified).length;
-  const shortageCount = Math.max(0, TOTAL_QUALIFIER_TARGET - qualifiedCount);
+  const shortageCount = Math.max(0, dynamicTarget - qualifiedCount);
   return {
     ranked,
     qualifiedCount,
     shortageCount,
     totalValidCompletions: ranked.length,
-    qualifierTarget: TOTAL_QUALIFIER_TARGET,
+    qualifierTarget: dynamicTarget,
     qualifiersPerBatch: QUALIFIERS_PER_BATCH,
   };
 }
@@ -641,7 +643,7 @@ export async function logAudit(params: {
 
 export async function approveCompetitionQualifiers(adminId: number) {
   const allResults = await db.select().from(competitionResults);
-  const { ranked, qualifiedCount, shortageCount } = computeOfficialRankings(
+  const { ranked, qualifiedCount, shortageCount, qualifierTarget } = computeOfficialRankings(
     allResults.map((r) => ({
       studentId: r.studentId,
       batchId: r.batchId,
@@ -687,14 +689,17 @@ export async function approveCompetitionQualifiers(adminId: number) {
     approvedCount: ranked.length,
     qualifiedCount,
     shortageCount,
-    qualifierTarget: TOTAL_QUALIFIER_TARGET,
+    qualifierTarget,
     qualifiersPerBatch: QUALIFIERS_PER_BATCH,
   };
 }
 
 export function buildCsv(headers: string[], rows: Array<Array<string | number | boolean | null | undefined>>): string {
   const escapeCell = (val: string | number | boolean | null | undefined) => {
-    const s = val === null || val === undefined ? '' : String(val);
+    let s = val === null || val === undefined ? '' : String(val);
+    if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) {
+      s = `'${s}`;
+    }
     if (/[",\n\r]/.test(s)) {
       return `"${s.replace(/"/g, '""')}"`;
     }

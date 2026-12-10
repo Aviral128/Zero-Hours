@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BatteryCharging,
   CheckCircle2,
+  Compass,
   CreditCard,
+  Crosshair,
+  Grid3X3,
   Radio,
   RotateCcw,
   Shield,
@@ -39,19 +42,20 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
   const zoneRef = useRef(zone);
   const roundRef = useRef(1);
   const lockedRef = useRef(false);
+  const onSuccessRef = useRef(onSuccess);
+  const onFailRef = useRef(onFail);
+  onSuccessRef.current = onSuccess;
+  onFailRef.current = onFail;
 
-  const setupRound = useCallback(
-    (nextRound: number) => {
-      const width = Math.max(0.13, 0.25 - (nextRound - 1) * 0.032);
-      const start = 0.16 + Math.random() * (0.68 - width);
-      const nextZone = { start, width };
-      zoneRef.current = nextZone;
-      roundRef.current = nextRound;
-      setZone(nextZone);
-      setRound(nextRound);
-    },
-    [],
-  );
+  const setupRound = useCallback((nextRound: number) => {
+    const width = Math.max(0.13, 0.25 - (nextRound - 1) * 0.032);
+    const start = 0.16 + Math.random() * (0.68 - width);
+    const nextZone = { start, width };
+    zoneRef.current = nextZone;
+    roundRef.current = nextRound;
+    setZone(nextZone);
+    setRound(nextRound);
+  }, []);
 
   useEffect(() => {
     setupRound(1);
@@ -81,6 +85,22 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
     return () => cancelAnimationFrame(rafId);
   }, [gate.speedMultiplier, setupRound]);
 
+  const timersRef = useRef<number[]>([]);
+  const scheduleTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, []);
+
   const handleLock = useCallback(() => {
     if (lockedRef.current) return;
     const p = posRef.current;
@@ -92,21 +112,21 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
       setFlash('HIT');
       if (roundRef.current >= totalRounds) {
         lockedRef.current = true;
-        window.setTimeout(() => onSuccess(), 260);
+        scheduleTimer(() => onSuccessRef.current(), 260);
       } else {
         const nextRound = roundRef.current + 1;
         setupRound(nextRound);
-        window.setTimeout(() => setFlash(null), 220);
+        scheduleTimer(() => setFlash(null), 220);
       }
     } else {
       lockedRef.current = true;
       soundEngine.playReject();
       setFlash('MISS');
-      window.setTimeout(() => {
-        onFail('Missed the green containment lock window.');
+      scheduleTimer(() => {
+        onFailRef.current('Missed the green containment lock window.');
       }, 280);
     }
-  }, [onFail, onSuccess, setupRound, totalRounds]);
+  }, [scheduleTimer, setupRound, totalRounds]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -207,6 +227,9 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
 /* ============================================================================
  * MINIGAME 2: KEYCARD SWIPE + FAST FREQUENCY CALIBRATION
  * ========================================================================== */
+const FREQ_LOCK_HOLD_SEC = 0.6;
+const FREQ_ALIGN_THRESHOLD = 90;
+
 function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
   const [stage, setStage] = useState<'SWIPE' | 'FREQ'>('SWIPE');
   const [cardProgress, setCardProgress] = useState(0);
@@ -218,6 +241,24 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
   const draggingRef = useRef(false);
   const swipeStartMsRef = useRef(0);
   const maxProgressRef = useRef(0);
+  const swipeErrorsRef = useRef(0);
+  const swipeTransitionRef = useRef(false);
+
+  // Stable callback refs so 500ms parent HUD ticks never restart canvas animation or reset lockAccum
+  const onSuccessRef = useRef(onSuccess);
+  const onFailRef = useRef(onFail);
+  onSuccessRef.current = onSuccess;
+  onFailRef.current = onFail;
+  const swipeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (swipeTimerRef.current !== null) {
+        window.clearTimeout(swipeTimerRef.current);
+        swipeTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Stage 2: Frequency Calibration
   const targetFreqRef = useRef(2 + Math.floor(Math.random() * 5) * 0.5); // 2.0 .. 4.0
@@ -231,6 +272,9 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
   const userAmpRef = useRef(userAmp);
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const doneRef = useRef(false);
+  const lockAccumRef = useRef(0);
+  const lastSyncRef = useRef(-1);
+  const lastHoldStepRef = useRef(-1);
 
   useEffect(() => {
     userFreqRef.current = userFreq;
@@ -240,9 +284,20 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
     userAmpRef.current = userAmp;
   }, [userAmp]);
 
+  const triggerFreqSuccess = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    soundEngine.playOverdriveIgnite();
+    onSuccessRef.current();
+  }, []);
+
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (stage !== 'SWIPE') return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (stage !== 'SWIPE' || swipeTransitionRef.current) return;
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if pointer capture is unsupported
+    }
     draggingRef.current = true;
     swipeStartMsRef.current = performance.now();
     maxProgressRef.current = 0;
@@ -261,11 +316,11 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
   };
 
   const finishSwipe = () => {
-    if (!draggingRef.current || stage !== 'SWIPE') return;
+    if (!draggingRef.current || stage !== 'SWIPE' || swipeTransitionRef.current) return;
     draggingRef.current = false;
     const elapsed = performance.now() - swipeStartMsRef.current;
 
-    if (maxProgressRef.current < 0.88) {
+    if (maxProgressRef.current < 0.85) {
       soundEngine.playReject();
       setCardProgress(0);
       setSwipeTone('WARN');
@@ -273,37 +328,44 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
       return;
     }
 
-    if (elapsed < 220) {
+    if (elapsed < 180) {
       soundEngine.playReject();
       setCardProgress(0);
       setSwipeTone('WARN');
       setSwipeStatus('Too fast! Swipe at a smooth, steady speed.');
-      setSwipeErrors((n) => {
-        if (n + 1 >= 4) onFail('Magnetic card reader rejected repeated rapid swipes.');
-        return n + 1;
-      });
+      const nextErr = swipeErrorsRef.current + 1;
+      swipeErrorsRef.current = nextErr;
+      setSwipeErrors(nextErr);
+      if (nextErr >= 4) {
+        onFailRef.current('Magnetic card reader rejected repeated rapid swipes.');
+      }
       return;
     }
 
-    if (elapsed > 1450) {
+    if (elapsed > 1750) {
       soundEngine.playReject();
       setCardProgress(0);
       setSwipeTone('WARN');
       setSwipeStatus('Too slow! Swipe briskly in one motion.');
-      setSwipeErrors((n) => {
-        if (n + 1 >= 4) onFail('Magnetic card reader timed out during swipe.');
-        return n + 1;
-      });
+      const nextErr = swipeErrorsRef.current + 1;
+      swipeErrorsRef.current = nextErr;
+      setSwipeErrors(nextErr);
+      if (nextErr >= 4) {
+        onFailRef.current('Magnetic card reader timed out during swipe.');
+      }
       return;
     }
 
+    swipeTransitionRef.current = true;
     soundEngine.playSuccess();
     setCardProgress(1);
     setSwipeTone('OK');
     setSwipeStatus('Keycard accepted! Initializing frequency alignment...');
-    window.setTimeout(() => {
+    if (swipeTimerRef.current !== null) window.clearTimeout(swipeTimerRef.current);
+    swipeTimerRef.current = window.setTimeout(() => {
+      swipeTimerRef.current = null;
       setStage('FREQ');
-    }, 450);
+    }, 400);
   };
 
   useEffect(() => {
@@ -316,10 +378,10 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
     let rafId = 0;
     let phase = 0;
     let lastTs = performance.now();
-    let lockAccum = 0;
 
     const draw = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      if (doneRef.current) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       phase += dt * 4.2;
 
@@ -345,12 +407,16 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
       const freqDiff = Math.abs(userFreqRef.current - targetFreqRef.current) / 3.0;
       const ampDiff = Math.abs(userAmpRef.current - targetAmpRef.current) / 0.65;
       const match = Math.max(0, Math.min(100, Math.round((1 - (freqDiff * 0.58 + ampDiff * 0.42)) * 100)));
-      setSyncPct(match);
+
+      if (match !== lastSyncRef.current) {
+        lastSyncRef.current = match;
+        setSyncPct(match);
+      }
 
       // Target sine wave (dashed cyan)
       ctx.save();
       ctx.setLineDash([7, 6]);
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.78)';
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.82)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       for (let x = 0; x <= w; x += 4) {
@@ -363,7 +429,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
       ctx.restore();
 
       // Player sine wave
-      const isAligned = match >= 92;
+      const isAligned = match >= FREQ_ALIGN_THRESHOLD;
       ctx.strokeStyle = isAligned ? '#00FF9D' : '#FFB800';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -375,18 +441,24 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
       }
       ctx.stroke();
 
-      if (isAligned && !doneRef.current) {
-        lockAccum += dt;
-        setHoldSec(Math.min(0.65, lockAccum));
-        if (lockAccum >= 0.65) {
-          doneRef.current = true;
-          soundEngine.playOverdriveIgnite();
-          onSuccess();
+      if (isAligned) {
+        lockAccumRef.current = Math.min(FREQ_LOCK_HOLD_SEC, lockAccumRef.current + dt);
+        const holdStep = Math.round(lockAccumRef.current * 20);
+        if (holdStep !== lastHoldStepRef.current) {
+          lastHoldStepRef.current = holdStep;
+          setHoldSec(lockAccumRef.current);
+        }
+        if (lockAccumRef.current >= FREQ_LOCK_HOLD_SEC) {
+          triggerFreqSuccess();
           return;
         }
       } else {
-        lockAccum = Math.max(0, lockAccum - dt * 1.5);
-        setHoldSec(lockAccum);
+        lockAccumRef.current = Math.max(0, lockAccumRef.current - dt * 1.4);
+        const holdStep = Math.round(lockAccumRef.current * 20);
+        if (holdStep !== lastHoldStepRef.current) {
+          lastHoldStepRef.current = holdStep;
+          setHoldSec(lockAccumRef.current);
+        }
       }
 
       rafId = requestAnimationFrame(draw);
@@ -394,7 +466,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [onSuccess, stage]);
+  }, [stage, triggerFreqSuccess]);
 
   if (stage === 'SWIPE') {
     return (
@@ -441,13 +513,19 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
             aria-valuemax={100}
             tabIndex={0}
             onKeyDown={(e) => {
+              if (swipeTransitionRef.current) return;
               if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
+                swipeTransitionRef.current = true;
                 soundEngine.playSuccess();
                 setCardProgress(1);
                 setSwipeTone('OK');
                 setSwipeStatus('Keycard accepted! Initializing frequency alignment...');
-                window.setTimeout(() => setStage('FREQ'), 400);
+                if (swipeTimerRef.current !== null) window.clearTimeout(swipeTimerRef.current);
+                swipeTimerRef.current = window.setTimeout(() => {
+                  swipeTimerRef.current = null;
+                  setStage('FREQ');
+                }, 400);
               }
             }}
             className="relative z-10 w-28 h-16 rounded-lg bg-gradient-to-br from-[#1B2B44] via-[#101C30] to-[#0A1322] border border-[#00F0FF]/65 shadow-[0_6px_22px_rgba(0,0,0,0.65)] flex flex-col justify-between p-2.5 cursor-grab active:cursor-grabbing"
@@ -475,17 +553,27 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
     );
   }
 
+  const aligned = syncPct >= FREQ_ALIGN_THRESHOLD;
+  const lockPct = Math.min(100, Math.round((holdSec / FREQ_LOCK_HOLD_SEC) * 100));
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between text-xs font-mono text-[#9FB0C8] tabular-nums">
         <span>Step 2 of 2 · Match the Cyan Signal Wave</span>
-        <span className={syncPct >= 92 ? 'text-[#00FF9D] font-bold' : 'text-[#FFB800]'}>
-          Signal Lock: {syncPct}% {syncPct >= 92 ? `(${Math.round((holdSec / 0.65) * 100)}%)` : ''}
+        <span className={aligned ? 'text-[#00FF9D] font-bold' : 'text-[#FFB800]'}>
+          Signal Lock: {syncPct}% {aligned ? `· Locking ${lockPct}%` : ''}
         </span>
       </div>
 
-      <div className="rounded-xl overflow-hidden bg-[#050912] border border-white/15">
+      <div className="rounded-xl overflow-hidden bg-[#050912] border border-white/15 relative">
         <canvas ref={waveCanvasRef} width={560} height={150} className="w-full h-[150px] block" />
+        {/* Smooth lock progress bar along the bottom of the oscilloscope */}
+        <div className="h-1.5 w-full bg-white/[0.06]">
+          <div
+            className="h-full bg-[#00FF9D] transition-[width] duration-75"
+            style={{ width: `${lockPct}%` }}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -514,12 +602,27 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
             type="range"
             min={0.25}
             max={0.95}
-            step={0.02}
+            step={0.01}
             value={userAmp}
             onChange={(e) => setUserAmp(Number(e.target.value))}
             className="w-full accent-[#00F0FF] cursor-pointer"
           />
         </label>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 text-xs text-[#9FB0C8]">
+        <span>
+          Match both sliders until the wave turns <strong className="text-[#00FF9D]">green (90%+)</strong> and hold briefly.
+        </span>
+        {aligned && (
+          <button
+            type="button"
+            onClick={triggerFreqSuccess}
+            className="px-4 py-1.5 rounded-lg bg-[#00FF9D] text-[#04100B] font-mono text-xs font-bold hover:bg-[#34FFB2] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Confirm Lock
+          </button>
+        )}
       </div>
     </div>
   );
@@ -537,6 +640,10 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const pointerTargetRef = useRef<{ x: number; y: number } | null>(null);
+  const onSuccessRef = useRef(onSuccess);
+  const onFailRef = useRef(onFail);
+  onSuccessRef.current = onSuccess;
+  onFailRef.current = onFail;
 
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
@@ -568,6 +675,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
     let rafId = 0;
     let lastTs = performance.now();
     let elapsed = 0;
+    let lastTimeTenth = -1;
     let currentHp = 3;
     let invuln = 0;
     let orbSpawnTimer = 0.5;
@@ -611,17 +719,21 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
 
     const loop = (now: number) => {
       if (finished) return;
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       elapsed += dt;
       invuln = Math.max(0, invuln - dt);
 
       const remaining = Math.max(0, surviveTarget - elapsed);
-      setTimeLeft(remaining);
+      const remTenth = Math.ceil(remaining * 10);
+      if (remTenth !== lastTimeTenth) {
+        lastTimeTenth = remTenth;
+        setTimeLeft(remaining);
+      }
       if (remaining <= 0) {
         finished = true;
         soundEngine.playSuccess();
-        onSuccess();
+        onSuccessRef.current();
         return;
       }
 
@@ -676,7 +788,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
         }
         if (currentHp <= 0) {
           finished = true;
-          onFail(reason);
+          onFailRef.current(reason);
         }
       };
 
@@ -817,7 +929,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [gate.speedMultiplier, onFail, onSuccess, surviveTarget]);
+  }, [gate.speedMultiplier, surviveTarget]);
 
   const handlePointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -865,6 +977,620 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
 }
 
 /* ============================================================================
+ * MOCK MINIGAME 4: NEURAL GRID MEMORY (3×3 PLASMA CIPHER MATRIX)
+ * ========================================================================== */
+function NeuralGridMemoryEngine({ gate, onSuccess, onFail }: EngineProps) {
+  const totalRounds = Math.max(2, gate.rounds || 3);
+  const [round, setRound] = useState(1);
+  const [phase, setPhase] = useState<'SHOWING' | 'INPUT' | 'LOCKED'>('SHOWING');
+  const [sequence, setSequence] = useState<number[]>([]);
+  const [activeTile, setActiveTile] = useState<number | null>(null);
+  const [inputStep, setInputStep] = useState(0);
+  const [flashTile, setFlashTile] = useState<{ idx: number; ok: boolean } | null>(null);
+
+  const timersRef = useRef<number[]>([]);
+  const finishedRef = useRef(false);
+  const onSuccessRef = useRef(onSuccess);
+  const onFailRef = useRef(onFail);
+  onSuccessRef.current = onSuccess;
+  onFailRef.current = onFail;
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+  }, []);
+
+  useEffect(() => {
+    clearTimers();
+    if (finishedRef.current) return;
+
+    const seqLen = 2 + round; // Round 1: 3 tiles, Round 2: 4 tiles, Round 3: 5 tiles
+    const seq: number[] = [];
+    for (let i = 0; i < seqLen; i++) {
+      let next = Math.floor(Math.random() * 9);
+      if (i > 0 && next === seq[i - 1]) {
+        next = (next + 1 + Math.floor(Math.random() * 7)) % 9;
+      }
+      seq.push(next);
+    }
+
+    setSequence(seq);
+    setInputStep(0);
+    setPhase('SHOWING');
+    setActiveTile(null);
+
+    const stepMs = Math.max(440, Math.round(560 / (gate.speedMultiplier || 1)));
+    const litMs = Math.round(stepMs * 0.62);
+
+    seq.forEach((tileIdx, i) => {
+      schedule(() => {
+        setActiveTile(tileIdx);
+        soundEngine.playUiClick();
+      }, 380 + i * stepMs);
+
+      schedule(() => {
+        setActiveTile(null);
+      }, 380 + i * stepMs + litMs);
+    });
+
+    schedule(() => {
+      setActiveTile(null);
+      setPhase('INPUT');
+    }, 380 + seq.length * stepMs + 120);
+
+    return clearTimers;
+  }, [round, gate.speedMultiplier, clearTimers, schedule]);
+
+  const handleTilePick = useCallback(
+    (tileIdx: number) => {
+      if (finishedRef.current || phase !== 'INPUT') return;
+      const expected = sequence[inputStep];
+      if (tileIdx === expected) {
+        soundEngine.playInteract();
+        setFlashTile({ idx: tileIdx, ok: true });
+        schedule(() => setFlashTile(null), 220);
+
+        const nextStep = inputStep + 1;
+        setInputStep(nextStep);
+        if (nextStep >= sequence.length) {
+          if (round >= totalRounds) {
+            finishedRef.current = true;
+            setPhase('LOCKED');
+            soundEngine.playSuccess();
+            schedule(() => onSuccessRef.current(), 280);
+          } else {
+            setPhase('LOCKED');
+            soundEngine.playSuccess();
+            schedule(() => setRound((r) => r + 1), 420);
+          }
+        }
+      } else {
+        finishedRef.current = true;
+        setFlashTile({ idx: tileIdx, ok: false });
+        soundEngine.playReject();
+        schedule(() => onFailRef.current('Neural grid mismatch — cipher pulse broke!'), 240);
+      }
+    },
+    [inputStep, phase, round, schedule, sequence, totalRounds],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (phase !== 'INPUT') return;
+      if (e.key >= '1' && e.key <= '9') {
+        e.preventDefault();
+        handleTilePick(Number(e.key) - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleTilePick, phase]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between text-xs font-mono">
+        <span className="text-[#9FB0C8]">
+          ROUND <strong className="text-[#FCD34D]">{round} / {totalRounds}</strong>
+        </span>
+        <span
+          className={`font-bold ${
+            phase === 'SHOWING' ? 'text-[#FFB800]' : phase === 'INPUT' ? 'text-[#00FF9D]' : 'text-[#00F0FF]'
+          }`}
+        >
+          {phase === 'SHOWING'
+            ? 'OBSERVE PULSE SEQUENCE...'
+            : phase === 'INPUT'
+              ? `REPEAT SEQUENCE (${inputStep}/${sequence.length})`
+              : 'PHASE LOCKED'}
+        </span>
+      </div>
+
+      <div className="max-w-[300px] mx-auto grid grid-cols-3 gap-3 p-4 rounded-2xl bg-[#050914] border border-white/12">
+        {Array.from({ length: 9 }).map((_, idx) => {
+          const isLit = activeTile === idx;
+          const isFlashOk = flashTile?.idx === idx && flashTile.ok;
+          const isFlashBad = flashTile?.idx === idx && !flashTile.ok;
+          return (
+            <button
+              key={idx}
+              type="button"
+              disabled={phase !== 'INPUT'}
+              onClick={() => handleTilePick(idx)}
+              className={`aspect-square rounded-xl border-2 font-mono text-lg font-extrabold transition-all duration-150 flex flex-col items-center justify-center ${
+                isFlashBad
+                  ? 'bg-[#FF2A5F]/35 border-[#FF2A5F] text-white shadow-[0_0_24px_rgba(255,42,95,0.65)] scale-95'
+                  : isLit || isFlashOk
+                    ? 'bg-[#00F0FF]/35 border-[#00F0FF] text-white shadow-[0_0_24px_rgba(0,240,255,0.65)] scale-105'
+                    : phase === 'INPUT'
+                      ? 'bg-[#0C1628] border-white/15 text-[#9FB0C8] hover:border-[#00F0FF]/65 hover:bg-[#10203A] hover:text-white cursor-pointer active:scale-95'
+                      : 'bg-[#08101E] border-white/10 text-[#607089] cursor-default'
+              }`}
+              aria-label={`Neural tile ${idx + 1}`}
+            >
+              <span>{idx + 1}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-xs text-[#9FB0C8] text-center">
+        Watch the glowing cyan tiles, then click or press keys <strong className="text-white">1–9</strong> in the exact same order.
+      </p>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * MOCK MINIGAME 5: QUANTUM RING ALIGN (3-RING CONCENTRIC DIAL LOCK)
+ * ========================================================================== */
+function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
+  const totalRings = Math.max(3, gate.rounds || 3);
+  const [lockedAngles, setLockedAngles] = useState<Array<number | null>>([null, null, null]);
+  const [activeRing, setActiveRing] = useState(0);
+  const [displayAngles, setDisplayAngles] = useState<number[]>([180, 90, 270]);
+
+  const anglesRef = useRef<number[]>([180, 90, 270]);
+  const activeRingRef = useRef(0);
+  const finishedRef = useRef(false);
+  const onSuccessRef = useRef(onSuccess);
+  const onFailRef = useRef(onFail);
+  onSuccessRef.current = onSuccess;
+  onFailRef.current = onFail;
+
+  // Target notch is at 0 deg (12 o'clock), tolerance narrows slightly per ring
+  const TOLERANCES = [28, 24, 21];
+  const SPEEDS = [122, -152, 184]; // deg/sec (alternating directions)
+
+  useEffect(() => {
+    activeRingRef.current = activeRing;
+  }, [activeRing]);
+
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    const mult = gate.speedMultiplier || 1;
+
+    const tick = (now: number) => {
+      if (finishedRef.current) return;
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      const idx = activeRingRef.current;
+      if (idx < totalRings) {
+        const next = [...anglesRef.current];
+        next[idx] = ((next[idx] + SPEEDS[idx % SPEEDS.length] * mult * dt) % 360 + 360) % 360;
+        anglesRef.current = next;
+        setDisplayAngles(next);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [gate.speedMultiplier, totalRings]);
+
+  const lockActiveRing = useCallback(() => {
+    if (finishedRef.current) return;
+    const idx = activeRingRef.current;
+    if (idx >= totalRings) return;
+    const angle = anglesRef.current[idx];
+    const distFromTop = Math.min(angle, 360 - angle);
+    const tol = TOLERANCES[idx] ?? 22;
+
+    if (distFromTop <= tol) {
+      soundEngine.playSuccess();
+      setLockedAngles((prev) => {
+        const updated = [...prev];
+        updated[idx] = angle;
+        return updated;
+      });
+      if (idx + 1 >= totalRings) {
+        finishedRef.current = true;
+        window.setTimeout(() => onSuccessRef.current(), 280);
+      } else {
+        setActiveRing(idx + 1);
+      }
+    } else {
+      finishedRef.current = true;
+      soundEngine.playReject();
+      onFailRef.current(`Ring ${idx + 1} missed the green alignment notch (${Math.round(distFromTop)}° off).`);
+    }
+  }, [totalRings]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        lockActiveRing();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lockActiveRing]);
+
+  const ringRadii = [98, 68, 40];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between text-xs font-mono">
+        <span className="text-[#9FB0C8]">
+          ACTIVE RING <strong className="text-[#FCD34D]">{Math.min(activeRing + 1, totalRings)} / {totalRings}</strong>
+        </span>
+        <span className="text-[#00FF9D] font-bold">TARGET: 12 O&apos;CLOCK GREEN NOTCH</span>
+      </div>
+
+      <div className="flex justify-center py-2">
+        <svg
+          viewBox="0 0 240 240"
+          className="w-[230px] h-[230px] rounded-full bg-[#050A14] border border-white/12 shadow-[inset_0_0_32px_rgba(0,240,255,0.12)]"
+        >
+          {/* Top green target wedge */}
+          <path
+            d="M 120 120 L 92 14 A 110 110 0 0 1 148 14 Z"
+            fill="rgba(0,255,157,0.14)"
+            stroke="rgba(0,255,157,0.55)"
+            strokeWidth="1.5"
+          />
+          <line x1="120" y1="8" x2="120" y2="28" stroke="#00FF9D" strokeWidth="3" strokeLinecap="round" />
+
+          {ringRadii.map((r, i) => {
+            const isLocked = lockedAngles[i] !== null;
+            const isActive = activeRing === i && !isLocked;
+            const deg = lockedAngles[i] ?? displayAngles[i] ?? 0;
+            const rad = ((deg - 90) * Math.PI) / 180;
+            const px = 120 + Math.cos(rad) * r;
+            const py = 120 + Math.sin(rad) * r;
+
+            return (
+              <g key={r}>
+                <circle
+                  cx="120"
+                  cy="120"
+                  r={r}
+                  fill="none"
+                  stroke={isLocked ? '#00FF9D' : isActive ? '#00F0FF' : 'rgba(148,163,184,0.28)'}
+                  strokeWidth={isActive ? 5 : 3.5}
+                  strokeDasharray={isLocked ? undefined : '10 6'}
+                />
+                <circle
+                  cx={px}
+                  cy={py}
+                  r={isActive ? 9 : 7}
+                  fill={isLocked ? '#00FF9D' : isActive ? '#FCD34D' : '#64748B'}
+                  stroke="#040812"
+                  strokeWidth="2"
+                />
+              </g>
+            );
+          })}
+
+          <circle cx="120" cy="120" r="14" fill="#0B1628" stroke="#00F0FF" strokeWidth="2" />
+        </svg>
+      </div>
+
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={lockActiveRing}
+          className="px-7 py-2.5 rounded-xl bg-[#00F0FF] hover:bg-[#38F5FF] text-[#040914] font-display font-extrabold text-sm tracking-wide cursor-pointer shadow-[0_0_24px_rgba(0,240,255,0.3)]"
+        >
+          Lock Ring {Math.min(activeRing + 1, totalRings)} (Space)
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * MOCK MINIGAME 6: EMP CORE INTERCEPTOR (CLICK/TAP RADAR DEFENSE)
+ * ========================================================================== */
+function EmpCoreInterceptorEngine({ gate, onSuccess, onFail }: EngineProps) {
+  const surviveSeconds = gate.surviveSeconds ?? 12;
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [timeLeft, setTimeLeft] = useState(surviveSeconds);
+  const [shieldHp, setShieldHp] = useState(3);
+  const [zappedCount, setZappedCount] = useState(0);
+
+  const onSuccessRef = useRef(onSuccess);
+  const onFailRef = useRef(onFail);
+  onSuccessRef.current = onSuccess;
+  onFailRef.current = onFail;
+
+  interface ThreatDrone {
+    id: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    r: number;
+  }
+
+  interface ZapBeam {
+    x: number;
+    y: number;
+    ttl: number;
+  }
+
+  const stateRef = useRef<{
+    drones: ThreatDrone[];
+    beams: ZapBeam[];
+    hp: number;
+    zapped: number;
+    nextId: number;
+    spawnCooldown: number;
+    elapsed: number;
+    done: boolean;
+  }>({
+    drones: [],
+    beams: [],
+    hp: 3,
+    zapped: 0,
+    nextId: 1,
+    spawnCooldown: 0.4,
+    elapsed: 0,
+    done: false,
+  });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const coreR = 26;
+    const speedMult = gate.speedMultiplier || 1;
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const spawnDrone = () => {
+      const s = stateRef.current;
+      const edge = Math.floor(Math.random() * 4);
+      let x = 0;
+      let y = 0;
+      if (edge === 0) {
+        x = Math.random() * W;
+        y = -14;
+      } else if (edge === 1) {
+        x = W + 14;
+        y = Math.random() * H;
+      } else if (edge === 2) {
+        x = Math.random() * W;
+        y = H + 14;
+      } else {
+        x = -14;
+        y = Math.random() * H;
+      }
+      const dx = cx - x;
+      const dy = cy - y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const speed = (62 + Math.random() * 28) * speedMult;
+      s.drones.push({
+        id: s.nextId++,
+        x,
+        y,
+        vx: (dx / dist) * speed,
+        vy: (dy / dist) * speed,
+        r: 16,
+      });
+    };
+
+    const tick = (now: number) => {
+      const s = stateRef.current;
+      if (s.done) return;
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      s.elapsed += dt;
+      const remaining = Math.max(0, surviveSeconds - s.elapsed);
+      setTimeLeft(Math.ceil(remaining));
+
+      if (remaining <= 0) {
+        s.done = true;
+        soundEngine.playSuccess();
+        onSuccessRef.current();
+        return;
+      }
+
+      s.spawnCooldown -= dt;
+      if (s.spawnCooldown <= 0) {
+        spawnDrone();
+        s.spawnCooldown = Math.max(0.68, 1.08 - s.elapsed * 0.025);
+      }
+
+      const alive: ThreatDrone[] = [];
+      for (const d of s.drones) {
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        const distToCore = Math.hypot(d.x - cx, d.y - cy);
+        if (distToCore <= coreR + d.r - 4) {
+          s.hp -= 1;
+          setShieldHp(Math.max(0, s.hp));
+          soundEngine.playReject();
+          if (s.hp <= 0) {
+            s.done = true;
+            onFailRef.current('EMP drones breached the Mock Core shield!');
+            return;
+          }
+        } else {
+          alive.push(d);
+        }
+      }
+      s.drones = alive;
+
+      s.beams = s.beams
+        .map((b) => ({ ...b, ttl: b.ttl - dt }))
+        .filter((b) => b.ttl > 0);
+
+      // Draw radar arena
+      ctx.fillStyle = '#050A14';
+      ctx.fillRect(0, 0, W, H);
+
+      // Concentric radar rings
+      ctx.strokeStyle = 'rgba(0,240,255,0.12)';
+      ctx.lineWidth = 1;
+      for (const r of [55, 105, 160]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Crosshairs
+      ctx.beginPath();
+      ctx.moveTo(cx, 0);
+      ctx.lineTo(cx, H);
+      ctx.moveTo(0, cy);
+      ctx.lineTo(W, cy);
+      ctx.stroke();
+
+      // Interceptor beams
+      for (const b of s.beams) {
+        const alpha = Math.max(0, Math.min(1, b.ttl / 0.2));
+        ctx.strokeStyle = `rgba(0,240,255,${alpha})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(0,255,157,${alpha * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, Math.max(2, 18 * (1 - alpha) + 4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Central core
+      ctx.fillStyle = s.hp >= 2 ? 'rgba(0,240,255,0.22)' : 'rgba(255,184,0,0.25)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = s.hp >= 2 ? '#00F0FF' : '#FFB800';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CORE', cx, cy);
+
+      // EMP threat drones
+      for (const d of s.drones) {
+        ctx.fillStyle = 'rgba(255,42,95,0.28)';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r + 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FF2A5F';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#FFD1DC';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText('EMP', d.x, d.y);
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [gate.speedMultiplier, surviveSeconds]);
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const s = stateRef.current;
+    if (s.done) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const py = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+    let hitIdx = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < s.drones.length; i++) {
+      const d = s.drones[i];
+      const dist = Math.hypot(d.x - px, d.y - py);
+      if (dist <= d.r + 16 && dist < bestDist) {
+        bestDist = dist;
+        hitIdx = i;
+      }
+    }
+
+    if (hitIdx >= 0) {
+      const [target] = s.drones.splice(hitIdx, 1);
+      s.beams.push({ x: target.x, y: target.y, ttl: 0.22 });
+      s.zapped += 1;
+      setZappedCount(s.zapped);
+      soundEngine.playInteract();
+    } else {
+      s.beams.push({ x: px, y: py, ttl: 0.14 });
+      soundEngine.playUiClick();
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between text-xs font-mono">
+        <span className="text-[#9FB0C8]">
+          SHIELD INTEGRITY <strong className={shieldHp > 1 ? 'text-[#00FF9D]' : 'text-[#FF5C85]'}>{shieldHp} / 3</strong>
+        </span>
+        <span className="text-[#00F0FF] font-bold">NEUTRALIZED: {zappedCount}</span>
+        <span className="text-[#FCD34D] font-bold">TIME LEFT: {timeLeft}s</span>
+      </div>
+
+      <div className="rounded-xl overflow-hidden border border-white/15 bg-[#050A14]">
+        <canvas
+          ref={canvasRef}
+          width={560}
+          height={270}
+          onPointerDown={handleCanvasPointerDown}
+          className="w-full h-[250px] sm:h-[270px] block cursor-crosshair touch-none"
+        />
+      </div>
+
+      <p className="text-xs text-[#9FB0C8]">
+        Click or tap incoming <strong className="text-[#FF6B8E]">red EMP drones</strong> to zap them before they strike the central Core.
+      </p>
+    </div>
+  );
+}
+
+/* ============================================================================
  * MAIN GATE-BREAKER MODAL HOST
  * ========================================================================== */
 export function GateBreakerModal() {
@@ -877,56 +1603,90 @@ export function GateBreakerModal() {
   const [attempts, setAttempts] = useState(1);
   const [failReason, setFailReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmMarkIncorrect, setConfirmMarkIncorrect] = useState(false);
+  const [markedIncorrect, setMarkedIncorrect] = useState(false);
   const [reward, setReward] = useState<{ bonusPoints: number; batteryBoostPct: number } | null>(null);
   const [runNonce, setRunNonce] = useState(0);
+
+  const gateIdRef = useRef<string | null>(gate?.id ?? null);
+  const attemptsRef = useRef(attempts);
+  const submittingRef = useRef(false);
+  gateIdRef.current = gate?.id ?? null;
+  attemptsRef.current = attempts;
 
   useEffect(() => {
     setPhase('BRIEFING');
     setAttempts(1);
     setFailReason('');
     setSubmitting(false);
+    setConfirmMarkIncorrect(false);
+    setMarkedIncorrect(false);
+    submittingRef.current = false;
     setReward(null);
     setRunNonce((n) => n + 1);
   }, [gate?.id]);
 
+  const handleEngineSuccess = useCallback(async () => {
+    const activeGateId = gateIdRef.current;
+    if (!activeGateId || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const res = await completeGateMinigame(activeGateId, attemptsRef.current, false);
+      if (res) {
+        setMarkedIncorrect(false);
+        setConfirmMarkIncorrect(false);
+        setReward({ bonusPoints: res.bonusPoints, batteryBoostPct: res.batteryBoostPct });
+        setPhase('CLEARED');
+      } else {
+        setFailReason('Could not sync gate breach with server. Please try again.');
+        setPhase('FAILED');
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }, [completeGateMinigame]);
+
+  const handleMarkIncorrect = useCallback(async () => {
+    const activeGateId = gateIdRef.current;
+    if (!activeGateId || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const res = await completeGateMinigame(activeGateId, attemptsRef.current, true);
+      if (res) {
+        setMarkedIncorrect(true);
+        setConfirmMarkIncorrect(false);
+        setReward({ bonusPoints: res.bonusPoints, batteryBoostPct: res.batteryBoostPct });
+        setPhase('CLEARED');
+      } else {
+        setFailReason('Could not record gate bypass with server. Please retry.');
+        setPhase('FAILED');
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }, [completeGateMinigame]);
+
+  const handleEngineFail = useCallback((reason: string) => {
+    setFailReason(reason);
+    setConfirmMarkIncorrect(false);
+    setPhase('FAILED');
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    setAttempts((a) => a + 1);
+    setFailReason('');
+    setConfirmMarkIncorrect(false);
+    setRunNonce((n) => n + 1);
+    setPhase('PLAYING');
+  }, []);
+
   if (!gate) return null;
 
   const isMock = gate.mode === 'MOCK';
-
-  const handleEngineSuccess = async () => {
-    setSubmitting(true);
-    const res = await completeGateMinigame(gate.id, attempts, false);
-    setSubmitting(false);
-    if (res) {
-      setReward({ bonusPoints: res.bonusPoints, batteryBoostPct: res.batteryBoostPct });
-      setPhase('CLEARED');
-    } else {
-      setFailReason('Could not sync gate breach with server. Please try again.');
-      setPhase('FAILED');
-    }
-  };
-
-  const handleManualOverride = async () => {
-    setSubmitting(true);
-    const res = await completeGateMinigame(gate.id, attempts, true);
-    setSubmitting(false);
-    if (res) {
-      setReward({ bonusPoints: res.bonusPoints, batteryBoostPct: res.batteryBoostPct });
-      setPhase('CLEARED');
-    }
-  };
-
-  const handleEngineFail = (reason: string) => {
-    setFailReason(reason);
-    setPhase('FAILED');
-  };
-
-  const handleRetry = () => {
-    setAttempts((a) => a + 1);
-    setFailReason('');
-    setRunNonce((n) => n + 1);
-    setPhase('PLAYING');
-  };
 
   const handleProceedAfterClear = async () => {
     const targetChapter = gate.targetChapter;
@@ -941,7 +1701,47 @@ export function GateBreakerModal() {
       ? Zap
       : gate.minigameType === 'KEYCARD_FREQUENCY'
         ? Radio
-        : Shield;
+        : gate.minigameType === 'NEURAL_GRID_MEMORY'
+          ? Grid3X3
+          : gate.minigameType === 'QUANTUM_RING_ALIGN'
+            ? Compass
+            : gate.minigameType === 'EMP_CORE_INTERCEPTOR'
+              ? Crosshair
+              : Shield;
+
+  const renderMarkIncorrectControl = () => (
+    <div className="flex flex-wrap items-center gap-2">
+      {!confirmMarkIncorrect ? (
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => setConfirmMarkIncorrect(true)}
+          className="px-3.5 py-2 rounded-xl bg-[#FFB800]/[0.08] border border-[#FFB800]/45 text-[#FDE68A] hover:bg-[#FFB800]/[0.16] hover:border-[#FFB800]/80 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          Mark Incorrect &amp; Unlock Gate (0 Bonus Pts)
+        </button>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleMarkIncorrect}
+            className="px-3.5 py-2 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-[#05080F] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {submitting ? 'Logging...' : 'Confirm Incorrect & Unlock'}
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => setConfirmMarkIncorrect(false)}
+            className="px-3 py-2 rounded-xl border border-white/15 text-[#C8D6E8] hover:text-white hover:bg-white/[0.06] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -955,7 +1755,9 @@ export function GateBreakerModal() {
         <div
           className={`h-1 w-full ${
             phase === 'CLEARED'
-              ? 'bg-[#00FF9D]'
+              ? markedIncorrect
+                ? 'bg-[#FFB800]'
+                : 'bg-[#00FF9D]'
               : phase === 'FAILED'
                 ? 'bg-[#FF2A5F]'
                 : isMock
@@ -1047,28 +1849,58 @@ export function GateBreakerModal() {
           )}
 
           {phase === 'PLAYING' && (
-            <div key={runNonce}>
-              {gate.minigameType === 'REACTOR_STABILIZER' && (
-                <ReactorStabilizerEngine
-                  gate={gate}
-                  onSuccess={handleEngineSuccess}
-                  onFail={handleEngineFail}
-                />
-              )}
-              {gate.minigameType === 'KEYCARD_FREQUENCY' && (
-                <KeycardFrequencyEngine
-                  gate={gate}
-                  onSuccess={handleEngineSuccess}
-                  onFail={handleEngineFail}
-                />
-              )}
-              {gate.minigameType === 'LASER_SHIELD_DODGE' && (
-                <LaserShieldDodgeEngine
-                  gate={gate}
-                  onSuccess={handleEngineSuccess}
-                  onFail={handleEngineFail}
-                />
-              )}
+            <div className="space-y-5">
+              <div key={runNonce}>
+                {gate.minigameType === 'REACTOR_STABILIZER' && (
+                  <ReactorStabilizerEngine
+                    gate={gate}
+                    onSuccess={handleEngineSuccess}
+                    onFail={handleEngineFail}
+                  />
+                )}
+                {gate.minigameType === 'KEYCARD_FREQUENCY' && (
+                  <KeycardFrequencyEngine
+                    gate={gate}
+                    onSuccess={handleEngineSuccess}
+                    onFail={handleEngineFail}
+                  />
+                )}
+                {gate.minigameType === 'LASER_SHIELD_DODGE' && (
+                  <LaserShieldDodgeEngine
+                    gate={gate}
+                    onSuccess={handleEngineSuccess}
+                    onFail={handleEngineFail}
+                  />
+                )}
+                {gate.minigameType === 'NEURAL_GRID_MEMORY' && (
+                  <NeuralGridMemoryEngine
+                    gate={gate}
+                    onSuccess={handleEngineSuccess}
+                    onFail={handleEngineFail}
+                  />
+                )}
+                {gate.minigameType === 'QUANTUM_RING_ALIGN' && (
+                  <QuantumRingAlignEngine
+                    gate={gate}
+                    onSuccess={handleEngineSuccess}
+                    onFail={handleEngineFail}
+                  />
+                )}
+                {gate.minigameType === 'EMP_CORE_INTERCEPTOR' && (
+                  <EmpCoreInterceptorEngine
+                    gate={gate}
+                    onSuccess={handleEngineSuccess}
+                    onFail={handleEngineFail}
+                  />
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-[#8E9EB5]">
+                  Unable to finish? Log as Incorrect to unlock the gate with 0 bonus points.
+                </span>
+                {renderMarkIncorrectControl()}
+              </div>
             </div>
           )}
 
@@ -1082,21 +1914,12 @@ export function GateBreakerModal() {
                 </div>
               </div>
 
+              <p className="text-xs font-mono text-[#9FB0C8]">
+                Retry clear awards +{GATE_REWARD_CONFIG.RETRY_CLEAR_POINTS} Bonus Pts &amp; +{GATE_REWARD_CONFIG.RETRY_CLEAR_BATTERY_PCT}% Battery, or log as Incorrect to open the gate with 0 Bonus Pts (+{GATE_REWARD_CONFIG.OVERRIDE_BATTERY_PCT}% Battery).
+              </p>
+
               <div className="flex flex-wrap items-center justify-between gap-3">
-                {attempts >= 2 ? (
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={handleManualOverride}
-                    className="px-4 py-2.5 rounded-xl bg-[#FFB800]/12 border border-[#FFB800]/50 text-[#FDE68A] hover:bg-[#FFB800]/20 text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                  >
-                    Manual Gate Override (+{GATE_REWARD_CONFIG.OVERRIDE_BATTERY_PCT}% Battery)
-                  </button>
-                ) : (
-                  <span className="text-xs font-mono text-[#9FB0C8]">
-                    Retry clear awards +{GATE_REWARD_CONFIG.RETRY_CLEAR_POINTS} Bonus Pts &amp; +{GATE_REWARD_CONFIG.RETRY_CLEAR_BATTERY_PCT}% Battery
-                  </span>
-                )}
+                {renderMarkIncorrectControl()}
 
                 <button
                   type="button"
@@ -1113,16 +1936,30 @@ export function GateBreakerModal() {
 
           {phase === 'CLEARED' && (
             <div className="space-y-5">
-              <div className="rounded-xl bg-[#00FF9D]/12 border border-[#00FF9D]/55 p-5 flex items-start gap-3.5">
-                <CheckCircle2 className="w-6 h-6 text-[#00FF9D] shrink-0 mt-0.5" />
+              <div
+                className={`rounded-xl p-5 flex items-start gap-3.5 border ${
+                  markedIncorrect
+                    ? 'bg-[#FFB800]/12 border-[#FFB800]/55'
+                    : 'bg-[#00FF9D]/12 border-[#00FF9D]/55'
+                }`}
+              >
+                <CheckCircle2
+                  className={`w-6 h-6 shrink-0 mt-0.5 ${
+                    markedIncorrect ? 'text-[#FCD34D]' : 'text-[#00FF9D]'
+                  }`}
+                />
                 <div className="space-y-1.5">
                   <p className="font-display text-lg font-bold text-white">
-                    Bulkhead Gate Breached!
+                    {markedIncorrect ? 'Gate Marked Incorrect & Unlocked' : 'Bulkhead Gate Breached!'}
                   </p>
-                  <p className="text-sm text-[#D8FFF0] font-mono tabular-nums">
+                  <p
+                    className={`text-sm font-mono tabular-nums ${
+                      markedIncorrect ? 'text-[#FEF3C7]' : 'text-[#D8FFF0]'
+                    }`}
+                  >
                     {reward && reward.bonusPoints > 0
                       ? `+${reward.bonusPoints} Bonus Points · +${reward.batteryBoostPct}% System Battery Recharged`
-                      : `Gate Unlocked · +${reward?.batteryBoostPct ?? 10}% System Battery Recharged`}
+                      : `0 Bonus Points · +${reward?.batteryBoostPct ?? GATE_REWARD_CONFIG.OVERRIDE_BATTERY_PCT}% System Battery Recharged`}
                   </p>
                 </div>
               </div>

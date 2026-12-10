@@ -12,6 +12,7 @@ import path from 'path';
 import { Router } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { synthesizeEdgeNeuralMp3, type EdgeSynthOptions } from '../services/edgeNeuralTts.ts';
+import { prepareTextForSpeech } from '../../shared/speechPronunciation.ts';
 
 export const voiceRouter = Router();
 
@@ -108,7 +109,7 @@ const GEMINI_BACKUP_PROFILES: Record<VoiceSpeaker, GeminiSpeakerProfile> = {
   },
 };
 
-const CACHE_VERSION = 'edge_in_v3';
+const CACHE_VERSION = 'edge_in_v4';
 const MAX_MEM_CACHE_ITEMS = 1200;
 const DISK_CACHE_DIR = path.resolve(process.cwd(), '.cache', 'voice-tts');
 
@@ -142,10 +143,7 @@ function getGeminiClient(): GoogleGenAI | null {
 }
 
 function normalizeSpokenText(raw: string): string {
-  return raw
-    .replace(/[\x00-\x1f\x7f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return prepareTextForSpeech(raw);
 }
 
 function makeCacheKey(speaker: VoiceSpeaker, text: string): string {
@@ -201,6 +199,13 @@ async function writeDiskCache(key: string, entry: CachedAudio): Promise<void> {
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
+  if (ipMissTimestamps.size > 500) {
+    for (const [key, tsList] of ipMissTimestamps.entries()) {
+      const alive = tsList.filter((t) => now - t < missWindowMs);
+      if (alive.length === 0) ipMissTimestamps.delete(key);
+      else ipMissTimestamps.set(key, alive);
+    }
+  }
   const prev = ipMissTimestamps.get(ip) || [];
   const recent = prev.filter((t) => now - t < missWindowMs);
   if (recent.length >= maxMissesPerMin) {

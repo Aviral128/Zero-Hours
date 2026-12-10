@@ -50,7 +50,7 @@ export default function App() {
   const adminBroadcast = useGameStore((s) => s.adminBroadcast);
   const setAdminBroadcast = useGameStore((s) => s.setAdminBroadcast);
   const showToast = useGameStore((s) => s.showToast);
-  const setScreen = useGameStore((s) => s.setScreen);
+  const disconnectSession = useGameStore((s) => s.disconnectSession);
 
   // Block right-click context menu, Inspect/DevTools, View Source, and browser shortcuts
   useEffect(() => {
@@ -300,8 +300,8 @@ export default function App() {
               try {
                 const payload = JSON.parse(dataLines.join('\n'));
                 if (payload?.action === 'KICK' || payload?.action === 'REVOKE') {
+                  disconnectSession('LOGIN');
                   showToast(payload.reason || 'Session disconnected by Competition Command.');
-                  setScreen('LOGIN');
                 } else if (payload?.action === 'SYNC') {
                   if (payload.reason) showToast(String(payload.reason));
                   void refreshSession();
@@ -339,7 +339,7 @@ export default function App() {
       if (activeController) activeController.abort();
       clearInterval(poll);
     };
-  }, [authToken, bootstrap?.mode, bootstrap?.student.id, isAdminRoute, refreshSession, screen, setActiveMode, setAdminBroadcast, setConnectionState, setScreen, showToast, updateBatch]);
+  }, [authToken, bootstrap?.mode, bootstrap?.student.id, disconnectSession, isAdminRoute, refreshSession, screen, setActiveMode, setAdminBroadcast, setConnectionState, showToast, updateBatch]);
 
   if (isAdminRoute) {
     return (

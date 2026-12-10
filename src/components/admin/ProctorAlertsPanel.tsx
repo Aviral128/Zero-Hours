@@ -1,0 +1,352 @@
+import { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FlaskConical,
+  Lock,
+  ShieldAlert,
+  Unlock,
+} from 'lucide-react';
+import { PROCTOR_MAX_WARNINGS } from '../../shared/types.ts';
+
+export interface ProctorReportItem {
+  key: string;
+  mode: 'REAL' | 'MOCK';
+  studentId: number;
+  operatorId: string;
+  fullName: string;
+  className: string;
+  section: string;
+  batchCode: string | null;
+  warningsCount: number;
+  proctorLocked: boolean;
+  proctorLockedAt: string | null;
+  proctorLastViolation: string | null;
+  updatedAt: string;
+}
+
+export interface ProctorHistoryItem {
+  id: number;
+  action: string;
+  actorType: string;
+  actorId: string;
+  targetType: string | null;
+  targetId: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ProctorReportsPayload {
+  locked: ProctorReportItem[];
+  warnings: ProctorReportItem[];
+  history: ProctorHistoryItem[];
+  counts: {
+    lockedTotal: number;
+    warningsTotal: number;
+    officialLocked: number;
+    mockLocked: number;
+    officialWarnings: number;
+    mockWarnings: number;
+  };
+}
+
+interface ProctorAlertsPanelProps {
+  data: ProctorReportsPayload;
+  onUnlockOfficial: (studentId: number) => Promise<void>;
+  onUnlockMock: (studentId: number) => Promise<void>;
+  busyKey: string | null;
+}
+
+export function ProctorAlertsPanel({
+  data,
+  onUnlockOfficial,
+  onUnlockMock,
+  busyKey,
+}: ProctorAlertsPanelProps) {
+  const [modeFilter, setModeFilter] = useState<'ALL' | 'REAL' | 'MOCK'>('ALL');
+
+  const lockedRows = data.locked.filter((r) => modeFilter === 'ALL' || r.mode === modeFilter);
+  const warningRows = data.warnings.filter((r) => modeFilter === 'ALL' || r.mode === modeFilter);
+  const historyRows = data.history.filter((h) => {
+    if (modeFilter === 'ALL') return true;
+    const isMock = h.action.startsWith('MOCK_') || h.targetType === 'MOCK_STUDENT';
+    return modeFilter === 'MOCK' ? isMock : !isMock;
+  });
+
+  const handleAction = (row: ProctorReportItem) => {
+    if (row.mode === 'MOCK') {
+      void onUnlockMock(row.studentId);
+    } else {
+      void onUnlockOfficial(row.studentId);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Scope Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-white flex items-center gap-2.5">
+            <ShieldAlert className="w-5 h-5 text-[#FF5C85]" />
+            <span>Proctoring Warnings &amp; Locked Workstations</span>
+          </h2>
+          <p className="text-xs text-[#8B97AB] mt-0.5">
+            Dedicated proctoring monitor — kept strictly separate from Technical Errors &amp; System Incidents.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-[#06070A] border border-[#1E2430]">
+          {(['ALL', 'REAL', 'MOCK'] as const).map((scope) => (
+            <button
+              key={scope}
+              type="button"
+              onClick={() => setModeFilter(scope)}
+              className={`px-3 py-1.5 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
+                modeFilter === scope
+                  ? 'bg-[#FF2A5F] text-white'
+                  : 'text-[#9BA8BC] hover:text-white'
+              }`}
+            >
+              {scope === 'ALL'
+                ? `All (${data.counts.lockedTotal + data.counts.warningsTotal})`
+                : scope === 'REAL'
+                  ? `Official (${data.counts.officialLocked + data.counts.officialWarnings})`
+                  : `Mock (${data.counts.mockLocked + data.counts.mockWarnings})`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#120409] border border-[#FF2A5F]/45 rounded-xl p-4">
+          <div className="text-xs font-mono text-[#FF85A1]">Locked Workstations</div>
+          <div className="font-mono text-2xl font-bold text-[#FF5C85] tabular-nums mt-1.5">
+            {data.counts.lockedTotal}
+          </div>
+          <div className="text-[11px] font-mono text-[#A68B94] mt-1">
+            Official: {data.counts.officialLocked} · Mock: {data.counts.mockLocked}
+          </div>
+        </div>
+        <div className="bg-[#120C03] border border-[#FFB800]/40 rounded-xl p-4">
+          <div className="text-xs font-mono text-[#FCD34D]">Active Warnings (1–{PROCTOR_MAX_WARNINGS})</div>
+          <div className="font-mono text-2xl font-bold text-[#FFB800] tabular-nums mt-1.5">
+            {data.counts.warningsTotal}
+          </div>
+          <div className="text-[11px] font-mono text-[#B0A182] mt-1">
+            Official: {data.counts.officialWarnings} · Mock: {data.counts.mockWarnings}
+          </div>
+        </div>
+        <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-4">
+          <div className="text-xs font-mono text-[#8B97AB]">Lock Threshold</div>
+          <div className="font-mono text-2xl font-bold text-white tabular-nums mt-1.5">
+            {PROCTOR_MAX_WARNINGS + 1} Strikes
+          </div>
+          <div className="text-[11px] text-[#7F8C9F] mt-1">Auto-locks after {PROCTOR_MAX_WARNINGS} warnings</div>
+        </div>
+        <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-4">
+          <div className="text-xs font-mono text-[#8B97AB]">Logged Proctoring Events</div>
+          <div className="font-mono text-2xl font-bold text-[#00F0FF] tabular-nums mt-1.5">
+            {data.history.length}
+          </div>
+          <div className="text-[11px] text-[#7F8C9F] mt-1">Recent warnings, lockouts &amp; unlocks</div>
+        </div>
+      </div>
+
+      {/* Section 1: Currently Locked Workstations */}
+      <section className="bg-[#06070A] border border-[#FF2A5F]/45 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 bg-[#16040A] border-b border-[#FF2A5F]/35 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-[#FF5C85]" />
+            <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
+              Locked Workstations ({lockedRows.length})
+            </h3>
+          </div>
+          <span className="font-mono text-[11px] text-[#FF85A1]">
+            Admin unlock required before participant can resume
+          </span>
+        </div>
+
+        {lockedRows.length === 0 ? (
+          <div className="px-5 py-8 text-center text-sm text-[#8B97AB] flex flex-col items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 text-[#00FF9D]" />
+            <span>No workstations are currently locked.</span>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#1A1218]">
+            {lockedRows.map((row) => {
+              const isBusy = busyKey === row.key;
+              return (
+                <div
+                  key={row.key}
+                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#10060B] transition-colors"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                          row.mode === 'MOCK'
+                            ? 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#FCD34D]'
+                            : 'bg-[#00F0FF]/14 border border-[#00F0FF]/40 text-[#00F0FF]'
+                        }`}
+                      >
+                        {row.mode === 'MOCK' ? 'MOCK' : 'OFFICIAL'}
+                      </span>
+                      <span className="font-semibold text-white">{row.fullName}</span>
+                      <span className="font-mono text-xs text-[#00F0FF]">{row.operatorId}</span>
+                      {row.batchCode && (
+                        <span className="font-mono text-[11px] text-[#8B97AB]">· {row.batchCode}</span>
+                      )}
+                      <span className="font-mono text-[11px] font-bold text-[#FF5C85]">
+                        · {row.warningsCount} strikes (LOCKED)
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#E5CBD3]">
+                      Reason: {row.proctorLastViolation || 'Exceeded fullscreen / tab-switch warnings'}
+                      {row.proctorLockedAt && (
+                        <span className="font-mono text-[11px] text-[#9A7F89] ml-2">
+                          @ {new Date(row.proctorLockedAt).toLocaleTimeString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleAction(row)}
+                    className="px-3.5 py-2 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>{isBusy ? 'Unlocking...' : 'Unlock Screen'}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Section 2: Active Proctoring Warnings */}
+      <section className="bg-[#06070A] border border-[#FFB800]/35 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 bg-[#120C03] border-b border-[#FFB800]/25 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#FFB800]" />
+            <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
+              Active Warnings ({warningRows.length})
+            </h3>
+          </div>
+          <span className="font-mono text-[11px] text-[#FCD34D]">
+            1–{PROCTOR_MAX_WARNINGS} strikes issued (not yet locked)
+          </span>
+        </div>
+
+        {warningRows.length === 0 ? (
+          <div className="px-5 py-7 text-center text-sm text-[#8B97AB]">
+            No active proctoring warnings right now.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#1A1812]">
+            {warningRows.map((row) => {
+              const isBusy = busyKey === row.key;
+              return (
+                <div
+                  key={row.key}
+                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#110D06] transition-colors"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                          row.mode === 'MOCK'
+                            ? 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#FCD34D]'
+                            : 'bg-[#00F0FF]/14 border border-[#00F0FF]/40 text-[#00F0FF]'
+                        }`}
+                      >
+                        {row.mode === 'MOCK' ? 'MOCK' : 'OFFICIAL'}
+                      </span>
+                      <span className="font-semibold text-white">{row.fullName}</span>
+                      <span className="font-mono text-xs text-[#00F0FF]">{row.operatorId}</span>
+                      {row.batchCode && (
+                        <span className="font-mono text-[11px] text-[#8B97AB]">· {row.batchCode}</span>
+                      )}
+                      <span className="font-mono text-[11px] font-bold text-[#FFB800]">
+                        · Warning {row.warningsCount}/{PROCTOR_MAX_WARNINGS}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#E2D6B8]">
+                      Last alert: {row.proctorLastViolation || 'Focus / Fullscreen alert'}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleAction(row)}
+                    className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#FFB800]/50 text-[#FCD34D] hover:bg-[#FFB800]/15 font-mono text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>{isBusy ? 'Clearing...' : 'Clear Strikes'}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Section 3: Proctoring Violation Timeline */}
+      <section className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 bg-[#090B10] border-b border-[#1E2430] flex items-center justify-between gap-3">
+          <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
+            Proctoring Event History ({historyRows.length})
+          </h3>
+          <span className="font-mono text-[11px] text-[#7F8C9F]">
+            Chronological log of warnings, lockouts &amp; admin unlocks
+          </span>
+        </div>
+
+        <div className="divide-y divide-[#161B24] max-h-96 overflow-y-auto text-xs">
+          {historyRows.length === 0 ? (
+            <div className="px-5 py-7 text-center text-[#778499]">No proctoring events recorded yet.</div>
+          ) : (
+            historyRows.map((entry) => {
+              const isLock = entry.action.includes('LOCKED') && !entry.action.includes('UNLOCKED');
+              const isUnlock = entry.action.includes('UNLOCKED') || entry.action.includes('CLEARED');
+              const isMock = entry.action.startsWith('MOCK_') || entry.targetType === 'MOCK_STUDENT';
+              const summary =
+                entry.details && typeof entry.details.summary === 'string'
+                  ? entry.details.summary
+                  : entry.details && typeof entry.details.reasonLabel === 'string'
+                    ? entry.details.reasonLabel
+                    : null;
+              return (
+                <div key={entry.id} className="px-5 py-2.5 flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex flex-wrap items-center gap-2">
+                    {isMock && <FlaskConical className="w-3.5 h-3.5 text-[#FCD34D] shrink-0" />}
+                    <span
+                      className={`font-mono font-bold ${
+                        isLock
+                          ? 'text-[#FF5C85]'
+                          : isUnlock
+                            ? 'text-[#00FF9D]'
+                            : 'text-[#FFB800]'
+                      }`}
+                    >
+                      {entry.action}
+                    </span>
+                    <span className="font-mono text-[#DCE6F4]">{entry.actorId}</span>
+                    {summary && <span className="text-[#9BA8BC] truncate max-w-[360px]">— {summary}</span>}
+                  </div>
+                  <span className="font-mono text-[11px] text-[#6F7D92] shrink-0 tabular-nums">
+                    {new Date(entry.createdAt).toLocaleTimeString()}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

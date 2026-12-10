@@ -38,6 +38,7 @@ import { CutscenePlayer } from '../cutscene/CutscenePlayer.tsx';
 import { TOTAL_CHALLENGES, type SectorId } from '../../shared/types.ts';
 import { getGateForChapterTransition, getMockGateForObstacle } from '../../shared/gateMinigames.ts';
 import { TEMI_EXPRESSIONS, type TemiMood } from '../../shared/temiExpressions.ts';
+import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
 import { createEchoIntercept, type EchoInterceptMessage } from '../../shared/echoReactions.ts';
 import { personalizeDialogue } from '../../shared/cutscenes.ts';
 import {
@@ -345,7 +346,7 @@ export function GameWorkspace() {
   const isMockMode = bootstrap?.mode === 'MOCK' || activeSectorId === 'MOCK_TRAINING_SECTOR';
   let activeTemiMood: TemiMood = 'CALM';
   let activeTemiLine = isMockMode
-    ? 'Complete all 20 Round 2 practice stations across Orientation Bay, Diagnostics Wing, Quantum Relay Vault, and Simulation Core (M20).'
+    ? 'Complete all 20 Mock Arena practice stations across Orientation Bay, Diagnostics Wing, Quantum Relay Vault, and Simulation Core (M20).'
     : CHAPTER_OBJECTIVES[sectorMap.chapterNumber];
 
   if (temiReaction) {
@@ -695,7 +696,7 @@ export function GameWorkspace() {
       {nearbyPrompt && !activeChallenge && !activeGateMinigame && !activeCutsceneId && !fullMapOpen && (
         <div className="absolute bottom-[82px] left-1/2 -translate-x-1/2 z-20 px-4 py-2 pragmata-chamfer-sm visor-hud-pod !border-[#00F0FF]/85 text-xs sm:text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_30px_rgba(0,240,255,0.3)] whitespace-nowrap flex items-center gap-2.5 modal-pop-in">
           <kbd className="chrono-kbd !text-[#00F0FF] !border-[#00F0FF]/55">E</kbd>
-          <span>{nearbyPrompt}</span>
+          <span>{nearbyPrompt.replace(/^\[E\]\s*/i, '')}</span>
         </div>
       )}
 
@@ -1780,7 +1781,7 @@ const RULE_BOOK_SECTIONS = [
     title: 'Facility Mission & Sectors',
     subtitle: '5 Sectors · 20 Chambers · 100 Stations · 4 Gate Minigames',
     accent: '#00F0FF',
-    art: '/src/assets/images/sector_lab_environment_1795774813947.jpg',
+    art: IMAGE_ASSETS.sectorLabEnvironment,
     artAlt: 'Chronosphere Engineering Wing laboratory',
     guideName: 'TEMI · Unit 01',
     guidePortrait: TEMI_EXPRESSIONS.HAPPY.src,
@@ -1795,7 +1796,7 @@ const RULE_BOOK_SECTIONS = [
     title: 'Scoring, Attempts & Ranking',
     subtitle: 'Single-Attempt Options · Server-Verified Tie-Breakers',
     accent: '#00FF9D',
-    art: '/src/assets/images/central_chronosphere_chamber_1795605247717.jpg',
+    art: IMAGE_ASSETS.centralChronosphereChamber,
     artAlt: 'Central Chronosphere reactor core',
     guideName: 'TEMI · Unit 01',
     guidePortrait: TEMI_EXPRESSIONS.CALM.src,
@@ -1810,7 +1811,7 @@ const RULE_BOOK_SECTIONS = [
     title: 'Battery, Stopwatch & Proctoring',
     subtitle: 'Personal 3-Hour Reserve · Fullscreen Integrity · 3-Strike Policy',
     accent: '#FF4D79',
-    art: '/src/assets/images/cutscene_comms_array_1795780275901.jpg',
+    art: IMAGE_ASSETS.cutsceneCommsArray,
     artAlt: 'Chronosphere security communications array',
     guideName: 'TEMI · Security Alert',
     guidePortrait: TEMI_EXPRESSIONS.ALERT.src,
@@ -1825,7 +1826,7 @@ const RULE_BOOK_SECTIONS = [
     title: 'Field Controls & Live Test',
     subtitle: 'Keyboard, Mouse, Enter Submit & Minigame Controls',
     accent: '#00F0FF',
-    art: '/src/assets/images/temporal_sector_chamber_1795774814711.jpg',
+    art: IMAGE_ASSETS.temporalSectorChamber,
     artAlt: 'Temporal Sector holographic chamber',
     guideName: 'TEMI · Navigation',
     guidePortrait: TEMI_EXPRESSIONS.THINKING.src,
@@ -1890,7 +1891,7 @@ const PROCTOR_STRIKES = [
     tone: '#FB923C',
     summary: 'Escalation ping sent to invigilators.',
     detail:
-      'Your second breach sends a high-priority warning alert to the batch invigilator dashboard. One more violation triggers automatic lockout.',
+      'Your second breach sends a high-priority warning alert to the lab invigilator dashboard. One more violation triggers automatic lockout.',
   },
   {
     id: 2,
@@ -2329,7 +2330,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                         <div className="pb-4 border-b border-white/[0.07]">
                           <dt className="font-semibold text-white">5 Stations &amp; 4 Gate-Breaker Minigames</dt>
                           <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
-                            Clear 5 stations per chamber to open each bulkhead. Between sectors, beat an interactive <strong className="text-white">Gate-Breaker Minigame</strong> (Reactor Stabilizer, Keycard &amp; Frequency Sync, or Laser Shield Dodge) to ascend and recharge battery.
+                            Clear 5 stations per chamber to open each bulkhead. Between sectors, play a <strong className="text-white">Gate-Breaker Minigame</strong> (Reactor Stabilizer, Keycard &amp; Frequency Sync, or Laser Shield Dodge) for bonus points and battery recharge — or choose <strong className="text-white">Mark Incorrect &amp; Unlock</strong> (0 bonus pts) if you get stuck.
                           </dd>
                         </div>
                         <div>

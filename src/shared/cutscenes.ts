@@ -497,7 +497,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 7,
         speaker: 'SYSTEM',
-        text: 'Code 2136 accepted! The giant rings spin together in bright blue light, waking up all five labs.',
+        text: 'Final Core Code accepted! The giant rings spin together in bright blue light, waking up all five labs.',
         visualCue: 'RING_ACTIVATE',
       },
       {
@@ -532,7 +532,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 32,
         durationSec: 7,
         speaker: 'SYSTEM',
-        text: 'Engineering Wing · Comms Lab · Research Archives · Temporal Sector · Code 2136 — All 100 Stations Checked.',
+        text: 'Engineering Wing · Comms Lab · Research Archives · Temporal Sector · Final Core Protocol — All 100 Stations Checked.',
         visualCue: 'MONTAGE',
       },
       {
@@ -556,7 +556,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
     id: 'MCS01',
     chapterNumber: 1,
     title: 'MOCK ARENA BRIEFING',
-    subtitle: 'ROUND 2 SIMULATION DECK — 20 PRACTICE STATIONS',
+    subtitle: 'MOCK PRACTICE DECK — 20 TRAINING STATIONS',
     durationSec: 9,
     audioMood: 'AWAKENING',
     beats: [
@@ -564,7 +564,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 3,
         speaker: 'TEMI',
-        text: 'Welcome to Mock Round 2, Operator! This upgraded 20-station simulation sharpens your skills for the official 100-station competition.',
+        text: 'Welcome to the Mock Arena, Operator! This 20-station simulation sharpens your skills for the official 100-station competition.',
         visualCue: 'TEMI_MATERIALIZE',
       },
       {
@@ -578,7 +578,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 6,
         durationSec: 3,
         speaker: 'TITLE',
-        text: 'CHRONOSPHERE — MOCK PRACTICE ROUND 2',
+        text: 'CHRONOSPHERE — MOCK PRACTICE ARENA',
         subtext: '4 CHAMBERS · 20 STATIONS · GATE-BREAKER MINIGAMES ACTIVE',
         visualCue: 'CHAPTER_TITLE',
       },
@@ -596,7 +596,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 3.5,
         speaker: 'ECHO',
-        text: 'Halfway through the Mock Deck, Operator? Let us see if your reflexes survive my keycard and shield gates ahead.',
+        text: 'Halfway through the Mock Deck, Operator? Let us see if your focus survives my Quantum Dial and Cyber Interceptor gates ahead.',
         visualCue: 'ECHO_APPEAR',
       },
       {
@@ -628,7 +628,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 4,
         speaker: 'TEMI',
-        text: 'Chamber 04 is live, Operator! Breach the Shield Reflex Gate and combine your three Mock Fragments at Station M20.',
+        text: 'Chamber 04 is live, Operator! Clear the Cyber Threat Interceptor Gate and combine your three Mock Fragments at Station M20.',
         visualCue: 'CHRONOSPHERE_CHAMBER',
       },
       {
@@ -645,7 +645,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
     id: 'MCS02',
     chapterNumber: 1,
     title: 'MOCK SIMULATION COMPLETE',
-    subtitle: 'ROUND 2 TELEMETRY VERIFIED',
+    subtitle: 'MOCK TELEMETRY VERIFIED',
     durationSec: 7,
     audioMood: 'REVELATION',
     beats: [
@@ -712,6 +712,14 @@ export function getMidCutsceneForObstacle(obstacleNumber: number, isMock: boolea
  * Extracts a natural spoken name from the logged-in student's full name
  * so characters in cutscenes and intercepts address them personally instead of "Operator".
  */
+function formatSpokenNameWord(word: string): string {
+  if (!word) return word;
+  if (word.length >= 2 && word === word.toUpperCase()) {
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  }
+  return word;
+}
+
 export function getStudentSpokenName(fullName?: string | null): string {
   const cleaned = String(fullName || '')
     .trim()
@@ -719,9 +727,9 @@ export function getStudentSpokenName(fullName?: string | null): string {
   if (!cleaned) return 'Explorer';
   const parts = cleaned.split(' ').filter(Boolean);
   if (parts.length >= 2 && parts[0].replace(/\./g, '').length <= 2) {
-    return `${parts[0].replace(/\./g, '')} ${parts[1]}`;
+    return `${parts[0].replace(/\./g, '')} ${formatSpokenNameWord(parts[1])}`;
   }
-  return parts[0];
+  return formatSpokenNameWord(parts[0]);
 }
 
 export function personalizeDialogue(text: string, fullName?: string | null): string {

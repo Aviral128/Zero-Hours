@@ -32,7 +32,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
           subtitle: 'Bay North',
           compartments: [
             { id: 'desk_a_top', label: 'Surface Tray', item: 'Thermal grease syringe' },
-            { id: 'desk_a_tray', label: 'Under-Desk Drawer', item: 'Operator Card #E-14 (Issued 00:40)', collectId: 'CARD_DESK_A' },
+            { id: 'desk_a_tray', label: 'Under-Desk Drawer', item: 'Operator Card #E-15 (Issued 01:45)', collectId: 'CARD_DESK_A' },
           ],
         },
         {
@@ -49,8 +49,8 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
           label: 'Desk C',
           subtitle: 'Bay South',
           compartments: [
-            { id: 'desk_c_top', label: 'Tool Rack', item: 'Torque calibration wrench' },
-            { id: 'desk_c_tray', label: 'Spare Drawer', item: 'Operator Card #E-08 (Issued 02:05)', collectId: 'CARD_DESK_C' },
+            { id: 'desk_c_top', label: 'Tool Rack', item: 'Optical alignment lens' },
+            { id: 'desk_c_tray', label: 'Spare Drawer', item: 'Operator Card #E-12 (Issued 02:05)', collectId: 'CARD_DESK_C' },
           ],
         },
       ],
@@ -166,12 +166,12 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         title: 'Fan Speed Log',
         type: 'LOG',
         content:
-          'Stage 1: 4 RPM  |  Stage 2: 9 RPM  |  Stage 3: 19 RPM  |  Stage 4: 34 RPM  |  Stage 5: 54 RPM  |  Stage 6: ?',
+          'Stage 1: 7 RPM  |  Stage 2: 14 RPM  |  Stage 3: 28 RPM  |  Stage 4: 49 RPM  |  Stage 5: 77 RPM  |  Stage 6: ?',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['4', '9', '19', '34', '54', '?'],
+      sequence: ['7', '14', '28', '49', '77', '?'],
       unit: 'RPM',
     },
     accessibilityConfig: {
@@ -179,7 +179,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the next number in the fan speed sequence.',
     },
     environmentEffect: 'TURBINE_STABILIZED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 79 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 112 },
   },
   {
     id: 'Q05',
@@ -266,20 +266,20 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Before TEMI can restart the Power Station transformer, you must set the safe supply voltage. Two resistors sit in series on the power line — find the total voltage V needed.',
+      'Before TEMI can restart the Power Station transformer, you must set the safe supply voltage. Three resistors sit in series on the power line — find the total voltage V needed.',
     evidenceAssets: [
       {
         id: 'ev-q07-ohm',
         title: 'Power Formula Card',
         type: 'FORMULA',
-        content: 'For resistors in series: R_total = R1 + R2, and Voltage V = I × R_total.',
+        content: 'For resistors in series: R_total = R1 + R2 + R3, and Voltage V = I × R_total.',
       },
     ],
     interactiveConfig: {
-      formulaDisplay: 'V = I × (R1 + R2)',
+      formulaDisplay: 'V = I × (R1 + R2 + R3)',
       readings: [
-        { label: 'Series Current (I)', value: '4 A' },
-        { label: 'Ballast R1 / R2', value: '6 Ω + 9 Ω' },
+        { label: 'Series Current (I)', value: '5 A' },
+        { label: 'Ballast R1 / R2 / R3', value: '4 Ω + 7 Ω + 8 Ω' },
       ],
       unit: 'Volts',
       inputLabel: 'Required Supply Voltage (V)',
@@ -289,7 +289,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the required supply voltage from the given readings.',
     },
     environmentEffect: 'VOLTAGE_CALIBRATED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 60 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 95 },
   },
   {
     id: 'Q08',
@@ -391,12 +391,12 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q10-cap',
         title: 'Capacitor Telemetry Strip',
         type: 'LOG',
-        content: 'Bank Readings (kJ): 3 → 7 → 15 → 31 → 63 → [?]',
+        content: 'Bank Readings (kJ): 2 → 7 → 17 → 37 → 77 → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['3', '7', '15', '31', '63', '?'],
+      sequence: ['2', '7', '17', '37', '77', '?'],
       unit: 'kJ',
     },
     accessibilityConfig: {
@@ -404,7 +404,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the next number in the capacitor charge pattern.',
     },
     environmentEffect: 'BULKHEAD_02_OPENED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 127 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 157 },
   },
 
   // OBSTACLE 3 — SECURITY CORRIDOR (Q11–Q15)
@@ -491,10 +491,10 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'The corridor’s optical scanner checks if a real human operator is present. Watch the 6 symbols flash for 5 seconds, then click them in the exact same order.',
+      'The corridor’s optical scanner checks if a real human operator is present. Watch the 6 symbols flash for 4.5 seconds, then click them in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
-      displayDurationSec: 5,
+      displayDurationSec: 4.5,
       sequenceLength: 6,
       previewSequence: ['CIRCLE', 'TRIANGLE', 'STAR', 'SQUARE', 'CIRCLE', 'STAR'],
       palette: [
@@ -529,17 +529,17 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Read the basic Python variables and enter the exact number printed.',
-      initialCode: 'a = 5\nb = 7\nprint(a + b)',
+      objective: 'Trace the basic Python arithmetic and enter the exact number printed.',
+      initialCode: 'a = 6\nb = 9\nprint(a * 2 + b)',
       inputLabel: 'Printed Output',
       placeholder: 'Enter integer output',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Read the Python addition code and enter the printed integer.',
+      screenReaderSummary: 'Read the Python arithmetic code and enter the printed integer.',
     },
     environmentEffect: 'SENSOR_LOOP_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 12 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 21 },
   },
   {
     id: 'Q15',
@@ -679,8 +679,8 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'a = (F_applied − F_friction) / m',
       readings: [
-        { label: 'Applied / Friction Force', value: '140 N / 40 N' },
-        { label: 'Counterweight Mass (m)', value: '25,000 g' },
+        { label: 'Applied / Friction Force', value: '220 N / 40 N' },
+        { label: 'Counterweight Mass (m)', value: '30,000 g' },
       ],
       unit: 'm/s²',
       inputLabel: 'Net Acceleration (a)',
@@ -690,7 +690,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the counterweight net acceleration from the given force and mass.',
     },
     environmentEffect: 'COUNTERWEIGHT_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 4 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 6 },
   },
   {
     id: 'Q19',
@@ -740,7 +740,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         title: 'Elevator Code Clues',
         type: 'RECORD',
         content:
-          '• Digit 1: Count of even integers strictly between 1 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: 2.\n• Digit 3: Net acceleration (m/s²) of a 25 kg counterweight under 140 N lift and 40 N friction.\n• Digit 4: Product of Digit 1 and Digit 2.',
+          '• Digit 1: Count of even integers strictly between 1 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: 2.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 220 N lift and 40 N friction.\n• Digit 4: Product of Digit 1 and Digit 2.',
       },
     ],
     interactiveConfig: {
@@ -753,7 +753,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Build the 4-digit Sector 01 elevator code from the four clues.',
     },
     environmentEffect: 'SECTOR_01_ELEVATOR_UNLOCKED',
-    validationRule: { type: 'EXACT_STRING', expected: '4248' },
+    validationRule: { type: 'EXACT_STRING', expected: '4268' },
     evidenceReward: {
       itemKey: 'ev_protocol_clue_1',
       title: 'Project Zero Protocol Fragment I',

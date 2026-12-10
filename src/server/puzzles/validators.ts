@@ -274,8 +274,12 @@ export function validateChallengeSubmission(rule: ValidationRule, payload: Recor
           if (!normalized.includes(req)) return false;
         }
       }
-      const regex = new RegExp(rule.requiredPattern, 'm');
-      return regex.test(normalized);
+      try {
+        const regex = new RegExp(rule.requiredPattern, 'm');
+        return regex.test(normalized);
+      } catch {
+        return false;
+      }
     }
 
     case 'FINAL_PROTOCOL_3_PART': {

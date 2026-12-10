@@ -141,9 +141,10 @@ export function MockArenaPanel({
 
   // Batch creation
   const [showCreateBatch, setShowCreateBatch] = useState(false);
-  const [batchCode, setBatchCode] = useState('MOCK-02');
-  const [batchName, setBatchName] = useState(`Mock Practice — Round 2 (${MOCK_TOTAL_CHALLENGES} Stations)`);
+  const [batchCode, setBatchCode] = useState('MOCK-01');
+  const [batchName, setBatchName] = useState(`Mock Practice Arena (${MOCK_TOTAL_CHALLENGES} Stations)`);
   const [batchDuration, setBatchDuration] = useState(MOCK_DEFAULT_DURATION_MINUTES);
+  const [createBatchBusy, setCreateBatchBusy] = useState(false);
   const [busyBatchId, setBusyBatchId] = useState<number | null>(null);
 
   // Single student creation
@@ -154,6 +155,7 @@ export function MockArenaPanel({
   const [newSection, setNewSection] = useState('MOCK');
   const [newBatchId, setNewBatchId] = useState<number>(0);
   const [newCustomCode, setNewCustomCode] = useState('');
+  const [addStudentBusy, setAddStudentBusy] = useState(false);
 
   // Bulk generator
   const [genBatchId, setGenBatchId] = useState<number>(0);
@@ -164,6 +166,7 @@ export function MockArenaPanel({
   // CSV import
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [csvText, setCsvText] = useState('');
+  const [csvImportBusy, setCsvImportBusy] = useState(false);
 
   // Roster UI state
   const [search, setSearch] = useState('');
@@ -222,6 +225,11 @@ export function MockArenaPanel({
         if (res.ok) {
           const json = (await res.json()) as MockOverviewPayload;
           setData(json);
+          const liveIds = new Set(json.students.map((st) => st.id));
+          setSelectedMockIds((prev) => {
+            const next = prev.filter((id) => liveIds.has(id));
+            return next.length === prev.length ? prev : next;
+          });
           if (json.mode) onModeChanged(json.mode);
           if (json.batches.length > 0) {
             setNewBatchId((cur) => (cur > 0 ? cur : json.batches[0].id));
@@ -270,6 +278,8 @@ export function MockArenaPanel({
 
   const handleCreateBatch = async (e: FormEvent) => {
     e.preventDefault();
+    if (createBatchBusy) return;
+    setCreateBatchBusy(true);
     try {
       const res = await adminFetch('/api/admin/mock/batches', {
         method: 'POST',
@@ -279,7 +289,7 @@ export function MockArenaPanel({
           durationMinutes: Number(batchDuration) || MOCK_DEFAULT_DURATION_MINUTES,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', json.error || 'Could not create mock batch.');
         return;
@@ -291,6 +301,8 @@ export function MockArenaPanel({
       await loadMockOverview(true);
     } catch {
       notify('ERROR', 'Failed to create mock batch.');
+    } finally {
+      setCreateBatchBusy(false);
     }
   };
 
@@ -298,7 +310,7 @@ export function MockArenaPanel({
     setBusyBatchId(id);
     try {
       const res = await adminFetch(`/api/admin/mock/batches/${id}/${action}`, { method: 'POST' });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', json.error || 'Mock batch update failed.');
       } else {
@@ -323,6 +335,8 @@ export function MockArenaPanel({
         notify('INFO', `Removed Mock Batch ${code}.`);
         await loadMockOverview(true);
       }
+    } catch {
+      notify('ERROR', 'Network error while removing mock batch.');
     } finally {
       setBusyBatchId(null);
     }
@@ -337,6 +351,8 @@ export function MockArenaPanel({
 
   const handleAddStudent = async (e: FormEvent) => {
     e.preventDefault();
+    if (addStudentBusy) return;
+    setAddStudentBusy(true);
     try {
       const res = await adminFetch('/api/admin/mock/students', {
         method: 'POST',
@@ -349,7 +365,7 @@ export function MockArenaPanel({
           accessCode: newCustomCode.trim() ? newCustomCode.trim().toUpperCase() : undefined,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', json.error || 'Failed to add mock student.');
         return;
@@ -365,6 +381,8 @@ export function MockArenaPanel({
       await loadMockOverview(true);
     } catch {
       notify('ERROR', 'Failed to add mock student.');
+    } finally {
+      setAddStudentBusy(false);
     }
   };
 
@@ -542,12 +560,14 @@ export function MockArenaPanel({
   };
 
   const handleCsvImport = async () => {
+    if (csvImportBusy || !csvText.trim()) return;
+    setCsvImportBusy(true);
     try {
       const res = await adminFetch('/api/admin/mock/students/import', {
         method: 'POST',
         body: JSON.stringify({ csvText, batchId: genBatchId }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', json.error || 'CSV import failed.');
         return;
@@ -558,6 +578,8 @@ export function MockArenaPanel({
       await loadMockOverview(true);
     } catch {
       notify('ERROR', 'CSV import failed.');
+    } finally {
+      setCsvImportBusy(false);
     }
   };
 
@@ -568,13 +590,15 @@ export function MockArenaPanel({
         method: 'POST',
         body: JSON.stringify({ action }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', json.error || 'Action failed.');
       } else {
         notify('SUCCESS', json.message || 'Mock operator updated.');
         await loadMockOverview(true);
       }
+    } catch {
+      notify('ERROR', 'Network error while updating mock operator.');
     } finally {
       setBusyStudentId(null);
     }
@@ -584,10 +608,15 @@ export function MockArenaPanel({
     setBusyStudentId(studentId);
     try {
       const res = await adminFetch(`/api/admin/mock/students/${studentId}`, { method: 'DELETE' });
-      if (res.ok) {
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        notify('ERROR', json.error || 'Could not delete mock operator.');
+      } else {
         notify('INFO', `Deleted Mock Operator ${mockId}.`);
         await loadMockOverview(true);
       }
+    } catch {
+      notify('ERROR', 'Network error while deleting mock operator.');
     } finally {
       setBusyStudentId(null);
     }
@@ -597,7 +626,7 @@ export function MockArenaPanel({
     setResettingAll(true);
     try {
       const res = await adminFetch('/api/admin/mock/reset-all', { method: 'POST' });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         notify('ERROR', json.error || 'Reset failed.');
       } else {
@@ -605,6 +634,8 @@ export function MockArenaPanel({
         setConfirmResetAll(false);
         await loadMockOverview(true);
       }
+    } catch {
+      notify('ERROR', 'Network error while resetting mock runs.');
     } finally {
       setResettingAll(false);
     }
@@ -1128,9 +1159,10 @@ export function MockArenaPanel({
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-bold text-xs hover:bg-[#FBBF24]"
+                disabled={addStudentBusy}
+                className="px-4 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-bold text-xs hover:bg-[#FBBF24] disabled:opacity-50"
               >
-                Create Login
+                {addStudentBusy ? 'Creating...' : 'Create Login'}
               </button>
             </form>
           )}
@@ -1167,10 +1199,11 @@ export function MockArenaPanel({
                 </button>
                 <button
                   type="button"
+                  disabled={csvImportBusy || !csvText.trim()}
                   onClick={() => void handleCsvImport()}
-                  className="px-4 py-1.5 rounded-lg bg-[#00F0FF] text-[#000000] font-semibold text-xs"
+                  className="px-4 py-1.5 rounded-lg bg-[#00F0FF] text-[#000000] font-semibold text-xs disabled:opacity-50"
                 >
-                  Import Mock Roster
+                  {csvImportBusy ? 'Importing...' : 'Import Mock Roster'}
                 </button>
               </div>
             </div>
@@ -1759,9 +1792,10 @@ export function MockArenaPanel({
                 </div>
                 <button
                   type="submit"
-                  className="flex-1 px-3 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-bold text-xs hover:bg-[#FBBF24]"
+                  disabled={createBatchBusy}
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-bold text-xs hover:bg-[#FBBF24] disabled:opacity-50"
                 >
-                  Create
+                  {createBatchBusy ? 'Creating...' : 'Create'}
                 </button>
               </div>
             </form>
@@ -1947,10 +1981,11 @@ export function MockArenaPanel({
                         {row.proctorLocked ? (
                           <button
                             type="button"
+                            disabled={busyStudentId === row.id}
                             onClick={() => void handleStudentAction(row.id, 'UNLOCK_PROCTOR')}
-                            className="px-2.5 py-1 rounded bg-[#FF2A5F] text-white font-mono text-[10px] font-bold"
+                            className="px-2.5 py-1 rounded bg-[#FF2A5F] text-white font-mono text-[10px] font-bold disabled:opacity-50"
                           >
-                            LOCKED · Click to Unlock
+                            {busyStudentId === row.id ? 'Unlocking...' : 'LOCKED · Click to Unlock'}
                           </button>
                         ) : (
                           <span className="font-mono text-slate-400">
@@ -1987,7 +2022,7 @@ export function MockArenaPanel({
           <div className="px-5 py-4 border-b border-[#1E2430] bg-[#000000] flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Mock Practice Catalog — {MOCK_TOTAL_CHALLENGES} Isolated Round 2 Questions (M01–M20)
+                Mock Practice Catalog — {MOCK_TOTAL_CHALLENGES} Isolated Questions (M01–M20)
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
                 Zero overlap with the 100 official competition questions. Covers all 12 interactive puzzle engines + 3-part M20 finale across 4 chambers.

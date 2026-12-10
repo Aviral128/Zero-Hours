@@ -1,5 +1,5 @@
 const CUSTOM_CODE_REGEX = /^[A-Z0-9][A-Z0-9-]{2,30}[A-Z0-9]$/;
-const BATCH_CODE_REGEX = /^[A-Z0-9][A-Z0-9_-]{1,30}[A-Z0-9]$/;
+const BATCH_CODE_REGEX = /^[A-Z0-9][A-Z0-9_-]{0,30}[A-Z0-9]$/;
 
 export function sanitizeCustomAccessCode(
   raw: unknown

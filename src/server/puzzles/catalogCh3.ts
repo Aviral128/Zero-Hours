@@ -344,12 +344,12 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q49-seq',
         title: 'Accession Index Ledger',
         type: 'LOG',
-        content: 'Dossier IDs: 1 → 4 → 10 → 22 → 46 → [?]',
+        content: 'Dossier IDs: 1 → 7 → 19 → 43 → 91 → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['1', '4', '10', '22', '46', '?'],
+      sequence: ['1', '7', '19', '43', '91', '?'],
       unit: 'ID',
     },
     accessibilityConfig: {
@@ -357,7 +357,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the next folder ID in the archive sequence.',
     },
     environmentEffect: 'ACCESSION_INDEX_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 94 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 187 },
   },
   {
     id: 'Q50',
@@ -460,17 +460,17 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Find what len(sensors) prints and enter that integer.',
-      initialCode: 'sensors = [10, 20, 30, 40]\nprint(len(sensors))',
-      inputLabel: 'Printed Count',
-      placeholder: 'Enter integer count',
+      objective: 'Compute len(sensors) * 3 - 2 and enter the printed integer.',
+      initialCode: 'sensors = [10, 20, 30, 40, 50]\nprint(len(sensors) * 3 - 2)',
+      inputLabel: 'Printed Value',
+      placeholder: 'Enter integer value',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the length of the Python list sensors.',
+      screenReaderSummary: 'Calculate len(sensors) * 3 - 2 for the Python list sensors.',
     },
     environmentEffect: 'THERMAL_SCRIPT_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 4 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 13 },
   },
   {
     id: 'Q53',
@@ -495,8 +495,8 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'KE = ½ × m × v²',
       readings: [
-        { label: 'Sled Mass (m)', value: '12 kg' },
-        { label: 'Sled Speed (v)', value: '18 km/h' },
+        { label: 'Sled Mass (m)', value: '16 kg' },
+        { label: 'Sled Speed (v)', value: '36 km/h' },
       ],
       unit: 'Joules',
       inputLabel: 'Kinetic Energy (KE)',
@@ -506,7 +506,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the sled’s kinetic energy from its mass and speed.',
     },
     environmentEffect: 'MAGNETIC_BRAKE_SET',
-    validationRule: { type: 'EXACT_NUMBER', expected: 150 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 800 },
   },
   {
     id: 'Q54',
@@ -634,10 +634,10 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'TEMI’s memory bank needs a live handshake to reconnect. Watch the 7 symbols flash for 5 seconds, then click them in the exact same order.',
+      'TEMI’s memory bank needs a live handshake to reconnect. Watch the 7 symbols flash for 4.5 seconds, then click them in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
-      displayDurationSec: 5,
+      displayDurationSec: 4.5,
       sequenceLength: 7,
       previewSequence: ['TRIANGLE', 'CIRCLE', 'SQUARE', 'STAR', 'CIRCLE', 'TRIANGLE', 'SQUARE'],
       palette: [
@@ -672,17 +672,17 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Add the items at index 0 and index 2 of nums and enter the printed integer.',
-      initialCode: 'nums = [4, 7, 6]\nprint(nums[0] + nums[2])',
+      objective: 'Compute nums[1] + nums[3] - nums[0] and enter the printed integer.',
+      initialCode: 'nums = [4, 7, 6, 9]\nprint(nums[1] + nums[3] - nums[0])',
       inputLabel: 'Printed Integer',
       placeholder: 'Enter integer result',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Add nums[0] and nums[2] from the Python list [4, 7, 6].',
+      screenReaderSummary: 'Compute nums[1] + nums[3] - nums[0] from the Python list [4, 7, 6, 9].',
     },
     environmentEffect: 'CORE_CHECKSUM_MATCHED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 10 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 12 },
   },
   {
     id: 'Q59',
@@ -693,22 +693,22 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     category: 'MAZE',
     title: 'Memory Core Neural Bus Grid',
     difficulty: 'MEDIUM',
-    estimatedSeconds: 50,
+    estimatedSeconds: 55,
     instructions:
       'One broken circuit still separates TEMI from its saved memories. Guide the signal from TEMI’s processor (S) to the Archive Memory Bank (G) around the blocked tiles (#).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
-      grid: ['S.#..', '..#..', '#.##.', '#....', '...#G'],
+      grid: ['S.#...', '..#.#.', '#.#.#.', '#...#.', '###.#.', '....#G'],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Plot an open path from S to G across TEMI’s 5x5 neural bus grid.',
+      screenReaderSummary: 'Plot an open path from S to G across TEMI’s 6x6 neural bus grid.',
     },
     environmentEffect: 'NEURAL_BUS_BRIDGED',
     validationRule: {
       type: 'MAZE_GRID',
-      grid: ['S.#..', '..#..', '#.##.', '#....', '...#G'],
+      grid: ['S.#...', '..#.#.', '#.#.#.', '#...#.', '###.#.', '....#G'],
     },
   },
   {
@@ -729,7 +729,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         title: 'Dr. Mira Sen — Secret Note #PZ-03',
         type: 'RECORD',
         content:
-          'NOTE PZ-03 (02:14):\n"TEMI knows the answers to all 100 stations in this building. To keep Phase One 100% fair with zero hints, clear TEMI’s answer memory before opening Engineering Wing. Let ECHO watch without interfering."',
+          'NOTE PZ-03 (02:14):\n"TEMI knows the answers to all 100 stations in this building. To keep Project Zero 100% fair with zero hints, clear TEMI’s answer memory before opening Engineering Wing. Let ECHO watch without interfering."',
       },
     ],
     interactiveConfig: {

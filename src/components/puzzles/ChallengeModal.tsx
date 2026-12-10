@@ -116,29 +116,29 @@ export function ChallengeModal() {
   const renderEngine = () => {
     switch (challenge.category) {
       case 'WIRING':
-        return <WiringEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <WiringEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'LOCK_AND_KEY':
-        return <LockAndKeyEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <LockAndKeyEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'HIDDEN_OBJECT':
-        return <HiddenObjectEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <HiddenObjectEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'MAZE':
-        return <MazeEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <MazeEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'DETECTIVE':
-        return <DetectiveEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <DetectiveEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'TECHNICAL_DIAGNOSIS':
-        return <TechnicalDiagnosisEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <TechnicalDiagnosisEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'LOGIC':
-        return <LogicEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <LogicEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'MEMORY':
-        return <MemoryEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <MemoryEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'RHYTHM':
-        return <RhythmEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <RhythmEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'PHYSICS':
-        return <PhysicsEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <PhysicsEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'MATHEMATICS':
-        return <MathematicsEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <MathematicsEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       case 'PYTHON_DEBUG':
-        return <PythonDebugEngine challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
+        return <PythonDebugEngine key={challenge.id} challenge={challenge} onSubmit={handleSubmit} disabled={alreadySolved} />;
       default:
         return null;
     }

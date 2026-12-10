@@ -13,7 +13,7 @@ import { condenseChallengePrompt } from '../../src/shared/promptFormatter.ts';
 import { CUTSCENES, MOCK_CUTSCENE_SEQUENCE, getMidCutsceneForObstacle } from '../../src/shared/cutscenes.ts';
 
 describe('Gate-Breaker Minigames, Prompt Condenser & Expanded Mid-Chapter Cutscenes', () => {
-  it('defines 4 Official inter-chapter gates and 3 Mock inter-chamber gates covering all 3 arcade engines', () => {
+  it('defines 4 Official inter-chapter gates and 3 refreshed Mock inter-chamber gates covering all 6 arcade engines', () => {
     expect(REAL_GATE_MINIGAMES.length).toBe(4);
     expect(MOCK_GATE_MINIGAMES.length).toBe(3);
 
@@ -21,6 +21,9 @@ describe('Gate-Breaker Minigames, Prompt Condenser & Expanded Mid-Chapter Cutsce
     expect(types.has('REACTOR_STABILIZER')).toBe(true);
     expect(types.has('KEYCARD_FREQUENCY')).toBe(true);
     expect(types.has('LASER_SHIELD_DODGE')).toBe(true);
+    expect(types.has('NEURAL_GRID_MEMORY')).toBe(true);
+    expect(types.has('QUANTUM_RING_ALIGN')).toBe(true);
+    expect(types.has('EMP_CORE_INTERCEPTOR')).toBe(true);
 
     expect(getGateForChapterTransition(1, 2)?.id).toBe('GATE_CH1');
     expect(getGateForChapterTransition(2, 3)?.id).toBe('GATE_CH2');
@@ -29,8 +32,11 @@ describe('Gate-Breaker Minigames, Prompt Condenser & Expanded Mid-Chapter Cutsce
     expect(getGateForChapterTransition(2, 1)).toBeUndefined();
 
     expect(getMockGateForObstacle(1)?.id).toBe('MOCK_GATE_1');
+    expect(getMockGateForObstacle(1)?.minigameType).toBe('NEURAL_GRID_MEMORY');
     expect(getMockGateForObstacle(2)?.id).toBe('MOCK_GATE_2');
+    expect(getMockGateForObstacle(2)?.minigameType).toBe('QUANTUM_RING_ALIGN');
     expect(getMockGateForObstacle(3)?.id).toBe('MOCK_GATE_3');
+    expect(getMockGateForObstacle(3)?.minigameType).toBe('EMP_CORE_INTERCEPTOR');
     expect(getMockGateForObstacle(4)).toBeUndefined();
 
     expect(getGateMinigameById('GATE_CH2')?.minigameType).toBe('KEYCARD_FREQUENCY');

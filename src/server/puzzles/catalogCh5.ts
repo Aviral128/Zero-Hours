@@ -117,14 +117,14 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q83-eng',
         title: 'Energy Formula Card',
         type: 'FORMULA',
-        content: 'Total Energy = Power × Time. Useful Energy = Total Energy × 0.80.',
+        content: 'Total Energy = Power × Time. Useful Energy = Total Energy × 0.75.',
       },
     ],
     interactiveConfig: {
-      formulaDisplay: 'E_useful = P × t × 0.80',
+      formulaDisplay: 'E_useful = P × t × 0.75',
       readings: [
-        { label: 'Input Power / Time', value: '450 W · 12 s' },
-        { label: 'Conversion Efficiency', value: '80 % (0.80)' },
+        { label: 'Input Power / Time', value: '650 W · 12 s' },
+        { label: 'Conversion Efficiency', value: '75 % (0.75)' },
       ],
       unit: 'Joules',
       inputLabel: 'Useful Output Energy (E)',
@@ -134,7 +134,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the reactor’s useful output energy in Joules.',
     },
     environmentEffect: 'REACTOR_ENERGY_METERED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 4320 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 5850 },
   },
   {
     id: 'Q84',
@@ -153,12 +153,12 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q84-seq',
         title: 'Stabilizer Harmonic Register',
         type: 'LOG',
-        content: 'Values (kHz): 5 → 10 → 17 → 26 → 37 → [?]',
+        content: 'Values (kHz): 12 → 19 → 28 → 39 → 52 → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['5', '10', '17', '26', '37', '?'],
+      sequence: ['12', '19', '28', '39', '52', '?'],
       unit: 'kHz',
     },
     accessibilityConfig: {
@@ -166,7 +166,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the next number in the stabilizer ring pattern.',
     },
     environmentEffect: 'RING_STABILIZER_CALIBRATED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 50 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 67 },
   },
   {
     id: 'Q85',
@@ -408,16 +408,16 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
-      grid: ['S..##', '##..#', '..#..', '.##.#', '....G'],
+      grid: ['S..###', '##...#', '..##.#', '.#....', '.####.', '....#G'],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Plot an open path from S to G across the 5x5 reactor grid.',
+      screenReaderSummary: 'Plot an open path from S to G across the 6x6 reactor grid.',
     },
     environmentEffect: 'PLASMA_BEAM_ROUTED',
     validationRule: {
       type: 'MAZE_GRID',
-      grid: ['S..##', '##..#', '..#..', '.##.#', '....G'],
+      grid: ['S..###', '##...#', '..##.#', '.#....', '.####.', '....#G'],
     },
   },
   {
@@ -479,13 +479,13 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q93-dial',
         title: 'Reactor Harmonic Multipliers',
         type: 'LOG',
-        content: 'Stages (Hz): 4 → 12 → 36 → [?] → 324 → [?]',
+        content: 'Stages (Hz): 5 → 15 → 45 → [?] → 405 → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'MULTI_BLANK',
       blankCount: 2,
-      sequence: ['4', '12', '36', '?', '324', '?'],
+      sequence: ['5', '15', '45', '?', '405', '?'],
       unit: 'Hz',
     },
     accessibilityConfig: {
@@ -493,7 +493,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the two missing numbers in the reactor dial sequence.',
     },
     environmentEffect: 'REACTOR_HARMONIC_LOCKED',
-    validationRule: { type: 'NUMBER_LIST', expected: [108, 972] },
+    validationRule: { type: 'NUMBER_LIST', expected: [135, 1215] },
   },
   {
     id: 'Q94',
@@ -504,14 +504,14 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     category: 'PYTHON_DEBUG',
     title: 'Reactor Variable Math (Basic Python)',
     difficulty: 'EASY',
-    estimatedSeconds: 30,
+    estimatedSeconds: 35,
     instructions:
       'Follow the three basic Python lines below step by step and enter the exact number printed at the end.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
       objective: 'Trace the value of x and enter the printed integer.',
-      initialCode: 'x = 4\nx = x + 3\nprint(x * 2)',
+      initialCode: 'x = 4\nx = x + 3\nprint(x * 3 - 5)',
       inputLabel: 'Printed Integer',
       placeholder: 'Enter integer output',
     },
@@ -520,7 +520,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Trace the basic Python variable calculation and enter the printed integer.',
     },
     environmentEffect: 'REACTOR_SIM_VERIFIED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 14 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 16 },
   },
   {
     id: 'Q95',
@@ -586,18 +586,18 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'You are standing on the Central Ring Platform! Before the Chronosphere spins up, place ALL FIVE weights (6, 8, 10, 12, 16) onto the LEFT and RIGHT pans so both sides match.',
+      'You are standing on the Central Ring Platform! Before the Chronosphere spins up, place ALL FIVE weights (7, 9, 13, 16, 19) onto the LEFT and RIGHT pans so both sides match.',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'BALANCE_SCALE',
-      weights: [6, 8, 10, 12, 16],
+      weights: [7, 9, 13, 16, 19],
     },
     accessibilityConfig: {
       keyboardSupported: true,
       screenReaderSummary: 'Place all five weights onto the Left and Right pans so both sides balance equally.',
     },
     environmentEffect: 'CORE_MASS_BALANCED',
-    validationRule: { type: 'BALANCE_SCALE', weights: [6, 8, 10, 12, 16] },
+    validationRule: { type: 'BALANCE_SCALE', weights: [7, 9, 13, 16, 19] },
   },
   {
     id: 'Q97',
@@ -610,10 +610,10 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'ECHO launches one final memory test before stepping aside. Watch the 8-symbol pattern for 6 seconds, then click all 8 symbols in the exact same order.',
+      'ECHO launches one final memory test before stepping aside. Watch the 8-symbol pattern for 5.5 seconds, then click all 8 symbols in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
-      displayDurationSec: 6,
+      displayDurationSec: 5.5,
       sequenceLength: 8,
       previewSequence: ['CIRCLE', 'STAR', 'TRIANGLE', 'SQUARE', 'STAR', 'CIRCLE', 'SQUARE', 'TRIANGLE'],
       palette: [

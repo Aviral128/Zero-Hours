@@ -41,7 +41,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
           subtitle: 'Rack 02',
           compartments: [
             { id: 'cb_1', label: 'Upper Shelf', item: 'Damaged headset jack' },
-            { id: 'cb_2', label: 'Lower Drawer', item: 'Data Cartridge #R-418 (520 MHz)', collectId: 'TAPE_BAND4' },
+            { id: 'cb_2', label: 'Lower Drawer', item: 'Data Cartridge #R-418 (720 MHz)', collectId: 'TAPE_BAND4' },
           ],
         },
         {
@@ -150,12 +150,12 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q24-seq',
         title: 'Frequency Hop Register',
         type: 'LOG',
-        content: 'Hops (kHz): 5 → 11 → 23 → 47 → 95 → [?]',
+        content: 'Hops (kHz): 4 → 11 → 25 → 53 → 109 → [?]',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_BLANK',
-      sequence: ['5', '11', '23', '47', '95', '?'],
+      sequence: ['4', '11', '25', '53', '109', '?'],
       unit: 'kHz',
     },
     accessibilityConfig: {
@@ -163,7 +163,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the next frequency in the hop sequence.',
     },
     environmentEffect: 'CARRIER_HOP_LOCKED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 191 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 221 },
   },
   {
     id: 'Q25',
@@ -172,25 +172,25 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Communications Office',
     orderIndex: 25,
     category: 'PYTHON_DEBUG',
-    title: 'Packet List Sum (Basic Python)',
+    title: 'Packet List Sum & Length (Basic Python)',
     difficulty: 'EASY',
-    estimatedSeconds: 30,
+    estimatedSeconds: 35,
     instructions:
-      'Door 05 checks a basic Python `sum()` script before opening. Read the two lines and type the number it prints.',
+      'Door 05 checks a basic Python `sum()` and `len()` script before opening. Read the two lines and type the number it prints.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Find the sum of the numbers in the Python list and enter the printed output.',
-      initialCode: 'packets = [2, 3, 5]\nprint(sum(packets))',
-      inputLabel: 'Printed Sum',
+      objective: 'Add the sum of the list and its length, then enter the printed integer.',
+      initialCode: 'packets = [3, 5, 8, 4]\nprint(sum(packets) + len(packets))',
+      inputLabel: 'Printed Total',
       placeholder: 'Enter integer output',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the sum of the Python list [2, 3, 5].',
+      screenReaderSummary: 'Find sum(packets) + len(packets) for the Python list [3, 5, 8, 4].',
     },
     environmentEffect: 'BULKHEAD_05_OPENED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 10 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 24 },
   },
 
   // OBSTACLE 6 — RECEIVER CHAMBER (Q26–Q30)
@@ -283,7 +283,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
       'The main dish is drifting off ECHO’s broadcast beat. Watch the 8-beat light pattern, then press D, F, J, and K in the same rhythm to lock the dish on target.',
     evidenceAssets: [],
     interactiveConfig: {
-      bpm: 92,
+      bpm: 98,
       allowSimultaneous: false,
       pattern: [['D'], ['F'], ['J'], ['K'], ['J'], ['F'], ['D'], ['K']],
     },
@@ -321,8 +321,8 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'λ = v / f',
       readings: [
-        { label: 'Wave Velocity (v)', value: '0.3 km/s' },
-        { label: 'Carrier Frequency (f)', value: '15 Hz' },
+        { label: 'Wave Velocity (v)', value: '0.48 km/s' },
+        { label: 'Carrier Frequency (f)', value: '16 Hz' },
       ],
       unit: 'meters',
       inputLabel: 'Wavelength (λ)',
@@ -332,7 +332,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Calculate the carrier wavelength from velocity and frequency.',
     },
     environmentEffect: 'WAVEGUIDE_CALIBRATED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 20 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 30 },
   },
   {
     id: 'Q30',
@@ -392,7 +392,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
       'Inside the Resonance Engine, ECHO added silent pauses to the radio wave. Watch the 8-beat pattern and repeat it — stay quiet and press nothing during any REST beat.',
     evidenceAssets: [],
     interactiveConfig: {
-      bpm: 90,
+      bpm: 96,
       allowSimultaneous: false,
       pattern: [['D'], ['REST'], ['J'], ['K'], ['REST'], ['F'], ['D'], ['REST']],
     },
@@ -424,13 +424,13 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
         id: 'ev-q32-gain',
         title: 'Amplifier Stage Chart',
         type: 'LOG',
-        content: 'Stage 1: 2  |  Stage 2: 6  |  Stage 3: 18  |  Stage 4: ?  |  Stage 5: 162  |  Stage 6: ?',
+        content: 'Stage 1: 3  |  Stage 2: 9  |  Stage 3: 27  |  Stage 4: ?  |  Stage 5: 243  |  Stage 6: ?',
       },
     ],
     interactiveConfig: {
       mode: 'MULTI_BLANK',
       blankCount: 2,
-      sequence: ['2', '6', '18', '?', '162', '?'],
+      sequence: ['3', '9', '27', '?', '243', '?'],
       unit: '× Gain',
     },
     accessibilityConfig: {
@@ -438,7 +438,7 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
       screenReaderSummary: 'Find the two missing numbers in the amplifier stage pattern.',
     },
     environmentEffect: 'AMPLIFIER_GAIN_LOCKED',
-    validationRule: { type: 'NUMBER_LIST', expected: [54, 486] },
+    validationRule: { type: 'NUMBER_LIST', expected: [81, 729] },
   },
   {
     id: 'Q33',
@@ -521,10 +521,10 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 45,
     instructions:
-      'ECHO flashed a fast 6-symbol lock across Door 07 to keep us out of the Transmission Vault. Watch the symbols for 4 seconds, then click them in the exact same order.',
+      'ECHO flashed a fast 6-symbol lock across Door 07 to keep us out of the Transmission Vault. Watch the symbols for 3.5 seconds, then click them in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
-      displayDurationSec: 4,
+      displayDurationSec: 3.5,
       sequenceLength: 6,
       previewSequence: ['STAR', 'SQUARE', 'CIRCLE', 'TRIANGLE', 'STAR', 'SQUARE'],
       palette: [
@@ -626,18 +626,18 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Dr. Mira Sen’s safe uses a weight lock so only a careful thinker can open it. Place ALL FIVE weights (4, 6, 8, 10, 12) onto the LEFT and RIGHT pans so both sides match.',
+      'Dr. Mira Sen’s safe uses a weight lock so only a careful thinker can open it. Place ALL FIVE weights (5, 7, 9, 13, 16) onto the LEFT and RIGHT pans so both sides match.',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'BALANCE_SCALE',
-      weights: [4, 6, 8, 10, 12],
+      weights: [5, 7, 9, 13, 16],
     },
     accessibilityConfig: {
       keyboardSupported: true,
       screenReaderSummary: 'Place all five weights onto the Left and Right pans so both sides balance equally.',
     },
     environmentEffect: 'VAULT_LATCH_BALANCED',
-    validationRule: { type: 'BALANCE_SCALE', weights: [4, 6, 8, 10, 12] },
+    validationRule: { type: 'BALANCE_SCALE', weights: [5, 7, 9, 13, 16] },
   },
   {
     id: 'Q39',
@@ -646,25 +646,25 @@ export const CHAPTER_2_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Transmission Vault',
     orderIndex: 39,
     category: 'PYTHON_DEBUG',
-    title: 'Vault Word Length Check (Basic Python)',
+    title: 'Vault Word Length Formula (Basic Python)',
     difficulty: 'EASY',
-    estimatedSeconds: 30,
+    estimatedSeconds: 35,
     instructions:
-      'Dr. Mira Sen locked her vault console behind a basic Python `len()` check. Read the code and enter the number it prints.',
+      'Dr. Mira Sen locked her vault console behind a basic Python `len()` calculation. Read the code and enter the exact number it prints.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Count the number of letters returned by len(code) and enter the printed integer.',
-      initialCode: 'code = "CHRONO"\nprint(len(code))',
-      inputLabel: 'Printed Length',
-      placeholder: 'Enter integer length',
+      objective: 'Find the length of code, apply the arithmetic, and enter the printed integer.',
+      initialCode: 'code = "CHRONO"\nprint(len(code) * 2 + 1)',
+      inputLabel: 'Printed Result',
+      placeholder: 'Enter integer result',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the length of the string CHRONO using Python len().',
+      screenReaderSummary: 'Calculate len("CHRONO") * 2 + 1 in Python.',
     },
     environmentEffect: 'VAULT_KEY_DECODED',
-    validationRule: { type: 'EXACT_NUMBER', expected: 6 },
+    validationRule: { type: 'EXACT_NUMBER', expected: 13 },
   },
   {
     id: 'Q40',

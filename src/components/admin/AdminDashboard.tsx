@@ -47,7 +47,6 @@ import {
   PROCTOR_MAX_WARNINGS,
   QUALIFIERS_PER_BATCH,
   TOTAL_CHALLENGES,
-  TOTAL_QUALIFIER_TARGET,
   type SystemModeSnapshot,
 } from '../../shared/types.ts';
 import { GodModeCommandDeck, OperatorXRayModal } from './GodModeCommandDeck.tsx';
@@ -55,11 +54,15 @@ import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
 import { QuestionSetsBankPanel } from './QuestionSetsBankPanel.tsx';
 import { MockArenaPanel } from './MockArenaPanel.tsx';
+import { ProctorAlertsPanel, type ProctorReportsPayload } from './ProctorAlertsPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
 import { soundEngine } from '../../audio/soundEngine.ts';
+import { ParticipantCertificateModal } from '../student/ParticipationCertificate.tsx';
+import type { CertificateParticipantInput } from '../../utils/certificateGenerator.ts';
+import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
 
-type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'MOCK_ARENA' | 'QUESTION_BANK' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'INCIDENTS' | 'ADMIN_TEAM';
+type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'MOCK_ARENA' | 'QUESTION_BANK' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'PROCTOR_ALERTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
 interface AdminProfile {
   id?: number;
@@ -216,6 +219,21 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     shortageCount: number;
   } | null>(null);
   const [incidents, setIncidents] = useState<Array<Record<string, unknown>>>([]);
+  const [incidentFilter, setIncidentFilter] = useState<'ALL' | 'OPEN' | 'AUTO' | 'MANUAL'>('ALL');
+  const [proctorReports, setProctorReports] = useState<ProctorReportsPayload>({
+    locked: [],
+    warnings: [],
+    history: [],
+    counts: {
+      lockedTotal: 0,
+      warningsTotal: 0,
+      officialLocked: 0,
+      mockLocked: 0,
+      officialWarnings: 0,
+      mockWarnings: 0,
+    },
+  });
+  const [proctorBusyKey, setProctorBusyKey] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
   const [batchPerformance, setBatchPerformance] = useState<BatchPerformanceRow[]>([]);
   const [perfScope, setPerfScope] = useState<'PREVIOUS' | 'ALL'>('ALL');
@@ -230,8 +248,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
   // Batch controls & confirmation state
   const [showCreateBatch, setShowCreateBatch] = useState(false);
-  const [newBatchCode, setNewBatchCode] = useState('BATCH-GIRLS');
-  const [newBatchName, setNewBatchName] = useState('Girls Batch — 3 Hours (Classes 9–11)');
+  const [newBatchCode, setNewBatchCode] = useState('BATCH-ALPHA');
+  const [newBatchName, setNewBatchName] = useState('Competition Batch — 3 Hours (Classes 9–11)');
   const [newBatchDuration, setNewBatchDuration] = useState(DEFAULT_BATCH_DURATION_MINUTES);
   const [newBatchQuestionSet, setNewBatchQuestionSet] = useState(1);
   const [confirmCloseBatchId, setConfirmCloseBatchId] = useState<number | null>(null);
@@ -289,9 +307,13 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   const [deleteTarget, setDeleteTarget] = useState<StudentRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
+  // Participant certificate preview/download modal state
+  const [certificatePreview, setCertificatePreview] = useState<CertificateParticipantInput | null>(null);
+
   // Incident form
   const [incidentCategory, setIncidentCategory] = useState('WORKSTATION');
   const [incidentDesc, setIncidentDesc] = useState('');
+  const [incidentBusy, setIncidentBusy] = useState(false);
 
   // Secondary Admin Password form
   const [pwTargetUsername, setPwTargetUsername] = useState('');
@@ -444,7 +466,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         }
         setAdminProfile(meData.admin);
 
-        const [ovRes, bRes, sRes, mRes, rRes, incRes, audRes, perfRes, modeRes] = await Promise.all([
+        const [ovRes, bRes, sRes, mRes, rRes, incRes, procRes, audRes, perfRes, modeRes] = await Promise.all([
           adminFetch('/api/admin/overview', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/batches', { signal, headers: pollHeaders }),
           adminFetch(
@@ -460,6 +482,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             { signal, headers: pollHeaders }
           ),
           adminFetch('/api/admin/incidents', { signal, headers: pollHeaders }),
+          adminFetch('/api/admin/proctor-reports', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/audit-logs', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/batch-performance', { signal, headers: pollHeaders }),
           adminFetch('/api/admin/system/mode', { signal, headers: pollHeaders }),
@@ -484,6 +507,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         if (mRes.ok) setMonitorList((await mRes.json()).participants || []);
         if (rRes.ok) setResultsData(await rRes.json());
         if (incRes.ok) setIncidents((await incRes.json()).incidents || []);
+        if (procRes.ok) setProctorReports(await procRes.json());
         if (audRes.ok) setAuditLogs((await audRes.json()).logs || []);
         if (perfRes.ok) setBatchPerformance((await perfRes.json()).groups || []);
         if (modeRes.ok) setSystemMode(await modeRes.json());
@@ -611,18 +635,36 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 const p = JSON.parse(dataLines.join('\n')) as {
                   fullName?: string;
                   mockId?: string;
+                  competitionId?: string;
                   warningsCount?: number;
                   locked?: boolean;
                   summary?: string;
                 };
                 soundEngine.playReject();
-                const who = `${p.fullName || 'Mock Operator'} (${p.mockId || ''})`;
+                const idTag = p.mockId || p.competitionId || '';
+                const who = `${p.fullName || 'Mock Operator'}${idTag ? ` (${idTag})` : ''}`;
                 notify(
                   'ERROR',
                   p.locked
-                    ? `MOCK LOCKED: ${who} — ${p.summary || 'Exceeded proctoring warnings'}. Unlock in Mock Arena.`
+                    ? `MOCK LOCKED: ${who} — ${p.summary || 'Exceeded proctoring warnings'}. Unlock in Warnings & Locked.`
                     : `MOCK WARNING ${p.warningsCount ?? 1}/${PROCTOR_MAX_WARNINGS}: ${who} — ${p.summary || 'Focus / Fullscreen violation'}`
                 );
+                void loadAll(true);
+              } catch {
+                // ignore
+              }
+            } else if (eventName === 'admin:incident_logged' && dataLines.length > 0) {
+              try {
+                const p = JSON.parse(dataLines.join('\n')) as {
+                  category?: string;
+                  description?: string;
+                  autoReported?: boolean;
+                };
+                notify(
+                  'INFO',
+                  `${p.autoReported ? 'Auto-reported' : 'Logged'} tech incident [${p.category || 'TECH'}]: ${String(p.description || '').slice(0, 95)}`
+                );
+                void loadAll(true);
               } catch {
                 // ignore
               }
@@ -890,23 +932,27 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
   const handleCreateBatch = async (e: FormEvent) => {
     e.preventDefault();
-    const res = await adminFetch('/api/admin/batches', {
-      method: 'POST',
-      body: JSON.stringify({
-        batchCode: newBatchCode.trim().toUpperCase(),
-        name: newBatchName.trim(),
-        durationMinutes: newBatchDuration,
-        questionSet: newBatchQuestionSet,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      notify('ERROR', data.error || 'Could not create batch.');
-      return;
+    try {
+      const res = await adminFetch('/api/admin/batches', {
+        method: 'POST',
+        body: JSON.stringify({
+          batchCode: newBatchCode.trim().toUpperCase(),
+          name: newBatchName.trim(),
+          durationMinutes: newBatchDuration,
+          questionSet: newBatchQuestionSet,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Could not create batch.');
+        return;
+      }
+      setShowCreateBatch(false);
+      notify('SUCCESS', `Batch ${data.batch.batchCode} created (Question Set ${data.batch.questionSet ?? newBatchQuestionSet}).`);
+      loadAll();
+    } catch {
+      notify('ERROR', 'Network error while creating batch.');
     }
-    setShowCreateBatch(false);
-    notify('SUCCESS', `Batch ${data.batch.batchCode} created (Question Set ${data.batch.questionSet ?? newBatchQuestionSet}).`);
-    loadAll();
   };
 
   const handleChangeBatchQuestionSet = async (batchId: number, questionSet: number) => {
@@ -951,6 +997,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       };
       notify('SUCCESS', `${data.batch.batchCode}: ${labelMap[action] || data.batch.status}`);
       await loadAll();
+    } catch {
+      notify('ERROR', 'Network error while updating batch state.');
     } finally {
       setBusyBatchId(null);
     }
@@ -1061,19 +1109,23 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       notify('ERROR', 'Select a target batch before importing CSV.');
       return;
     }
-    const res = await adminFetch('/api/admin/students/import', {
-      method: 'POST',
-      body: JSON.stringify({ batchId: Number(importBatchId), csvText }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      notify('ERROR', data.error || 'Roster import failed.');
-      return;
+    try {
+      const res = await adminFetch('/api/admin/students/import', {
+        method: 'POST',
+        body: JSON.stringify({ batchId: Number(importBatchId), csvText }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Roster import failed.');
+        return;
+      }
+      setCsvText('');
+      setShowCsvImport(false);
+      notify('SUCCESS', `Imported ${data.importedCount} students. Their access codes are visible in the Student Roster.`);
+      loadAll();
+    } catch {
+      notify('ERROR', 'Network error while importing roster CSV.');
     }
-    setCsvText('');
-    setShowCsvImport(false);
-    notify('SUCCESS', `Imported ${data.importedCount} students. Their access codes are visible in the Student Roster.`);
-    loadAll();
   };
 
   const handleReadCsvFile = (
@@ -1132,14 +1184,18 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   };
 
   const handleResetCode = async (studentId: number) => {
-    const res = await adminFetch(`/api/admin/students/${studentId}/reset-code`, { method: 'POST' });
-    const data = await res.json();
-    if (res.ok) {
-      setRevealedIds((prev) => ({ ...prev, [studentId]: true }));
-      notify('SUCCESS', `New code for ${data.competitionId}: ${data.accessCode}`);
-      loadAll();
-    } else {
-      notify('ERROR', data.error || 'Could not reset access code.');
+    try {
+      const res = await adminFetch(`/api/admin/students/${studentId}/reset-code`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        setRevealedIds((prev) => ({ ...prev, [studentId]: true }));
+        notify('SUCCESS', `New code for ${data.competitionId}: ${data.accessCode}`);
+        loadAll();
+      } else {
+        notify('ERROR', data.error || 'Could not reset access code.');
+      }
+    } catch {
+      notify('ERROR', 'Network error while resetting access code.');
     }
   };
 
@@ -1295,6 +1351,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       });
       notify('SUCCESS', `Session unlocked for ${data.fullName} (${data.competitionId}).`);
       await loadAll();
+    } catch {
+      notify('ERROR', 'Network error while recovering student session.');
     } finally {
       setRecoveringId(null);
     }
@@ -1302,6 +1360,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
   const handleUnlockProctor = async (studentId: number) => {
     setUnlockingProctorId(studentId);
+    setProctorBusyKey(`REAL-${studentId}`);
     try {
       const res = await adminFetch(`/api/admin/students/${studentId}/unlock-proctor`, {
         method: 'POST',
@@ -1317,56 +1376,128 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       notify('ERROR', 'Network error while unlocking workstation.');
     } finally {
       setUnlockingProctorId(null);
+      setProctorBusyKey(null);
+    }
+  };
+
+  const handleUnlockMockProctor = async (studentId: number) => {
+    setProctorBusyKey(`MOCK-${studentId}`);
+    try {
+      const res = await adminFetch(`/api/admin/mock/students/${studentId}/action`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'UNLOCK_PROCTOR' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Failed to unlock mock workstation.');
+        return;
+      }
+      notify('SUCCESS', data.message || 'Mock workstation unlocked and warnings cleared.');
+      await loadAll();
+    } catch {
+      notify('ERROR', 'Network error while unlocking mock workstation.');
+    } finally {
+      setProctorBusyKey(null);
     }
   };
 
   const handleApproveQualifiers = async () => {
-    const res = await adminFetch('/api/admin/results/approve', { method: 'POST' });
-    const data = await res.json();
-    if (res.ok) {
-      notify(
-        'SUCCESS',
-        `Approved ${data.approvedCount} official rankings (${data.qualifiedCount} qualified for Phase Two).`
-      );
+    try {
+      const res = await adminFetch('/api/admin/results/approve', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Could not approve official rankings.');
+        return;
+      }
+      notify('SUCCESS', `Approved ${data.approvedCount ?? 0} official competition standings.`);
       loadAll();
+    } catch {
+      notify('ERROR', 'Network error while approving official standings.');
     }
   };
 
   const handleExportCsv = async () => {
-    const res = await adminFetch(
-      `/api/admin/results/export.csv?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`
-    );
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'chronosphere-results.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await adminFetch(
+        `/api/admin/results/export.csv?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not export results CSV.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'chronosphere-results.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify('SUCCESS', 'Downloaded official competition results CSV.');
+    } catch {
+      notify('ERROR', 'Network error while exporting results CSV.');
+    }
   };
 
   const handleLogIncident = async () => {
-    if (!incidentDesc.trim()) return;
-    const res = await adminFetch('/api/admin/incidents', {
-      method: 'POST',
-      body: JSON.stringify({ category: incidentCategory, description: incidentDesc }),
-    });
-    if (res.ok) {
+    if (incidentBusy || !incidentDesc.trim()) return;
+    setIncidentBusy(true);
+    try {
+      const res = await adminFetch('/api/admin/incidents', {
+        method: 'POST',
+        body: JSON.stringify({ category: incidentCategory, description: incidentDesc }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not log technical incident.');
+        return;
+      }
       setIncidentDesc('');
       notify('SUCCESS', 'Technical incident logged.');
       loadAll();
+    } catch {
+      notify('ERROR', 'Network error while logging technical incident.');
+    } finally {
+      setIncidentBusy(false);
     }
   };
 
   const handleResolveIncident = async (id: number) => {
-    const res = await adminFetch(`/api/admin/incidents/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ resolution: 'Resolved by administrator' }),
-    });
-    if (res.ok) {
+    try {
+      const res = await adminFetch(`/api/admin/incidents/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ resolution: 'Resolved by administrator' }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not resolve incident.');
+        return;
+      }
       notify('SUCCESS', 'Incident marked resolved.');
       loadAll();
+    } catch {
+      notify('ERROR', 'Network error while resolving incident.');
+    }
+  };
+
+  const handleResolveAllIncidents = async () => {
+    try {
+      const res = await adminFetch('/api/admin/incidents/resolve-all', {
+        method: 'POST',
+        body: JSON.stringify({ resolution: 'Resolved in bulk by administrator' }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not resolve open incidents.');
+        return;
+      }
+      const data = await res.json();
+      notify('SUCCESS', `Resolved ${data.resolvedCount ?? 0} open technical incident(s).`);
+      loadAll();
+    } catch {
+      notify('ERROR', 'Network error while resolving open incidents.');
     }
   };
 
@@ -1520,7 +1651,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       <div className="min-h-screen bg-[#000000] obsidian-grid flex flex-col justify-between relative overflow-hidden">
         <div className="absolute inset-0">
           <img
-            src="/src/assets/images/temporal_sector_chamber_1795774814711.jpg"
+            src={IMAGE_ASSETS.temporalSectorChamber}
             alt="Chronosphere Command Chamber"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-18"
@@ -1533,7 +1664,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           {/* Left Command Overview */}
           <div className="lg:col-span-5 relative p-7 sm:p-9 bg-[#000000] border-b lg:border-b-0 lg:border-r border-[#1E2430] flex flex-col justify-between overflow-hidden">
             <img
-              src="/src/assets/images/sector_lab_environment_1795774813947.jpg"
+              src={IMAGE_ASSETS.sectorLabEnvironment}
               alt="Control Room"
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover opacity-20"
@@ -1686,7 +1817,16 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
    * ========================================================================== */
   const isSuperAdmin = adminProfile.role === 'SUPER_ADMIN';
 
-  const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; count?: number }> = [
+  const openTechIncidentsCount = incidents.filter((inc) => inc.status !== 'RESOLVED').length;
+  const totalProctorFlags = proctorReports.counts.lockedTotal + proctorReports.counts.warningsTotal;
+
+  const navItems: Array<{
+    id: AdminTab;
+    label: string;
+    icon: typeof Activity;
+    count?: number;
+    badgeTone?: 'DANGER' | 'WARN' | 'CYAN';
+  }> = [
     { id: 'OVERVIEW', label: 'Overview', icon: Activity },
     { id: 'ROOT_OPS', label: isSuperAdmin ? 'Root Command' : 'Command Deck', icon: Terminal },
     { id: 'MOCK_ARENA', label: `Mock Arena (${MOCK_TOTAL_CHALLENGES} Q)`, icon: FlaskConical },
@@ -1696,7 +1836,20 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     { id: 'STUDENTS', label: 'Students & Codes', icon: Users, count: studentsList.length },
     { id: 'MONITOR', label: 'Live Monitor', icon: Unlock, count: monitorList.filter((m) => m.connectionState === 'ONLINE').length },
     { id: 'RESULTS', label: 'Results & Rank', icon: Award, count: resultsData?.totalValidCompletions },
-    { id: 'INCIDENTS', label: 'Incidents & Log', icon: AlertTriangle },
+    {
+      id: 'PROCTOR_ALERTS',
+      label: 'Warnings & Locked',
+      icon: ShieldAlert,
+      count: totalProctorFlags > 0 ? totalProctorFlags : undefined,
+      badgeTone: proctorReports.counts.lockedTotal > 0 ? 'DANGER' : totalProctorFlags > 0 ? 'WARN' : undefined,
+    },
+    {
+      id: 'INCIDENTS',
+      label: 'Incidents & Log',
+      icon: AlertTriangle,
+      count: openTechIncidentsCount > 0 ? openTechIncidentsCount : undefined,
+      badgeTone: openTechIncidentsCount > 0 ? 'CYAN' : undefined,
+    },
     ...(isSuperAdmin ? [{ id: 'ADMIN_TEAM' as AdminTab, label: 'Admin Team', icon: Shield }] : []),
   ];
 
@@ -1912,7 +2065,19 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.count !== undefined && (
-                    <span className="font-mono text-xs tabular-nums text-[#6F7D92]">{item.count}</span>
+                    <span
+                      className={`font-mono text-xs tabular-nums ${
+                        item.badgeTone === 'DANGER'
+                          ? 'px-1.5 py-0.5 rounded bg-[#FF2A5F] text-white font-bold'
+                          : item.badgeTone === 'WARN'
+                            ? 'px-1.5 py-0.5 rounded bg-[#FFB800]/20 text-[#FCD34D] font-bold'
+                            : item.badgeTone === 'CYAN'
+                              ? 'px-1.5 py-0.5 rounded bg-[#00F0FF]/18 text-[#00F0FF] font-bold'
+                              : 'text-[#6F7D92]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
                   )}
                 </button>
               );
@@ -2079,8 +2244,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             </div>
           )}
 
-          {/* Persistent Proctoring Lockout Alert Banner (Visible across all Admin tabs) */}
-          {lockedMonitorRows.length > 0 && (
+          {/* Persistent Proctoring Lockout Alert Banner (Visible across all Admin tabs, covers both Official & Mock) */}
+          {proctorReports.locked.length > 0 && (
             <div className="rounded-xl bg-[#18040B] border border-[#FF2A5F]/80 p-4 space-y-3 shadow-[0_14px_45px_rgba(255,42,95,0.28)]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -2089,44 +2254,48 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   </div>
                   <div>
                     <div className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#FF85A1]">
-                      PROCTORING SECURITY LOCKOUT · {lockedMonitorRows.length} WORKSTATION{lockedMonitorRows.length > 1 ? 'S' : ''} LOCKED
+                      PROCTORING SECURITY LOCKOUT · {proctorReports.locked.length} WORKSTATION{proctorReports.locked.length > 1 ? 'S' : ''} LOCKED
                     </div>
                     <p className="text-xs text-[#F0D6DE]">
-                      Exceeded {PROCTOR_MAX_WARNINGS} fullscreen / minimize / tab-switch warnings. An Administrator can unlock the workstation below.
+                      Exceeded {PROCTOR_MAX_WARNINGS} fullscreen / minimize / tab-switch warnings. Reported separately under Warnings &amp; Locked.
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMonitorFilter('LOCKED');
-                    setTab(isSuperAdmin ? 'ROOT_OPS' : 'MONITOR');
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FFD5E0] hover:bg-[#FF2A5F]/35 font-mono text-xs font-bold whitespace-nowrap"
+                  onClick={() => setTab('PROCTOR_ALERTS')}
+                  className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FFD5E0] hover:bg-[#FF2A5F]/35 font-mono text-xs font-bold whitespace-nowrap cursor-pointer"
                 >
-                  {isSuperAdmin ? 'Open Admin Panel' : 'View in Live Monitor'}
+                  Open Warnings &amp; Locked
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {lockedMonitorRows.map((row) => (
+                {proctorReports.locked.map((row) => (
                   <div
-                    key={row.studentId}
+                    key={row.key}
                     className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#0B0205] border border-[#FF2A5F]/50 text-xs"
                   >
                     <Lock className="w-3.5 h-3.5 text-[#FF5C85] shrink-0" />
+                    <span className="font-mono text-[10px] font-bold text-[#FCD34D]">
+                      {row.mode === 'MOCK' ? 'MOCK' : 'REAL'}
+                    </span>
                     <span className="font-semibold text-white">{row.fullName}</span>
-                    <span className="font-mono text-[#00F0FF]">{row.competitionId}</span>
+                    <span className="font-mono text-[#00F0FF]">{row.operatorId}</span>
                     <span className="text-[#C8B0B8] hidden sm:inline max-w-[200px] truncate">
                       ({row.proctorLastViolation || 'Tab / Fullscreen exit'})
                     </span>
                     <button
                       type="button"
-                      disabled={unlockingProctorId === row.studentId}
-                      onClick={() => void handleUnlockProctor(row.studentId)}
-                      className="ml-1 px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1 disabled:opacity-50"
+                      disabled={proctorBusyKey === row.key}
+                      onClick={() =>
+                        row.mode === 'MOCK'
+                          ? void handleUnlockMockProctor(row.studentId)
+                          : void handleUnlockProctor(row.studentId)
+                      }
+                      className="ml-1 px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                     >
                       <Unlock className="w-3 h-3" />
-                      <span>{unlockingProctorId === row.studentId ? 'Unlocking...' : 'Unlock'}</span>
+                      <span>{proctorBusyKey === row.key ? 'Unlocking...' : 'Unlock'}</span>
                     </button>
                   </div>
                 ))}
@@ -2370,12 +2539,10 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="font-display text-lg font-semibold">Batch Lifecycle Control (Boys &amp; Girls)</h2>
+                  <h2 className="font-display text-lg font-semibold">Batch Lifecycle Control</h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Configured for <strong className="text-[#E5F1FF]">{MAX_COMPETITION_BATCHES} batches</strong> (Boys Batch &amp; Girls Batch ·{' '}
-                    <strong className="text-[#00F0FF]">{DEFAULT_BATCH_DURATION_MINUTES / 60} hours / {DEFAULT_BATCH_DURATION_MINUTES} min</strong> each ·{' '}
-                    <strong className="text-[#E5F1FF]">{MAX_TOTAL_STUDENTS} total students</strong> ·{' '}
-                    <strong className="text-[#00FF9D]">Top {TOTAL_QUALIFIER_TARGET} qualifiers ({QUALIFIERS_PER_BATCH} per batch)</strong>).
+                    Manage competition batches across Sets 1–5 (<strong className="text-[#00F0FF]">{DEFAULT_BATCH_DURATION_MINUTES / 60} hours / {DEFAULT_BATCH_DURATION_MINUTES} min</strong> personal reserve ·{' '}
+                    <strong className="text-[#E5F1FF]">up to {MAX_TOTAL_STUDENTS} students</strong>).
                   </p>
                 </div>
                 {batchesList.length < MAX_COMPETITION_BATCHES ? (
@@ -2404,7 +2571,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       required
                       value={newBatchCode}
                       onChange={(e) => setNewBatchCode(e.target.value)}
-                      placeholder="BATCH-GIRLS"
+                      placeholder="BATCH-ALPHA"
                       className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase"
                     />
                   </div>
@@ -2414,7 +2581,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       required
                       value={newBatchName}
                       onChange={(e) => setNewBatchName(e.target.value)}
-                      placeholder="Girls Batch — 3 Hours (Classes 9–11)"
+                      placeholder="Competition Batch — 3 Hours (Classes 9–11)"
                       className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm"
                     />
                   </div>
@@ -2502,7 +2669,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               </select>
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs text-slate-300">
-                              <span className="text-[#00FF9D] font-semibold">{hrs}h ({b.durationMinutes} min)</span> · Top {QUALIFIERS_PER_BATCH} qualify
+                              <span className="text-[#00FF9D] font-semibold">{hrs}h ({b.durationMinutes} min)</span>
                             </td>
                             <td className="px-4 py-3.5">{renderBatchStatus(b)}</td>
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -2901,7 +3068,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                             <input
                               value={bulkCodeExact}
                               onChange={(e) => setBulkCodeExact(e.target.value.toUpperCase())}
-                              placeholder="e.g. MVA-BOYS-2026"
+                              placeholder="e.g. MVA-BATCH-2026"
                               maxLength={32}
                               className="w-52 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs uppercase text-white"
                             />
@@ -3278,6 +3445,28 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               )}
                               <button
                                 type="button"
+                                onClick={() => {
+                                  const mon = monitorList.find((m) => m.studentId === st.id);
+                                  const resRow = resultsData?.results.find((r) => r.studentId === st.id);
+                                  const resolvedCount =
+                                    resRow?.completedChallenges ?? mon?.completedChallenges ?? 0;
+                                  setCertificatePreview({
+                                    fullName: st.fullName,
+                                    competitionId: st.competitionId,
+                                    className: st.className,
+                                    section: st.section,
+                                    mode: 'REAL',
+                                    resolvedCount,
+                                    totalChallenges: TOTAL_CHALLENGES,
+                                  });
+                                }}
+                                className="px-2.5 py-1.5 text-xs rounded bg-[#1D5BFF]/18 border border-[#3B82F6]/55 text-[#BFDBFE] hover:bg-[#1D5BFF]/30 inline-flex items-center gap-1 cursor-pointer"
+                                title="Preview and download Certificate of Participation"
+                              >
+                                <Award className="w-3 h-3" /> Cert
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => openEditStudentModal(st)}
                                 className="px-2.5 py-1.5 text-xs rounded bg-[#000000] border border-[#232A38] hover:border-[#00F0FF] inline-flex items-center gap-1"
                               >
@@ -3531,14 +3720,11 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <div className="text-sm text-[#B8C4D4]">
-                  Ranked by <strong className="text-[#00FF9D]">Correct Stations (highest first)</strong>, then{' '}
-                  <strong className="text-[#00F0FF]">Official Time (fastest first)</strong>.{' '}
-                  <strong className="text-white">
-                    Top {resultsData?.qualifierTarget ?? TOTAL_QUALIFIER_TARGET} qualify ({resultsData?.qualifiersPerBatch ?? QUALIFIERS_PER_BATCH} per batch)
-                  </strong>.
+                  Official Final Standings ranked by <strong className="text-[#00FF9D]">Correct Stations (highest first)</strong>, then{' '}
+                  <strong className="text-[#00F0FF]">Official Time (fastest first)</strong>, then fewest wrong attempts.
                   {resultsData && (
                     <span className="ml-3 font-mono text-xs text-[#8B97AB] tabular-nums">
-                      Valid Completions: {resultsData.totalValidCompletions} · Target: {resultsData.qualifierTarget} ({resultsData.qualifiersPerBatch ?? QUALIFIERS_PER_BATCH}/batch)
+                      Valid Completions: {resultsData.totalValidCompletions}
                     </span>
                   )}
                 </div>
@@ -3549,7 +3735,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     onClick={handleApproveQualifiers}
                     className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#000000] text-xs font-bold hover:bg-[#5CF6FF] flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <CheckCircle2 className="w-4 h-4" /> Approve Top {TOTAL_QUALIFIER_TARGET} Qualifiers ({QUALIFIERS_PER_BATCH}/Batch)
+                    <CheckCircle2 className="w-4 h-4" /> Approve Official Standings
                   </button>
                   <button
                     type="button"
@@ -3620,7 +3806,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                           </td>
                           <td className="px-4 py-3 text-xs font-mono">
                             {r.qualified ? (
-                              <span className="text-emerald-400 font-semibold">QUALIFIED</span>
+                              <span className="text-emerald-400 font-semibold">APPROVED</span>
                             ) : (
                               <span className="text-slate-400">COMPLETED</span>
                             )}
@@ -3635,12 +3821,82 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           )}
 
           {/* =================================================================
-           * INCIDENTS & AUDIT LOG TAB
+           * PROCTORING WARNINGS & LOCKED WORKSTATIONS TAB (SEPARATE FROM TECH INCIDENTS)
            * ================================================================= */}
-          {tab === 'INCIDENTS' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {tab === 'PROCTOR_ALERTS' && (
+            <ProctorAlertsPanel
+              data={proctorReports}
+              onUnlockOfficial={handleUnlockProctor}
+              onUnlockMock={handleUnlockMockProctor}
+              busyKey={proctorBusyKey}
+            />
+          )}
+
+          {/* =================================================================
+           * TECHNICAL INCIDENTS & SYSTEM AUDIT LOG TAB
+           * ================================================================= */}
+          {tab === 'INCIDENTS' && (() => {
+            const visibleIncidents = incidents.filter((inc) => {
+              const isAuto = Boolean(inc.autoReported ?? inc.reportedByAdminId === null);
+              if (incidentFilter === 'OPEN') return inc.status !== 'RESOLVED';
+              if (incidentFilter === 'AUTO') return isAuto;
+              if (incidentFilter === 'MANUAL') return !isAuto;
+              return true;
+            });
+            return (
+            <div className="space-y-5">
+              {/* Separation banner pointing to Warnings & Locked */}
+              <div className="rounded-xl bg-[#070B12] border border-[#1E2430] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-[#9FB0C8]">
+                  <strong className="text-[#00F0FF]">Auto-Reporting Active:</strong> Client crashes, unhandled exceptions, minigame sync errors, and server 5xx failures are automatically recorded below. Proctoring warnings &amp; locked screens are tracked separately.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('PROCTOR_ALERTS')}
+                  className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/14 border border-[#FF2A5F]/45 text-[#FF85A1] hover:bg-[#FF2A5F]/25 font-mono text-xs font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  View Warnings &amp; Locked ({totalProctorFlags})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-[#06070A] border border-[#1E2430] rounded-lg p-5 space-y-4">
-                <h2 className="font-display text-base font-semibold">Technical Incidents</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-base font-semibold">Technical Errors &amp; Incidents</h2>
+                    <p className="text-[11px] text-[#7F8C9F] mt-0.5">
+                      {openTechIncidentsCount} open · {incidents.length} total recorded
+                    </p>
+                  </div>
+                  {openTechIncidentsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleResolveAllIncidents()}
+                      className="px-2.5 py-1 rounded-md bg-[#00FF9D]/12 border border-[#00FF9D]/40 text-[#00FF9D] hover:bg-[#00FF9D]/20 font-mono text-[11px] font-semibold cursor-pointer"
+                    >
+                      Resolve All Open
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter strip */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['ALL', 'OPEN', 'AUTO', 'MANUAL'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setIncidentFilter(f)}
+                      className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                        incidentFilter === f
+                          ? 'bg-[#00F0FF] text-[#000000]'
+                          : 'bg-[#000000] border border-[#232A38] text-[#9BA8BC] hover:text-white'
+                      }`}
+                    >
+                      {f === 'ALL' ? 'All' : f === 'OPEN' ? 'Open' : f === 'AUTO' ? 'Auto-Reported' : 'Manual'}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="flex gap-2">
                   <select
                     value={incidentCategory}
@@ -3650,52 +3906,83 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     <option value="WORKSTATION">Workstation</option>
                     <option value="NETWORK">Network</option>
                     <option value="SESSION">Session</option>
+                    <option value="MINIGAME">Minigame</option>
                     <option value="OTHER">Other</option>
                   </select>
                   <input
                     value={incidentDesc}
                     onChange={(e) => setIncidentDesc(e.target.value)}
-                    placeholder="Describe lab incident..."
+                    placeholder="Manually log a lab incident..."
                     className="flex-1 px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm"
                   />
                   <button
                     type="button"
+                    disabled={incidentBusy || !incidentDesc.trim()}
                     onClick={handleLogIncident}
-                    className="px-4 py-2 rounded-md bg-[#00F0FF] text-[#000000] text-xs font-semibold whitespace-nowrap"
+                    className="px-4 py-2 rounded-md bg-[#00F0FF] text-[#000000] text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
                   >
-                    Log
+                    {incidentBusy ? 'Logging...' : 'Log'}
                   </button>
                 </div>
 
-                <div className="divide-y divide-[#161B24] max-h-96 overflow-y-auto">
-                  {incidents.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-500">No technical incidents logged.</div>
+                <div className="divide-y divide-[#161B24] max-h-[26rem] overflow-y-auto">
+                  {visibleIncidents.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-500">
+                      No technical incidents match this filter.
+                    </div>
                   ) : (
-                    incidents.map((inc) => (
-                      <div key={String(inc.id)} className="py-3 flex items-start justify-between gap-3">
-                        <div>
-                          <div className="font-mono text-[11px] text-[#00F0FF]">
-                            {String(inc.category)} · {String(inc.status)}
+                    visibleIncidents.map((inc) => {
+                      const isAuto = Boolean(inc.autoReported ?? inc.reportedByAdminId === null);
+                      const isResolved = inc.status === 'RESOLVED';
+                      return (
+                        <div key={String(inc.id)} className="py-3 flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  isAuto
+                                    ? 'bg-[#FFB800]/16 border border-[#FFB800]/45 text-[#FCD34D]'
+                                    : 'bg-[#00F0FF]/14 border border-[#00F0FF]/35 text-[#00F0FF]'
+                                }`}
+                              >
+                                {isAuto ? 'AUTO' : 'MANUAL'}
+                              </span>
+                              <span className="text-[#00F0FF] font-semibold">{String(inc.category)}</span>
+                              <span className="text-[#4B5568]">·</span>
+                              <span className={isResolved ? 'text-emerald-400' : 'text-[#FF85A1]'}>
+                                {String(inc.status)}
+                              </span>
+                              {inc.createdAt ? (
+                                <span className="text-[#6F7D92] tabular-nums ml-1">
+                                  {new Date(String(inc.createdAt)).toLocaleTimeString()}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="text-sm text-slate-200 break-words">{String(inc.description)}</div>
                           </div>
-                          <div className="text-sm text-slate-200 mt-0.5">{String(inc.description)}</div>
+                          {!isResolved && (
+                            <button
+                              type="button"
+                              onClick={() => handleResolveIncident(Number(inc.id))}
+                              className="px-2.5 py-1 rounded bg-[#000000] border border-[#232A38] hover:border-emerald-400 text-xs text-emerald-300 shrink-0 cursor-pointer"
+                            >
+                              Resolve
+                            </button>
+                          )}
                         </div>
-                        {inc.status !== 'RESOLVED' && (
-                          <button
-                            type="button"
-                            onClick={() => handleResolveIncident(Number(inc.id))}
-                            className="px-2.5 py-1 rounded bg-[#000000] border border-[#232A38] hover:border-emerald-400 text-xs text-emerald-300 shrink-0"
-                          >
-                            Resolve
-                          </button>
-                        )}
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
 
               <div className="bg-[#06070A] border border-[#1E2430] rounded-lg p-5 space-y-4">
-                <h2 className="font-display text-base font-semibold">Admin Audit Log</h2>
+                <div>
+                  <h2 className="font-display text-base font-semibold">System &amp; Admin Audit Log</h2>
+                  <p className="text-[11px] text-[#7F8C9F] mt-0.5">
+                    Administrative actions &amp; session events (proctoring alerts are listed under Warnings &amp; Locked).
+                  </p>
+                </div>
                 <div className="divide-y divide-[#161B24] max-h-[28rem] overflow-y-auto text-xs">
                   {auditLogs.length === 0 ? (
                     <div className="py-6 text-center text-slate-500">No audit entries yet.</div>
@@ -3704,7 +3991,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       <div key={String(log.id)} className="py-2.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <span className="font-mono text-[#00F0FF]">{String(log.action)}</span>
-                          <span className="text-slate-400 ml-2">by {String(log.actor)}</span>
+                          <span className="text-slate-400 ml-2">by {String(log.actorId || log.actor || 'SYSTEM')}</span>
                         </div>
                         <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
                           {log.createdAt ? new Date(String(log.createdAt)).toLocaleTimeString() : ''}
@@ -3793,8 +4080,10 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   </form>
                 </div>
               )}
+              </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* =================================================================
            * ISOLATED MOCK ARENA (20 Q) & GLOBAL MODE SWITCH
@@ -3997,7 +4286,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   required
                   value={editBatchCode}
                   onChange={(e) => setEditBatchCode(e.target.value.toUpperCase())}
-                  placeholder="BATCH-BOYS"
+                  placeholder="BATCH-ALPHA"
                   maxLength={32}
                   className="w-full px-3.5 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase focus:outline-none focus:border-[#00F0FF]"
                 />
@@ -4184,6 +4473,10 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           notify={notify}
         />
       )}
+      <ParticipantCertificateModal
+        participant={certificatePreview}
+        onClose={() => setCertificatePreview(null)}
+      />
     </div>
   );
 }

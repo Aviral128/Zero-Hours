@@ -309,14 +309,19 @@ adminMockRouter.get('/mock/overview', async (_req: AdminAuthRequest, res) => {
 // Create Mock Batch
 adminMockRouter.post('/mock/batches', async (req: AdminAuthRequest, res) => {
   try {
-    const batchCode = String(req.body?.batchCode ?? '').trim().toUpperCase();
+    const checkedCode = sanitizeBatchCode(req.body?.batchCode);
+    if (!checkedCode.ok) {
+      return res.status(400).json({ error: checkedCode.error });
+    }
+    const batchCode = checkedCode.batchCode;
     const name = String(req.body?.name ?? '').trim();
+    const rawDuration = Number(req.body?.durationMinutes);
     const durationMinutes = Math.max(
       5,
-      Math.min(240, Number(req.body?.durationMinutes) || MOCK_DEFAULT_DURATION_MINUTES)
+      Math.min(240, Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : MOCK_DEFAULT_DURATION_MINUTES)
     );
 
-    if (!batchCode || !name) {
+    if (!name) {
       return res.status(400).json({ error: 'Batch code and name are required.' });
     }
 
@@ -441,6 +446,7 @@ adminMockRouter.post('/mock/batches/:id/:action', async (req: AdminAuthRequest, 
       updates = { status: 'LOCKED' };
       await pauseMockBatchStopwatches(batchId, now);
     } else if (action === 'start') {
+      const sessionExpiry = new Date(now.getTime() + 12 * 60 * 60_000);
       updates = {
         status: 'RUNNING',
         loginOpenedAt: batch.loginOpenedAt || now,
@@ -450,9 +456,14 @@ adminMockRouter.post('/mock/batches/:id/:action', async (req: AdminAuthRequest, 
       };
       await db
         .update(mockSessions)
-        .set({ status: 'ACTIVE' })
+        .set({ status: 'ACTIVE', expiresAt: sessionExpiry })
         .where(and(eq(mockSessions.batchId, batchId), eq(mockSessions.status, 'WAITING')));
+      await db
+        .update(mockSessions)
+        .set({ expiresAt: sessionExpiry })
+        .where(and(eq(mockSessions.batchId, batchId), eq(mockSessions.status, 'ACTIVE')));
     } else if (action === 'restart') {
+      const sessionExpiry = new Date(now.getTime() + 12 * 60 * 60_000);
       updates = {
         status: 'RUNNING',
         loginOpenedAt: batch.loginOpenedAt || now,
@@ -462,8 +473,12 @@ adminMockRouter.post('/mock/batches/:id/:action', async (req: AdminAuthRequest, 
       };
       await db
         .update(mockSessions)
-        .set({ status: 'ACTIVE' })
+        .set({ status: 'ACTIVE', expiresAt: sessionExpiry })
         .where(and(eq(mockSessions.batchId, batchId), inArray(mockSessions.status, ['WAITING', 'EXPIRED'])));
+      await db
+        .update(mockSessions)
+        .set({ expiresAt: sessionExpiry })
+        .where(and(eq(mockSessions.batchId, batchId), eq(mockSessions.status, 'ACTIVE')));
     } else if (action === 'close') {
       updates = { status: 'CLOSED', closedAt: now };
       await pauseMockBatchStopwatches(batchId, now);
@@ -781,6 +796,7 @@ adminMockRouter.post('/mock/students/:id/action', async (req: AdminAuthRequest, 
     const student = found[0];
 
     if (action === 'RECOVER_SESSION') {
+      await pauseMockStopwatch(studentId, new Date());
       await db
         .update(mockSessions)
         .set({ status: 'REVOKED', connected: false })
@@ -870,6 +886,7 @@ adminMockRouter.post('/mock/students/:id/action', async (req: AdminAuthRequest, 
       const nextActive = !student.isActive;
       await db.update(mockStudents).set({ isActive: nextActive }).where(eq(mockStudents.id, studentId));
       if (!nextActive) {
+        await pauseMockStopwatch(studentId, new Date());
         await db
           .update(mockSessions)
           .set({ status: 'REVOKED', connected: false })
@@ -960,6 +977,7 @@ adminMockRouter.patch('/mock/students/:id', async (req: AdminAuthRequest, res) =
       .returning();
 
     if (updates.isActive === false) {
+      await pauseMockStopwatch(studentId, new Date());
       await db
         .update(mockSessions)
         .set({ status: 'REVOKED', connected: false })
@@ -1227,6 +1245,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       const isActive = Boolean(req.body?.isActive);
       await db.update(mockStudents).set({ isActive }).where(inArray(mockStudents.id, foundIds));
       if (!isActive) {
+        await Promise.all(foundIds.map((sid) => pauseMockStopwatch(sid, now)));
         await db
           .update(mockSessions)
           .set({ status: 'REVOKED', connected: false })
@@ -1247,6 +1266,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
     }
 
     if (action === 'RECOVER_SESSIONS') {
+      await Promise.all(foundIds.map((sid) => pauseMockStopwatch(sid, now)));
       await db
         .update(mockSessions)
         .set({ status: 'REVOKED', connected: false })
@@ -1490,12 +1510,20 @@ adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, r
           completed: stats.total,
           correct: stats.correct,
           incorrect: stats.incorrect,
+          elapsedMs,
           elapsedSec: Math.round(elapsedMs / 1000),
+          incorrectSubmissions: prog?.incorrectSubmissionsCount ?? 0,
           proctorWarnings: prog?.proctorWarningsCount ?? 0,
           proctorLocked: prog?.proctorLocked ? 'YES' : 'NO',
         };
       })
-      .sort((a, b) => b.correct - a.correct || b.completed - a.completed || a.elapsedSec - b.elapsedSec);
+      .sort(
+        (a, b) =>
+          b.correct - a.correct ||
+          b.completed - a.completed ||
+          a.elapsedMs - b.elapsedMs ||
+          a.incorrectSubmissions - b.incorrectSubmissions
+      );
 
     const csv = buildCsv(
       [
@@ -2305,10 +2333,17 @@ adminMockRouter.post('/mock/students/:id/god-action', requireSuperAdmin, async (
           discoveredRooms: [mapDef.rooms[0].id],
           repairedMachinery: [],
           unlockedPathways: [],
+          completedGateMinigames: [],
+          minigameBonusPoints: 0,
+          batteryBonusMs: 0,
           completedChallengesCount: 0,
           correctChallengesCount: 0,
           incorrectChallengesCount: 0,
           incorrectSubmissionsCount: 0,
+          proctorWarningsCount: 0,
+          proctorLocked: false,
+          proctorLockedAt: null,
+          proctorLastViolation: null,
           startedPlayingAt: null,
           accumulatedElapsedMs: 0,
           activeTimerStartedAt: null,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ECHO_PORTRAIT_SRC, TEMI_EXPRESSIONS, type TemiMood } from '../../shared/temiExpressions.ts';
 
 interface TemiLiveAvatarProps {
@@ -20,6 +20,10 @@ export function TemiLiveAvatar({
 }: TemiLiveAvatarProps) {
   const visual = TEMI_EXPRESSIONS[mood];
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [visual.src]);
 
   const sizeClass =
     size === 'sm'

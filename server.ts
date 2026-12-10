@@ -10,9 +10,14 @@ import { voiceRouter } from './src/server/routes/voiceRoutes.ts';
 import { ensureAdminRosterSeeded } from './src/server/adminRoster.ts';
 import { purgeInactiveAdminSessions } from './src/server/auth.ts';
 import { ensureChallengesSeeded } from './src/server/competition.ts';
-import { ensureMockSeeded, getActiveGameMode } from './src/server/systemMode.ts';
+import { ensureMockSeeded, getActiveGameModeStrict, SystemModeUnavailableError } from './src/server/systemMode.ts';
+import {
+  apiErrorAutoCaptureMiddleware,
+  apiUnhandledErrorMiddleware,
+  incidentsPublicRouter,
+  recordTechnicalIncident,
+} from './src/server/incidentReporter.ts';
 import { withDbRetry } from './src/db/index.ts';
-import { MOCK_TOTAL_CHALLENGES, TOTAL_CHALLENGES } from './src/shared/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,6 +33,21 @@ async function startServer() {
   withDbRetry(() => ensureMockSeeded(), bootRetryOpts).catch((err) => {
     console.error('Mock seed bootstrap warning:', err);
   });
+  // Pre-warm active game mode cache at startup so cold-start requests immediately know REAL vs MOCK
+  withDbRetry(() => getActiveGameModeStrict(true), bootRetryOpts).catch((err) => {
+    console.error('System mode cache warmup warning:', err);
+  });
+
+  process.on('unhandledRejection', (reason) => {
+    const msg = reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason);
+    console.error('Unhandled Promise Rejection:', reason);
+    void recordTechnicalIncident({
+      category: 'AUTO_SERVER',
+      description: `[AUTO · PROCESS] UnhandledRejection — ${msg.slice(0, 260)}`,
+      dedupeKey: `PROC_REJ::${msg.slice(0, 100)}`,
+    });
+  });
+
   const idleSweeper = setInterval(() => {
     purgeInactiveAdminSessions().catch(() => {});
   }, 60_000);
@@ -36,6 +56,13 @@ async function startServer() {
   const PORT = Number(process.env.PORT || 3000);
 
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
   app.use('/api/admin/questions/parse-pdf', express.json({ limit: '14mb' }));
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
@@ -59,6 +86,17 @@ async function startServer() {
     return next();
   });
 
+  // Automatically record any 5xx API errors into Technical Incidents
+  app.use('/api', apiErrorAutoCaptureMiddleware);
+
+  // Prevent proxies, CDNs, and browsers from caching live API responses (mode switches, logins, sessions)
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
@@ -69,18 +107,23 @@ async function startServer() {
 
   app.get('/api/system/mode', async (_req, res) => {
     try {
-      const snap = await getActiveGameMode();
+      const snap = await getActiveGameModeStrict();
       return res.json(snap);
-    } catch {
-      return res.json({
-        mode: 'REAL',
-        updatedAt: null,
-        realChallengeCount: TOTAL_CHALLENGES,
-        mockChallengeCount: MOCK_TOTAL_CHALLENGES,
+    } catch (err) {
+      if (err instanceof SystemModeUnavailableError) {
+        return res.status(503).json({
+          error: 'Competition database is waking up. Retrying...',
+          retryable: true,
+        });
+      }
+      return res.status(503).json({
+        error: 'System mode temporarily unavailable. Retrying...',
+        retryable: true,
       });
     }
   });
 
+  app.use('/api/incidents', incidentsPublicRouter);
   app.use('/api/student', studentRouter);
   app.use('/api/mock', mockStudentRouter);
   app.use('/api/admin', adminRouter);
@@ -89,6 +132,28 @@ async function startServer() {
   // Unknown API route handler
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Endpoint not found.' });
+  });
+
+  // Unhandled API exception auto-capture handler
+  app.use('/api', apiUnhandledErrorMiddleware);
+
+  // Restrict /assets/aistudio/ strictly to explicitly allowlisted public brand imagery
+  // so sensitive uploaded roster CSVs, internal PDFs, and screenshots are never publicly downloadable.
+  const PUBLIC_AISTUDIO_ASSETS = new Set(['/assets/aistudio/chronosphere-logo_d1f2b608.webp']);
+  app.use((req, res, next) => {
+    let decodedPath = req.path;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch {
+      return res.status(400).end();
+    }
+    const normalizedPath = path.posix.normalize(decodedPath);
+    if (normalizedPath.toLowerCase().startsWith('/assets/aistudio/')) {
+      if (!PUBLIC_AISTUDIO_ASSETS.has(normalizedPath)) {
+        return res.status(404).type('text/plain').send('Not found');
+      }
+    }
+    return next();
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -107,6 +172,7 @@ async function startServer() {
       })
     );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
