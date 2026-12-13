@@ -43,15 +43,24 @@ describe('Whole-Page Illustrated 500-Question & Mock PDF Generator', () => {
     expect(text[100]).toContain('S3-Q100');
   }, 20_000);
 
-  it('generates exact 21-page Whole-Page Illustrated PDF for Mock Round 2 (M01-M20)', async () => {
+  it('generates exact 24-page Whole-Page Illustrated PDF for Mock 20Q (M01-M20) + 3 Gate Mini-Games', async () => {
     const buf = await generateMockQuestionsPdfBuffer({ includeAnswers: true });
     const pdf = await getDocumentProxy(new Uint8Array(buf));
-    expect(pdf.numPages).toBe(21);
+    // 1 Cover + 20 Whole-Page Illustrated Questions + 3 Whole-Page Illustrated Gate Mini-Games = 24 exact pages
+    expect(pdf.numPages).toBe(24);
 
     const { text } = await extractText(pdf, { mergePages: false });
+    expect(text[0]).toContain('3 GATE MINI-GAMES');
     expect(text[1]).toContain('MOCK-M01');
     expect(text[20]).toContain('MOCK-M20');
     expect(text[20]).toContain('OFFICIAL ANSWER KEY');
+    expect(text[21]).toContain('MG-01');
+    expect(text[21]).toContain('MOCK_GATE_1');
+    expect(text[21]).toContain('OFFICIAL MINI-GAME SOLUTION');
+    expect(text[22]).toContain('MG-02');
+    expect(text[22]).toContain('MOCK_GATE_2');
+    expect(text[23]).toContain('MG-03');
+    expect(text[23]).toContain('MOCK_GATE_3');
   }, 15_000);
 
   it('produces concrete rich text answers for all 100 stations including mazes, pipes, and balance scales', () => {

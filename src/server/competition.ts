@@ -694,6 +694,31 @@ export async function approveCompetitionQualifiers(adminId: number) {
   };
 }
 
+export function formatElapsedHms(ms: number): string {
+  const totalSec = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
+  const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+  const ss = String(totalSec % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+export function getTimerStatusLabel(
+  prog:
+    | {
+        completedGameAt?: Date | null;
+        activeTimerStartedAt?: Date | null;
+        startedPlayingAt?: Date | null;
+      }
+    | undefined
+    | null,
+  hasFinalResult = false
+): 'FINAL' | 'LIVE' | 'PAUSED' | 'IDLE' {
+  if (hasFinalResult || prog?.completedGameAt) return 'FINAL';
+  if (prog?.activeTimerStartedAt) return 'LIVE';
+  if (prog?.startedPlayingAt) return 'PAUSED';
+  return 'IDLE';
+}
+
 export function buildCsv(headers: string[], rows: Array<Array<string | number | boolean | null | undefined>>): string {
   const escapeCell = (val: string | number | boolean | null | undefined) => {
     let s = val === null || val === undefined ? '' : String(val);
@@ -733,10 +758,16 @@ export async function fetchEnrichedResults(filters?: { batchId?: number; classNa
       rankPosition: competitionResults.rankPosition,
       status: competitionResults.status,
       recordedAt: competitionResults.recordedAt,
+      startedPlayingAt: playerProgress.startedPlayingAt,
+      completedGameAt: playerProgress.completedGameAt,
+      minigameBonusPoints: playerProgress.minigameBonusPoints,
+      proctorWarningsCount: playerProgress.proctorWarningsCount,
+      proctorLocked: playerProgress.proctorLocked,
     })
     .from(competitionResults)
     .innerJoin(students, eq(competitionResults.studentId, students.id))
     .innerJoin(batches, eq(competitionResults.batchId, batches.id))
+    .leftJoin(playerProgress, eq(playerProgress.studentId, students.id))
     .orderBy(
       desc(competitionResults.correctChallenges),
       asc(competitionResults.officialElapsedMs),

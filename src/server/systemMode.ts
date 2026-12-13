@@ -14,6 +14,7 @@ const MODE_KEY = 'ACTIVE_GAME_MODE';
 
 let cachedMode: { mode: GameMode; updatedAt: string | null; loadedAt: number } | null = null;
 let inFlightModeRead: Promise<SystemModeSnapshot> | null = null;
+let modeWriteGeneration = 0;
 const NON_STRICT_CACHE_TTL_MS = 1000;
 
 function buildModeSnapshot(mode: GameMode, updatedAt: string | null): SystemModeSnapshot {
@@ -32,7 +33,14 @@ export class SystemModeUnavailableError extends Error {
   }
 }
 
+export function clearSystemModeCacheForTest(): void {
+  cachedMode = null;
+  inFlightModeRead = null;
+  modeWriteGeneration += 1;
+}
+
 async function readModeFromDb(): Promise<SystemModeSnapshot> {
+  const startGen = modeWriteGeneration;
   try {
     const rows = await withDbRetry(
       () =>
@@ -43,6 +51,11 @@ async function readModeFromDb(): Promise<SystemModeSnapshot> {
           .limit(1),
       { maxAttempts: 5, initialDelayMs: 300, maxDelayMs: 2200 },
     );
+
+    // If a setActiveGameMode write completed while this read was in flight, never clobber it with stale data
+    if (modeWriteGeneration !== startGen && cachedMode) {
+      return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+    }
 
     const loadedAt = Date.now();
     if (!rows.length) {
@@ -63,6 +76,9 @@ async function readModeFromDb(): Promise<SystemModeSnapshot> {
             .limit(1),
         { maxAttempts: 3, initialDelayMs: 250, maxDelayMs: 1500 },
       );
+      if (modeWriteGeneration !== startGen && cachedMode) {
+        return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
+      }
       const verifiedVal: GameMode = verifyRows[0]?.value === 'MOCK' ? 'MOCK' : 'REAL';
       const verifiedUpdatedAt = verifyRows[0]?.updatedAt ? verifyRows[0].updatedAt.toISOString() : null;
       cachedMode = { mode: verifiedVal, updatedAt: verifiedUpdatedAt, loadedAt };
@@ -112,13 +128,15 @@ export async function getActiveGameMode(
   const readPromise = readModeFromDb();
 
   if (!forceRefresh) {
-    inFlightModeRead = readPromise.finally(() => {
-      if (inFlightModeRead === readPromise) {
+    let trackedPromise: Promise<SystemModeSnapshot> | null = null;
+    trackedPromise = readPromise.finally(() => {
+      if (inFlightModeRead === trackedPromise) {
         inFlightModeRead = null;
       }
     });
+    inFlightModeRead = trackedPromise;
     try {
-      return await inFlightModeRead;
+      return await trackedPromise;
     } catch (err) {
       if (strict) throw err;
       if (cachedMode) return buildModeSnapshot(cachedMode.mode, cachedMode.updatedAt);
@@ -142,6 +160,9 @@ export function getActiveGameModeStrict(forceRefresh = false): Promise<SystemMod
 export async function setActiveGameMode(mode: GameMode, adminId: number): Promise<SystemModeSnapshot> {
   const normalized: GameMode = mode === 'MOCK' ? 'MOCK' : 'REAL';
   const now = new Date();
+  modeWriteGeneration += 1;
+  inFlightModeRead = null;
+
   await withDbRetry(
     () =>
       db
@@ -163,6 +184,8 @@ export async function setActiveGameMode(mode: GameMode, adminId: number): Promis
     { maxAttempts: 4, initialDelayMs: 300, maxDelayMs: 2000 },
   );
 
+  modeWriteGeneration += 1;
+  inFlightModeRead = null;
   cachedMode = {
     mode: normalized,
     updatedAt: now.toISOString(),

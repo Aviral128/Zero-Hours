@@ -35,7 +35,6 @@ import {
 import { hasSovereignPowers } from '../adminHierarchy.ts';
 import { getStudentSlotMapping } from '../puzzles/shuffle.ts';
 import { generateAllQuestionsPdfBuffer } from '../puzzles/questionsPdf.ts';
-import { generateOfficialBrochurePdfBuffer } from '../puzzles/brochurePdf.ts';
 import { realtimeHub, type AdminBroadcastPayload } from '../realtime.ts';
 import { SECTOR_BY_CHAPTER, WORLD_MAPS } from '../../shared/worldMaps.ts';
 import { TOTAL_CHALLENGES } from '../../shared/types.ts';
@@ -106,40 +105,6 @@ adminGodRouter.get('/questions/pdf', async (req: AdminAuthRequest, res) => {
   } catch (err) {
     console.error('Questions PDF generation error:', err);
     return res.status(500).json({ error: 'Failed to generate questions PDF.' });
-  }
-});
-
-/* ============================================================================
- * 0B. OFFICIAL 10-PAGE EVENT BROCHURE PDF (SPECIAL OPS CLEARANCE)
- * ========================================================================== */
-adminGodRouter.get('/brochure/pdf', requireSuperAdmin, async (req: AdminAuthRequest, res) => {
-  try {
-    if (!hasSovereignPowers(req.adminUser)) {
-      return res.status(403).json({
-        error: 'Access denied.',
-      });
-    }
-
-    const pdfBuffer = await generateOfficialBrochurePdfBuffer();
-
-    await logAudit({
-      actorType: 'ADMIN',
-      actorId: req.adminUser!.email,
-      action: 'EXPORT_OFFICIAL_BROCHURE_PDF',
-      targetType: 'BROCHURE',
-      targetId: '10P_OFFICIAL_BROCHURE',
-      details: { pages: 10, bytes: pdfBuffer.length },
-    });
-
-    const filename = 'CHRONOSPHERE_ZERO_HOUR_OFFICIAL_BROCHURE_10P.pdf';
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.setHeader('Content-Length', String(pdfBuffer.length));
-    res.setHeader('Cache-Control', 'no-store');
-    return res.send(pdfBuffer);
-  } catch (err) {
-    console.error('Official 10-page brochure PDF generation error:', err);
-    return res.status(500).json({ error: 'Failed to generate 10-page brochure PDF.' });
   }
 });
 
@@ -812,6 +777,8 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
             correctChallenges: prog.correctChallengesCount,
             incorrectChallenges: prog.incorrectChallengesCount,
             incorrectSubmissions: prog.incorrectSubmissionsCount,
+            liveElapsedMs: computeStudentLiveElapsedMs(prog, Date.now()),
+            isTimerRunning: Boolean(prog.activeTimerStartedAt && !prog.completedGameAt),
             startedPlayingAt: prog.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
             completedGameAt: prog.completedGameAt ? prog.completedGameAt.toISOString() : null,
             proctorWarningsCount: prog.proctorWarningsCount ?? 0,
@@ -820,6 +787,7 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
             proctorLastViolation: prog.proctorLastViolation ?? null,
           }
         : null,
+      serverNowMs: Date.now(),
       stationMatrix,
       recentAttempts: attemptRows.map((a) => {
         const sourceId = slotMap.get(a.challengeId) || a.challengeId;

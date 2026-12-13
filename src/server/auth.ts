@@ -4,6 +4,7 @@ import { eq, and, gt, lte, or } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { administrators, adminSessions, sessions, students, batches } from '../db/schema.ts';
 import { adminAuth } from '../lib/firebase-admin.ts';
+import { getActiveGameModeStrict } from './systemMode.ts';
 
 // Admins & Super Admins are automatically logged out after 5 minutes of inactivity
 export const ADMIN_INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
@@ -451,6 +452,16 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
 
 export async function requireStudent(req: StudentAuthRequest, res: Response, next: NextFunction) {
   try {
+    if (req.path !== '/logout') {
+      const modeSnap = await getActiveGameModeStrict();
+      if (modeSnap.mode !== 'REAL') {
+        return res.status(403).json({
+          error: 'Competition arena is currently in Mock Practice Mode.',
+          modeMismatch: true,
+          activeMode: modeSnap.mode,
+        });
+      }
+    }
     const resolved = await resolveStudentSession(req);
     if (!resolved.ok) {
       return res.status(401).json({ error: resolved.message });

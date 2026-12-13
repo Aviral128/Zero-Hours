@@ -54,13 +54,18 @@ import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
 import { QuestionSetsBankPanel } from './QuestionSetsBankPanel.tsx';
 import { MockArenaPanel } from './MockArenaPanel.tsx';
-import { ProctorAlertsPanel, type ProctorReportsPayload } from './ProctorAlertsPanel.tsx';
+import {
+  ProctorAlertsPanel,
+  type BulkProctorClearPayload,
+  type ProctorReportsPayload,
+} from './ProctorAlertsPanel.tsx';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
 import { soundEngine } from '../../audio/soundEngine.ts';
 import { ParticipantCertificateModal } from '../student/ParticipationCertificate.tsx';
 import type { CertificateParticipantInput } from '../../utils/certificateGenerator.ts';
 import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
+import { useGameStore } from '../../store/gameStore.ts';
 
 type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'MOCK_ARENA' | 'QUESTION_BANK' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'PROCTOR_ALERTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
@@ -97,6 +102,15 @@ interface StudentRow {
   batchCode?: string | null;
   batchName?: string | null;
   accessCode?: string | null;
+  sessionStatus?: string;
+  online?: boolean;
+  completedChallenges?: number;
+  correctChallenges?: number;
+  incorrectChallenges?: number;
+  elapsedMs?: number;
+  isTimerRunning?: boolean;
+  startedPlayingAt?: string | null;
+  completedGameAt?: string | null;
 }
 
 interface MonitorRow {
@@ -117,6 +131,10 @@ interface MonitorRow {
   correctChallenges: number;
   incorrectChallenges: number;
   totalChallenges: number;
+  elapsedMs?: number;
+  isTimerRunning?: boolean;
+  startedPlayingAt?: string | null;
+  completedGameAt?: string | null;
   proctorWarningsCount: number;
   proctorLocked: boolean;
   proctorLockedAt: string | null;
@@ -206,10 +224,27 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     realChallengeCount: TOTAL_CHALLENGES,
     mockChallengeCount: MOCK_TOTAL_CHALLENGES,
   });
+
+  const latestModeTsRef = useRef<number>(0);
+
+  const applySystemMode = useCallback((next: SystemModeSnapshot, force = false) => {
+    const nextMs = next.updatedAt ? Date.parse(next.updatedAt) : NaN;
+    if (!force && Number.isFinite(nextMs) && latestModeTsRef.current > 0 && nextMs < latestModeTsRef.current) {
+      return;
+    }
+    if (Number.isFinite(nextMs)) {
+      latestModeTsRef.current = Math.max(latestModeTsRef.current, nextMs);
+    }
+    setSystemMode(next);
+    if (next.mode === 'MOCK' || next.mode === 'REAL') {
+      useGameStore.getState().setActiveMode(next.mode, false);
+    }
+  }, []);
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const [batchesList, setBatchesList] = useState<BatchRow[]>([]);
   const [studentsList, setStudentsList] = useState<StudentRow[]>([]);
   const [monitorList, setMonitorList] = useState<MonitorRow[]>([]);
+  const [timingSyncedAtMs, setTimingSyncedAtMs] = useState(() => Date.now());
   const [resultsData, setResultsData] = useState<{
     results: ResultRow[];
     qualifierTarget: number;
@@ -330,6 +365,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
 
   // Super Admin bulk roster power controls
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
+  const [proctorBulkBusy, setProctorBulkBusy] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState<'RESULTS' | 'MONITOR' | null>(null);
   const [bulkBatchTargetId, setBulkBatchTargetId] = useState('');
   const [showBulkCodePanel, setShowBulkCodePanel] = useState(false);
   const [bulkCodeMode, setBulkCodeMode] = useState<'PATTERN' | 'EXACT'>('PATTERN');
@@ -501,16 +538,20 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         if (sRes.ok) {
           const nextStudents: StudentRow[] = (await sRes.json()).students || [];
           setStudentsList(nextStudents);
+          setTimingSyncedAtMs(Date.now());
           const validIds = new Set(nextStudents.map((st) => st.id));
           setSelectedStudentIds((prev) => prev.filter((id) => validIds.has(id)));
         }
-        if (mRes.ok) setMonitorList((await mRes.json()).participants || []);
+        if (mRes.ok) {
+          setMonitorList((await mRes.json()).participants || []);
+          setTimingSyncedAtMs(Date.now());
+        }
         if (rRes.ok) setResultsData(await rRes.json());
         if (incRes.ok) setIncidents((await incRes.json()).incidents || []);
         if (procRes.ok) setProctorReports(await procRes.json());
         if (audRes.ok) setAuditLogs((await audRes.json()).logs || []);
         if (perfRes.ok) setBatchPerformance((await perfRes.json()).groups || []);
-        if (modeRes.ok) setSystemMode(await modeRes.json());
+        if (modeRes.ok) applySystemMode(await modeRes.json());
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         setAuthError('Failed to synchronize administrator console.');
@@ -520,7 +561,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         }
       }
     },
-    [adminFetch, batchFilter, classFilter, importBatchId, isAuthenticated, localToken]
+    [adminFetch, applySystemMode, batchFilter, classFilter, importBatchId, isAuthenticated, localToken]
   );
 
   useEffect(() => {
@@ -672,7 +713,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               try {
                 const snap = JSON.parse(dataLines.join('\n')) as SystemModeSnapshot;
                 if (snap?.mode === 'MOCK' || snap?.mode === 'REAL') {
-                  setSystemMode(snap);
+                  applySystemMode(snap, true);
                   notify(
                     'INFO',
                     snap.mode === 'MOCK'
@@ -683,6 +724,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               } catch {
                 // ignore
               }
+            } else if (eventName === 'proctor:bulk_cleared') {
+              void loadAll(true);
             }
           }
         }
@@ -1401,6 +1444,29 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     }
   };
 
+  const handleBulkProctorClear = async (payload: BulkProctorClearPayload): Promise<boolean> => {
+    setProctorBulkBusy(true);
+    try {
+      const res = await adminFetch('/api/admin/proctor-reports/bulk-clear', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Failed to execute bulk strike clearance and unlock.');
+        return false;
+      }
+      notify('SUCCESS', data.message || 'Bulk strike clearance and unlock completed.');
+      await loadAll();
+      return true;
+    } catch {
+      notify('ERROR', 'Network error while executing bulk strike clearance and unlock.');
+      return false;
+    } finally {
+      setProctorBulkBusy(false);
+    }
+  };
+
   const handleApproveQualifiers = async () => {
     try {
       const res = await adminFetch('/api/admin/results/approve', { method: 'POST' });
@@ -1417,6 +1483,8 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   };
 
   const handleExportCsv = async () => {
+    if (exportingCsv) return;
+    setExportingCsv('RESULTS');
     try {
       const res = await adminFetch(
         `/api/admin/results/export.csv?className=${encodeURIComponent(classFilter)}&batchId=${encodeURIComponent(batchFilter)}`
@@ -1430,14 +1498,44 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'chronosphere-results.csv';
+      a.download = 'chronosphere-results-timing.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      notify('SUCCESS', 'Downloaded official competition results CSV.');
+      notify('SUCCESS', 'Downloaded official scores & timing logs CSV.');
     } catch {
       notify('ERROR', 'Network error while exporting results CSV.');
+    } finally {
+      setExportingCsv(null);
+    }
+  };
+
+  const handleExportMonitorCsv = async () => {
+    if (exportingCsv) return;
+    setExportingCsv('MONITOR');
+    try {
+      const query = batchFilter ? `?batchId=${encodeURIComponent(batchFilter)}` : '';
+      const res = await adminFetch(`/api/admin/monitor/export.csv${query}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify('ERROR', err.error || 'Could not export live leaderboard CSV.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'chronosphere-live-leaderboard-timing.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify('SUCCESS', 'Downloaded participant leaderboard & timing logs CSV.');
+    } catch {
+      notify('ERROR', 'Network error while exporting leaderboard CSV.');
+    } finally {
+      setExportingCsv(null);
     }
   };
 
@@ -2261,13 +2359,30 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setTab('PROCTOR_ALERTS')}
-                  className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FFD5E0] hover:bg-[#FF2A5F]/35 font-mono text-xs font-bold whitespace-nowrap cursor-pointer"
-                >
-                  Open Warnings &amp; Locked
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={proctorBulkBusy}
+                    onClick={() =>
+                      void handleBulkProctorClear({ mode: 'ALL', scope: 'LOCKED' })
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>
+                      {proctorBulkBusy
+                        ? 'Unlocking All...'
+                        : `Unlock All (${proctorReports.locked.length})`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('PROCTOR_ALERTS')}
+                    className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FFD5E0] hover:bg-[#FF2A5F]/35 font-mono text-xs font-bold whitespace-nowrap cursor-pointer"
+                  >
+                    Open Warnings &amp; Locked
+                  </button>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {proctorReports.locked.map((row) => (
@@ -2976,16 +3091,24 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                           >
                             <Unlock className="w-3.5 h-3.5" /> Unlock Sessions
                           </button>
-                          <button
-                            type="button"
-                            disabled={bulkActionBusy}
-                            onClick={() => void handleBulkStudentAction({ action: 'UNLOCK_PROCTOR' })}
-                            className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/15 border border-[#C4B5FD]/45 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-50"
-                          >
-                            <Shield className="w-3.5 h-3.5" /> Unlock Proctor
-                          </button>
                         </>
                       )}
+
+                      <button
+                        type="button"
+                        disabled={proctorBulkBusy || bulkActionBusy}
+                        onClick={() =>
+                          void handleBulkProctorClear({
+                            mode: 'REAL',
+                            scope: 'SELECTED',
+                            officialStudentIds: selectedStudentIds,
+                          })
+                        }
+                        className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/15 border border-[#00FF9D]/55 text-[#9FFFD9] hover:bg-[#00FF9D]/25 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Shield className="w-3.5 h-3.5" />{' '}
+                        {proctorBulkBusy ? 'Clearing...' : 'Clear Strikes & Unlock'}
+                      </button>
 
                       <button
                         type="button"
@@ -3283,6 +3406,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       <th className="text-left px-4 py-3 font-medium">Class</th>
                       <th className="text-left px-4 py-3 font-medium">Batch</th>
                       <th className="text-left px-4 py-3 font-medium">Access Code</th>
+                      <th className="text-left px-4 py-3 font-medium">Timing</th>
                       <th className="text-left px-4 py-3 font-medium">Status</th>
                       <th className="text-right px-4 py-3 font-medium">Actions</th>
                     </tr>
@@ -3290,7 +3414,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   <tbody className="divide-y divide-[#161B24]">
                     {filteredStudents.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                        <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                           No students match the current search or filter.
                         </td>
                       </tr>
@@ -3426,6 +3550,63 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                                   )}
                                 </div>
                               )}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {(() => {
+                                const baseElapsed = st.elapsedMs ?? 0;
+                                const liveElapsed = st.isTimerRunning
+                                  ? baseElapsed + Math.max(0, nowMs - timingSyncedAtMs)
+                                  : baseElapsed;
+                                const startedLabel = st.startedPlayingAt
+                                  ? new Date(st.startedPlayingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                  : null;
+                                const finishedLabel = st.completedGameAt
+                                  ? new Date(st.completedGameAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                  : null;
+                                const hasStarted = liveElapsed > 0 || Boolean(st.startedPlayingAt) || Boolean(st.completedGameAt);
+                                return (
+                                  <div className="font-mono text-xs tabular-nums">
+                                    <div className="flex items-center gap-1.5">
+                                      <span
+                                        className={
+                                          st.completedGameAt
+                                            ? 'text-[#00FF9D] font-bold'
+                                            : st.isTimerRunning
+                                              ? 'text-[#00F0FF] font-bold'
+                                              : hasStarted
+                                                ? 'text-amber-300 font-semibold'
+                                                : 'text-slate-500'
+                                        }
+                                      >
+                                        {hasStarted ? formatDurationMs(liveElapsed) : '—'}
+                                      </span>
+                                      {st.isTimerRunning && (
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00F0FF]/15 text-[#00F0FF] text-[9px] font-bold">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />
+                                          LIVE
+                                        </span>
+                                      )}
+                                      {!st.isTimerRunning && st.completedGameAt && (
+                                        <span className="px-1.5 py-0.5 rounded bg-[#00FF9D]/15 text-[#00FF9D] text-[9px] font-bold">
+                                          DONE
+                                        </span>
+                                      )}
+                                      {!st.isTimerRunning && !st.completedGameAt && hasStarted && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[9px] font-bold">
+                                          PAUSED
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 mt-0.5">
+                                      {finishedLabel
+                                        ? `${startedLabel ? `${startedLabel} → ` : ''}${finishedLabel}`
+                                        : startedLabel
+                                          ? `Started ${startedLabel}`
+                                          : 'Not started'}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="px-4 py-3 text-xs">
                               <span className={st.isActive ? 'text-emerald-400' : 'text-rose-400'}>
@@ -3563,6 +3744,42 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       </option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    disabled={exportingCsv !== null}
+                    onClick={() => void handleExportMonitorCsv()}
+                    className="px-3 py-1.5 rounded-md bg-[#00F0FF]/12 border border-[#00F0FF]/45 hover:bg-[#00F0FF]/22 text-[#8BF7FF] font-mono text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{exportingCsv === 'MONITOR' ? 'Exporting CSV...' : 'Export Scores & Timing CSV'}</span>
+                  </button>
+                  {(() => {
+                    const flaggedMonitorIds = filteredMonitor
+                      .filter((m) => m.proctorLocked || (m.proctorWarningsCount ?? 0) > 0)
+                      .map((m) => m.studentId);
+                    if (flaggedMonitorIds.length === 0) return null;
+                    return (
+                      <button
+                        type="button"
+                        disabled={proctorBulkBusy}
+                        onClick={() =>
+                          void handleBulkProctorClear({
+                            mode: 'REAL',
+                            scope: 'SELECTED',
+                            officialStudentIds: flaggedMonitorIds,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-md bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                      >
+                        <Unlock className="w-3.5 h-3.5" />
+                        <span>
+                          {proctorBulkBusy
+                            ? 'Clearing...'
+                            : `Clear Strikes & Unlock All (${flaggedMonitorIds.length})`}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -3574,6 +3791,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       <th className="text-left px-4 py-3 font-medium">Access Code</th>
                       <th className="text-left px-4 py-3 font-medium">Sector</th>
                       <th className="text-left px-4 py-3 font-medium">Score (Correct / Incorrect)</th>
+                      <th className="text-left px-4 py-3 font-medium">Timing (Stopwatch)</th>
                       <th className="text-left px-4 py-3 font-medium">Connection</th>
                       <th className="text-right px-4 py-3 font-medium">Session Recovery</th>
                     </tr>
@@ -3581,7 +3799,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   <tbody className="divide-y divide-[#161B24]">
                     {filteredMonitor.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                        <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                           No participants match this view.
                         </td>
                       </tr>
@@ -3628,6 +3846,63 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                               <div className="w-36 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
                                 <div className="h-full bg-[#00F0FF]" style={{ width: `${pct}%` }} />
                               </div>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {(() => {
+                                const baseElapsed = m.elapsedMs ?? 0;
+                                const liveElapsed = m.isTimerRunning
+                                  ? baseElapsed + Math.max(0, nowMs - timingSyncedAtMs)
+                                  : baseElapsed;
+                                const startedLabel = m.startedPlayingAt
+                                  ? new Date(m.startedPlayingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                  : null;
+                                const finishedLabel = m.completedGameAt
+                                  ? new Date(m.completedGameAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                  : null;
+                                const hasStarted = liveElapsed > 0 || Boolean(m.startedPlayingAt) || Boolean(m.completedGameAt);
+                                return (
+                                  <div className="font-mono text-xs tabular-nums">
+                                    <div className="flex items-center gap-1.5">
+                                      <span
+                                        className={
+                                          m.completedGameAt
+                                            ? 'text-[#00FF9D] font-bold text-sm'
+                                            : m.isTimerRunning
+                                              ? 'text-[#00F0FF] font-bold text-sm'
+                                              : hasStarted
+                                                ? 'text-amber-300 font-semibold text-sm'
+                                                : 'text-slate-500'
+                                        }
+                                      >
+                                        {hasStarted ? formatDurationMs(liveElapsed) : '00:00:00'}
+                                      </span>
+                                      {m.isTimerRunning && (
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/35 text-[#00F0FF] text-[9px] font-bold">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />
+                                          LIVE
+                                        </span>
+                                      )}
+                                      {!m.isTimerRunning && m.completedGameAt && (
+                                        <span className="px-1.5 py-0.5 rounded bg-[#00FF9D]/15 border border-[#00FF9D]/35 text-[#00FF9D] text-[9px] font-bold">
+                                          FINAL
+                                        </span>
+                                      )}
+                                      {!m.isTimerRunning && !m.completedGameAt && hasStarted && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[9px] font-bold">
+                                          PAUSED
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                      {finishedLabel
+                                        ? `${startedLabel ? `${startedLabel} → ` : ''}${finishedLabel}`
+                                        : startedLabel
+                                          ? `Started ${startedLabel}`
+                                          : 'Timer idle'}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="px-4 py-3 text-xs">
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -3739,10 +4014,12 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   </button>
                   <button
                     type="button"
-                    onClick={handleExportCsv}
-                    className="px-3.5 py-2 rounded-lg bg-[#06070A] border border-[#232A38] hover:border-[#00F0FF] text-xs font-medium flex items-center gap-1.5 whitespace-nowrap"
+                    disabled={exportingCsv !== null}
+                    onClick={() => void handleExportCsv()}
+                    className="px-3.5 py-2 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:bg-[#00FF9D]/22 text-[#00FF9D] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer transition-colors"
                   >
-                    <Download className="w-4 h-4" /> Export CSV
+                    <Download className="w-4 h-4" />
+                    <span>{exportingCsv === 'RESULTS' ? 'Exporting CSV...' : 'Export Scores & Timing CSV'}</span>
                   </button>
                 </div>
               </div>
@@ -3828,7 +4105,9 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               data={proctorReports}
               onUnlockOfficial={handleUnlockProctor}
               onUnlockMock={handleUnlockMockProctor}
+              onBulkClear={handleBulkProctorClear}
               busyKey={proctorBusyKey}
+              bulkBusy={proctorBulkBusy}
             />
           )}
 
@@ -4093,7 +4372,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               adminFetch={adminFetch}
               getBearerToken={getBearerToken}
               systemMode={systemMode}
-              onModeChanged={setSystemMode}
+              onModeChanged={applySystemMode}
               isSuperAdmin={isSuperAdmin}
               notify={notify}
             />

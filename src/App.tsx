@@ -193,14 +193,22 @@ export default function App() {
     };
   }, [fetchSystemMode, isAdminRoute, refreshSession]);
 
-  // Keep Title & Login screens live-synced whenever Super Admin toggles between Real & Mock modes
+  // Keep non-playing screens (Title, Login, Completed, Expired) live-synced whenever Super Admin toggles between Real & Mock modes
   useEffect(() => {
     if (isAdminRoute) return;
-    if (screen !== 'TITLE' && screen !== 'LOGIN') return;
-    const id = window.setInterval(() => {
+    if (screen !== 'TITLE' && screen !== 'LOGIN' && screen !== 'COMPLETED' && screen !== 'EXPIRED') return;
+    const syncNow = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void fetchSystemMode();
-    }, 8000);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(syncNow, 4000);
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', syncNow);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', syncNow);
+    };
   }, [fetchSystemMode, isAdminRoute, screen]);
 
   // Real-time SSE connection (via fetch + Bearer header for iframe reliability) + polling fallback
@@ -234,6 +242,13 @@ export default function App() {
 
         if (cancelled) return;
         const contentType = res.headers.get('content-type') || '';
+        if (res.status === 403 && contentType.includes('application/json')) {
+          const errData = await res.json().catch(() => null);
+          if (errData?.modeMismatch && (errData.activeMode === 'MOCK' || errData.activeMode === 'REAL')) {
+            setActiveMode(errData.activeMode, true);
+            return;
+          }
+        }
         if (!res.ok || !res.body || !contentType.includes('text/event-stream')) {
           setConnectionState('RECONNECTING');
           if (res.status !== 401 && !cancelled) {

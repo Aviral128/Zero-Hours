@@ -21,7 +21,13 @@ import {
   requireSuperAdmin,
   type AdminAuthRequest,
 } from '../auth.ts';
-import { buildCsv, computeStudentLiveElapsedMs, logAudit } from '../competition.ts';
+import {
+  buildCsv,
+  computeStudentLiveElapsedMs,
+  formatElapsedHms,
+  getTimerStatusLabel,
+  logAudit,
+} from '../competition.ts';
 import {
   getOrCreateMockProgress,
   pauseMockBatchStopwatches,
@@ -241,6 +247,8 @@ adminMockRouter.get('/mock/overview', async (_req: AdminAuthRequest, res) => {
         incorrectChallenges: stats.incorrect,
         incorrectSubmissionsCount: prog?.incorrectSubmissionsCount ?? 0,
         liveElapsedMs,
+        isTimerRunning: Boolean(prog?.activeTimerStartedAt && !prog?.completedGameAt && !resRow),
+        startedPlayingAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
         completedGameAt: prog?.completedGameAt ? prog.completedGameAt.toISOString() : null,
         proctorWarningsCount: prog?.proctorWarningsCount ?? 0,
         proctorLocked: Boolean(prog?.proctorLocked),
@@ -299,6 +307,7 @@ adminMockRouter.get('/mock/overview', async (_req: AdminAuthRequest, res) => {
       students: enrichedStudents,
       leaderboard,
       questions,
+      serverNowMs: nowMs,
     });
   } catch (err) {
     console.error('Admin mock overview error:', err);
@@ -1299,14 +1308,25 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       for (const sid of foundIds) {
         realtimeHub.sendSessionCommand(
           sid,
-          { action: 'SYNC', reason: 'Admin unlocked your Mock Arena proctoring hold.' },
+          { action: 'SYNC', reason: 'Admin unlocked your Mock Arena proctoring hold and cleared strikes.' },
           'MOCK'
         );
       }
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'MOCK_PROCTOR_BULK_UNLOCKED',
+        targetType: 'MOCK_STUDENT',
+        targetId: 'BULK',
+        details: {
+          count: foundIds.length,
+          summary: `Bulk cleared strikes & unlocked ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}`,
+        },
+      });
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Unlocked proctoring for ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `Unlocked & cleared strikes for ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1473,7 +1493,7 @@ adminMockRouter.get('/mock/students/export.csv', async (_req: AdminAuthRequest, 
 });
 
 // Export Mock Results CSV
-adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, res) => {
+adminMockRouter.get('/mock/results/export.csv', async (req: AdminAuthRequest, res) => {
   try {
     const [allStudents, allBatches, allProgress, allCompletions, allResults] = await Promise.all([
       db.select().from(mockStudents).orderBy(asc(mockStudents.mockId)),
@@ -1502,6 +1522,8 @@ adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, r
         const prog = progMap.get(s.id);
         const r = resMap.get(s.id);
         const elapsedMs = r ? r.officialElapsedMs : prog ? computeStudentLiveElapsedMs(prog, nowMs) : 0;
+        const timerStatus = getTimerStatusLabel(prog, Boolean(r));
+        const hasActivity = Boolean(r || prog?.startedPlayingAt || stats.total > 0);
         return {
           mockId: s.mockId,
           fullName: s.fullName,
@@ -1511,7 +1533,16 @@ adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, r
           correct: stats.correct,
           incorrect: stats.incorrect,
           elapsedMs,
+          elapsedHms: formatElapsedHms(elapsedMs),
           elapsedSec: Math.round(elapsedMs / 1000),
+          timerStatus,
+          hasActivity,
+          startedAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : '',
+          completedAt: prog?.completedGameAt
+            ? prog.completedGameAt.toISOString()
+            : r?.recordedAt
+              ? r.recordedAt.toISOString()
+              : '',
           incorrectSubmissions: prog?.incorrectSubmissionsCount ?? 0,
           proctorWarnings: prog?.proctorWarningsCount ?? 0,
           proctorLocked: prog?.proctorLocked ? 'YES' : 'NO',
@@ -1521,8 +1552,10 @@ adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, r
         (a, b) =>
           b.correct - a.correct ||
           b.completed - a.completed ||
+          (a.hasActivity === b.hasActivity ? 0 : a.hasActivity ? -1 : 1) ||
           a.elapsedMs - b.elapsedMs ||
-          a.incorrectSubmissions - b.incorrectSubmissions
+          a.incorrectSubmissions - b.incorrectSubmissions ||
+          a.mockId.localeCompare(b.mockId)
       );
 
     const csv = buildCsv(
@@ -1535,7 +1568,12 @@ adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, r
         `Completed (of ${MOCK_TOTAL_CHALLENGES})`,
         'Correct',
         'Incorrect',
+        'Wrong Attempts',
+        'Elapsed Time (HH:MM:SS)',
         'Elapsed Seconds',
+        'Timer Status',
+        'Started At (UTC)',
+        'Completed At (UTC)',
         'Proctor Warnings',
         'Proctor Locked',
       ],
@@ -1548,14 +1586,29 @@ adminMockRouter.get('/mock/results/export.csv', async (_req: AdminAuthRequest, r
         String(r.completed),
         String(r.correct),
         String(r.incorrect),
+        String(r.incorrectSubmissions),
+        r.elapsedHms,
         String(r.elapsedSec),
+        r.timerStatus,
+        r.startedAt,
+        r.completedAt,
         String(r.proctorWarnings),
         r.proctorLocked,
       ])
     );
 
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'EXPORT_MOCK_RESULTS_CSV',
+      targetType: 'MOCK_RESULTS',
+      targetId: 'ALL_MOCK_RESULTS',
+      details: { rowCount: ranked.length },
+    });
+
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-mock-results.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-mock-results-timing.csv"');
+    res.setHeader('Cache-Control', 'no-store');
     return res.send(csv);
   } catch (err) {
     console.error('Mock results CSV export error:', err);
@@ -1581,8 +1634,8 @@ adminMockRouter.get('/mock/questions/pdf', async (req: AdminAuthRequest, res) =>
     });
 
     const filename = includeAnswers
-      ? 'CHRONOSPHERE_MOCK_20_QUESTIONS_MASTER_KEY.pdf'
-      : 'CHRONOSPHERE_MOCK_20_QUESTIONS_BOOKLET.pdf';
+      ? 'CHRONOSPHERE_MOCK_20Q_AND_MINIGAMES_MASTER_KEY.pdf'
+      : 'CHRONOSPHERE_MOCK_20Q_AND_MINIGAMES_BOOKLET.pdf';
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -1872,6 +1925,7 @@ adminMockRouter.get('/mock/students/:id/dossier', requireSuperAdmin, async (req:
             incorrectChallenges: compRows.filter((c) => c.outcome === 'INCORRECT').length,
             incorrectSubmissions: prog.incorrectSubmissionsCount,
             liveElapsedMs,
+            isTimerRunning: Boolean(prog.activeTimerStartedAt && !prog.completedGameAt && !resultRow),
             startedPlayingAt: prog.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
             completedGameAt: prog.completedGameAt ? prog.completedGameAt.toISOString() : null,
             proctorWarningsCount: prog.proctorWarningsCount ?? 0,
@@ -1880,6 +1934,7 @@ adminMockRouter.get('/mock/students/:id/dossier', requireSuperAdmin, async (req:
             proctorLastViolation: prog.proctorLastViolation ?? null,
           }
         : null,
+      serverNowMs: now,
       stationMatrix,
       recentAttempts: attemptRows.map((a) => {
         const sourceId = slotMap.get(a.challengeId) || a.challengeId;

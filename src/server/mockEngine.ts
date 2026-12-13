@@ -13,6 +13,7 @@ import {
   mockStudents,
 } from '../db/schema.ts';
 import { hashToken } from './auth.ts';
+import { getActiveGameModeStrict } from './systemMode.ts';
 import { MOCK_CUTSCENE_SEQUENCE } from '../shared/cutscenes.ts';
 import {
   MOCK_OBSTACLES_COUNT,
@@ -140,6 +141,16 @@ export async function requireMockStudent(
   next: NextFunction
 ) {
   try {
+    if (req.path !== '/logout') {
+      const modeSnap = await getActiveGameModeStrict();
+      if (modeSnap.mode !== 'MOCK') {
+        return res.status(403).json({
+          error: 'Mock Practice Mode has been closed by the Administrator. Official Competition is now LIVE.',
+          modeMismatch: true,
+          activeMode: modeSnap.mode,
+        });
+      }
+    }
     const resolved = await resolveMockStudentSession(req);
     if (!resolved.ok) {
       return res.status(401).json({ error: resolved.message });

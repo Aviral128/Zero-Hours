@@ -34,6 +34,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { PROCTOR_MAX_WARNINGS, TOTAL_CHALLENGES } from '../../shared/types.ts';
+import { formatDurationMs } from '../student/TitleAndAuthScreens.tsx';
 
 export interface GodBatchRef {
   id: number;
@@ -157,6 +158,8 @@ interface OperatorDossier {
     correctChallenges: number;
     incorrectChallenges: number;
     incorrectSubmissions: number;
+    liveElapsedMs?: number;
+    isTimerRunning?: boolean;
     startedPlayingAt: string | null;
     completedGameAt: string | null;
     proctorWarningsCount?: number;
@@ -292,6 +295,8 @@ export function OperatorXRayModal({
   const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
   const [rangeSpec, setRangeSpec] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadDossier = useCallback(async () => {
     setLoading(true);
@@ -300,6 +305,7 @@ export function OperatorXRayModal({
       if (res.ok) {
         const data = (await res.json()) as OperatorDossier;
         setDossier(data);
+        setFetchedAtMs(Date.now());
       } else {
         const err = await res.json().catch(() => ({}));
         notify('ERROR', err.error || 'Could not load operator X-Ray dossier.');
@@ -314,6 +320,11 @@ export function OperatorXRayModal({
   useEffect(() => {
     void loadDossier();
   }, [loadDossier]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const runGodAction = async (action: string, extra?: Record<string, unknown>) => {
     setBusyAction(action);
@@ -534,7 +545,7 @@ export function OperatorXRayModal({
           ) : dossier ? (
             <>
               {/* Top Telemetry Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                 <div className="chrono-glass-well rounded-xl p-3.5">
                   <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Uplink</div>
                   <div
@@ -556,6 +567,43 @@ export function OperatorXRayModal({
                   <div className="font-mono text-sm font-bold text-[#FFFFFF] mt-1 tabular-nums">
                     {dossier.progress?.completedChallenges ?? 0}/{TOTAL_CHALLENGES}
                   </div>
+                </div>
+                <div className="chrono-glass-well rounded-xl p-3.5">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Timing</div>
+                  {(() => {
+                    const baseMs = dossier.progress?.liveElapsedMs ?? 0;
+                    const running = Boolean(dossier.progress?.isTimerRunning);
+                    const liveMs = running ? baseMs + Math.max(0, nowMs - fetchedAtMs) : baseMs;
+                    const startedStr = dossier.progress?.startedPlayingAt
+                      ? new Date(dossier.progress.startedPlayingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      : null;
+                    const doneStr = dossier.progress?.completedGameAt
+                      ? new Date(dossier.progress.completedGameAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      : null;
+                    return (
+                      <div className="mt-1">
+                        <div
+                          className={`font-mono text-sm font-bold tabular-nums flex items-center gap-1.5 ${
+                            dossier.progress?.completedGameAt
+                              ? 'text-[#00FF9D]'
+                              : running
+                                ? 'text-[#00F0FF]'
+                                : 'text-amber-300'
+                          }`}
+                        >
+                          <span>{formatDurationMs(liveMs)}</span>
+                          {running && <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#8B97AB] mt-0.5 truncate">
+                          {doneStr
+                            ? `${startedStr ? `${startedStr}→` : ''}${doneStr}`
+                            : startedStr
+                              ? `${running ? 'LIVE' : 'PAUSED'} · ${startedStr}`
+                              : 'Not started'}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
                   <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Accuracy</div>
@@ -1170,6 +1218,29 @@ export function GodModeCommandDeck({
   notify: (kind: 'INFO' | 'SUCCESS' | 'ERROR', text: string) => void;
 }) {
   const hasSpecialOps = Boolean(isSuperAdmin && specialOps);
+  const [bulkProctorBusy, setBulkProctorBusy] = useState(false);
+
+  const handleBulkClearAllProctor = async () => {
+    if (bulkProctorBusy) return;
+    setBulkProctorBusy(true);
+    try {
+      const res = await adminFetch('/api/admin/proctor-reports/bulk-clear', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'REAL', scope: 'ALL' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify('ERROR', data.error || 'Failed to bulk clear strikes and unlock workstations.');
+        return;
+      }
+      notify('SUCCESS', data.message || 'Unlocked and cleared strikes for all flagged participants.');
+      onMutated();
+    } catch {
+      notify('ERROR', 'Network error while executing bulk proctor unlock.');
+    } finally {
+      setBulkProctorBusy(false);
+    }
+  };
   const [telemetry, setTelemetry] = useState<TelemetryPayload | null>(null);
   const [wiretap, setWiretap] = useState<WiretapItem[]>([]);
   const [wiretapPaused, setWiretapPaused] = useState(false);
@@ -1210,7 +1281,7 @@ export function GodModeCommandDeck({
   const [massBusy, setMassBusy] = useState<string | null>(null);
   const [confirmMassKick, setConfirmMassKick] = useState(false);
   const [pdfSetChoice, setPdfSetChoice] = useState<'1' | '2' | '3' | '4' | '5' | 'all'>('1');
-  const [pdfBusy, setPdfBusy] = useState<'KEY' | 'BOOKLET' | 'MOCK_KEY' | 'MOCK_BOOKLET' | 'BROCHURE' | null>(null);
+  const [pdfBusy, setPdfBusy] = useState<'KEY' | 'BOOKLET' | 'MOCK_KEY' | 'MOCK_BOOKLET' | null>(null);
 
   const handleDownloadMockQuestionsPdf = async (includeAnswers: boolean) => {
     setPdfBusy(includeAnswers ? 'MOCK_KEY' : 'MOCK_BOOKLET');
@@ -1226,8 +1297,8 @@ export function GodModeCommandDeck({
       const a = document.createElement('a');
       a.href = url;
       a.download = includeAnswers
-        ? 'CHRONOSPHERE_MOCK_20_QUESTIONS_MASTER_KEY.pdf'
-        : 'CHRONOSPHERE_MOCK_20_QUESTIONS_BOOKLET.pdf';
+        ? 'CHRONOSPHERE_MOCK_20Q_AND_MINIGAMES_MASTER_KEY.pdf'
+        : 'CHRONOSPHERE_MOCK_20Q_AND_MINIGAMES_BOOKLET.pdf';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1235,8 +1306,8 @@ export function GodModeCommandDeck({
       notify(
         'SUCCESS',
         includeAnswers
-          ? 'Downloaded Mock 20-Question Master Answer Key PDF (M01–M20).'
-          : 'Downloaded Mock 20-Question Practice Booklet PDF (Questions Only).'
+          ? 'Downloaded Illustrated Mock 20Q + 3 Mini-Games Master Answer Key PDF (With Images).'
+          : 'Downloaded Illustrated Mock 20Q + 3 Mini-Games Booklet PDF (With Images).'
       );
     } catch {
       notify('ERROR', 'Network error while generating Mock PDF.');
@@ -1284,33 +1355,6 @@ export function GodModeCommandDeck({
       );
     } catch {
       notify('ERROR', 'Network error while generating PDF.');
-    } finally {
-      setPdfBusy(null);
-    }
-  };
-
-  const handleDownloadBrochurePdf = async () => {
-    if (!hasSpecialOps) return;
-    setPdfBusy('BROCHURE');
-    try {
-      const res = await adminFetch('/api/admin/brochure/pdf');
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        notify('ERROR', err.error || 'Could not generate 10-page brochure PDF.');
-        return;
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'CHRONOSPHERE_ZERO_HOUR_OFFICIAL_BROCHURE_10P.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      notify('SUCCESS', 'Downloaded 10-Page Chronosphere: Zero Hour Official Brochure PDF.');
-    } catch {
-      notify('ERROR', 'Network error while generating brochure PDF.');
     } finally {
       setPdfBusy(null);
     }
@@ -1492,22 +1536,6 @@ export function GodModeCommandDeck({
 
     if (trimmed.toLowerCase() === 'clear') {
       setCliLines([{ id: `clr-${Date.now()}`, tone: 'accent', text: 'Buffer cleared.' }]);
-      return;
-    }
-
-    if (hasSpecialOps && /^(brochure|download\s+brochure)$/i.test(trimmed)) {
-      setCliLines((prev) =>
-        [
-          ...prev,
-          { id: `cmd-${Date.now()}`, tone: 'cmd' as const, text: `root@chronosphere:~# ${trimmed}` },
-          {
-            id: `bro-${Date.now()}-1`,
-            tone: 'ok' as const,
-            text: 'Generating 10-page Official Event Brochure PDF (Chronosphere: Zero Hour)...',
-          },
-        ].slice(-140)
-      );
-      void handleDownloadBrochurePdf();
       return;
     }
 
@@ -1737,13 +1765,26 @@ export function GodModeCommandDeck({
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
               <span className="px-2.5 py-1 rounded-md bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF85A1] font-bold">
                 {proctorAlerts.filter((a) => a.proctorLocked).length} LOCKED
               </span>
               <span className="px-2.5 py-1 rounded-md bg-[#FFB800]/16 border border-[#FFB800]/50 text-[#FFD166] font-bold">
                 {proctorAlerts.filter((a) => !a.proctorLocked).length} WARNED
               </span>
+              <button
+                type="button"
+                disabled={bulkProctorBusy}
+                onClick={() => void handleBulkClearAllProctor()}
+                className="px-3 py-1 rounded-md bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                <span>
+                  {bulkProctorBusy
+                    ? 'Clearing All...'
+                    : `Unlock All & Clear Strikes (${proctorAlerts.length})`}
+                </span>
+              </button>
             </div>
           </div>
 
@@ -1812,17 +1853,13 @@ export function GodModeCommandDeck({
               <span>ROOT://CHRONOSPHERE_CLI</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {['status', 'scan online', 'scan stuck', 'hardest', 'audit', 'help', ...(hasSpecialOps ? ['brochure'] : [])].map((macro) => (
+              {['status', 'scan online', 'scan stuck', 'hardest', 'audit', 'help'].map((macro) => (
                 <button
                   key={macro}
                   type="button"
-                  disabled={cliBusy || (macro === 'brochure' && pdfBusy !== null)}
+                  disabled={cliBusy}
                   onClick={() => executeCli(macro)}
-                  className={`px-2 py-1 rounded border font-mono text-[10px] transition-colors whitespace-nowrap ${
-                    macro === 'brochure'
-                      ? 'bg-[#FFD166]/14 border-[#FFD166]/55 text-[#FFD166] hover:bg-[#FFD166]/25 font-bold'
-                      : 'bg-white/[0.04] border-white/[0.1] hover:border-[#00F0FF]/70 hover:text-[#00F0FF] text-[#B8C6D8]'
-                  }`}
+                  className="px-2 py-1 rounded border font-mono text-[10px] transition-colors whitespace-nowrap bg-white/[0.04] border-white/[0.1] hover:border-[#00F0FF]/70 hover:text-[#00F0FF] text-[#B8C6D8]"
                 >
                   {macro}
                 </button>
@@ -2341,10 +2378,10 @@ export function GodModeCommandDeck({
             </div>
             <div>
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FCD34D]">
-                MOCK ARENA — 20-QUESTION PDF GENERATOR (M01–M20)
+                MOCK ARENA — 20Q + 3 MINI-GAMES ILLUSTRATED PDF (WITH IMAGES)
               </div>
               <div className="text-xs text-[#8B97AB]">
-                Export all 20 isolated Mock Arena questions across all 4 chambers as a practice booklet or confidential Master Answer Key.
+                Export all 20 Mock Arena questions (M01–M20) plus all 3 Gate-Breaker mini-games with chamber images, visual game screens, and full answer keys.
               </div>
             </div>
           </div>
@@ -2357,7 +2394,7 @@ export function GodModeCommandDeck({
               className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{pdfBusy === 'MOCK_BOOKLET' ? 'Generating Mock PDF...' : 'Mock Questions Only PDF'}</span>
+              <span>{pdfBusy === 'MOCK_BOOKLET' ? 'Generating Mock PDF...' : 'Mock 20Q + Mini-Games Booklet PDF'}</span>
             </button>
 
             <button
@@ -2367,39 +2404,10 @@ export function GodModeCommandDeck({
               className="px-3.5 py-2 rounded-xl bg-[#F59E0B]/16 border border-[#F59E0B]/60 text-[#FCD34D] hover:bg-[#F59E0B]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{pdfBusy === 'MOCK_KEY' ? 'Generating Mock Key...' : 'Mock 20 + Answer Key PDF'}</span>
+              <span>{pdfBusy === 'MOCK_KEY' ? 'Generating Mock Key...' : 'Mock 20Q + Mini-Games Master Key PDF'}</span>
             </button>
           </div>
         </div>
-
-        {/* 10-Page Official Event Brochure PDF */}
-        {hasSpecialOps && (
-          <div className="mt-4 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#FFD166]/14 border border-[#FFD166]/50 flex items-center justify-center shrink-0">
-                <Award className="w-4 h-4 text-[#FFD166]" />
-              </div>
-              <div>
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFD166]">
-                  OFFICIAL 10-PAGE EVENT BROCHURE PDF
-                </div>
-                <div className="text-xs text-[#8B97AB]">
-                  Print-ready 10-page Landscape A4 Chronosphere: Zero Hour brochure (MVA 25 Years, Tech Lab gallery, 5 sectors, batches, rules &amp; team — no website names).
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={pdfBusy !== null}
-              onClick={handleDownloadBrochurePdf}
-              className="px-4 py-2 rounded-xl bg-[#FFD166]/16 border border-[#FFD166]/65 text-[#FFD166] hover:bg-[#FFD166]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{pdfBusy === 'BROCHURE' ? 'Generating 10-Page PDF...' : 'Download 10-Page Brochure PDF'}</span>
-            </button>
-          </div>
-        )}
       </section>
 
       {/* Row 4: VELOCITY PULSE + 5-SECTOR HEAT MAP + HARDEST BOTTLENECK RADAR */}

@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  CheckSquare,
   FlaskConical,
   Lock,
   ShieldAlert,
+  ShieldCheck,
+  Square,
   Unlock,
 } from 'lucide-react';
 import { PROCTOR_MAX_WARNINGS } from '../../shared/types.ts';
@@ -50,28 +53,89 @@ export interface ProctorReportsPayload {
   };
 }
 
+export interface BulkProctorClearPayload {
+  mode: 'ALL' | 'REAL' | 'MOCK';
+  scope: 'ALL' | 'LOCKED' | 'WARNINGS' | 'SELECTED';
+  officialStudentIds?: number[];
+  mockStudentIds?: number[];
+  batchId?: number | null;
+}
+
 interface ProctorAlertsPanelProps {
   data: ProctorReportsPayload;
   onUnlockOfficial: (studentId: number) => Promise<void>;
   onUnlockMock: (studentId: number) => Promise<void>;
+  onBulkClear: (payload: BulkProctorClearPayload) => Promise<boolean>;
   busyKey: string | null;
+  bulkBusy: boolean;
 }
 
 export function ProctorAlertsPanel({
   data,
   onUnlockOfficial,
   onUnlockMock,
+  onBulkClear,
   busyKey,
+  bulkBusy,
 }: ProctorAlertsPanelProps) {
   const [modeFilter, setModeFilter] = useState<'ALL' | 'REAL' | 'MOCK'>('ALL');
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
-  const lockedRows = data.locked.filter((r) => modeFilter === 'ALL' || r.mode === modeFilter);
-  const warningRows = data.warnings.filter((r) => modeFilter === 'ALL' || r.mode === modeFilter);
-  const historyRows = data.history.filter((h) => {
-    if (modeFilter === 'ALL') return true;
-    const isMock = h.action.startsWith('MOCK_') || h.targetType === 'MOCK_STUDENT';
-    return modeFilter === 'MOCK' ? isMock : !isMock;
-  });
+  const lockedRows = useMemo(
+    () => data.locked.filter((r) => modeFilter === 'ALL' || r.mode === modeFilter),
+    [data.locked, modeFilter]
+  );
+  const warningRows = useMemo(
+    () => data.warnings.filter((r) => modeFilter === 'ALL' || r.mode === modeFilter),
+    [data.warnings, modeFilter]
+  );
+  const historyRows = useMemo(
+    () =>
+      data.history.filter((h) => {
+        if (modeFilter === 'ALL') return true;
+        const isMock = h.action.startsWith('MOCK_') || h.targetType === 'MOCK_STUDENT';
+        return modeFilter === 'MOCK' ? isMock : !isMock;
+      }),
+    [data.history, modeFilter]
+  );
+
+  const visibleRowMap = useMemo(() => {
+    const map = new Map<string, ProctorReportItem>();
+    for (const r of lockedRows) map.set(r.key, r);
+    for (const r of warningRows) map.set(r.key, r);
+    return map;
+  }, [lockedRows, warningRows]);
+
+  const activeSelectedKeys = useMemo(
+    () => selectedKeys.filter((k) => visibleRowMap.has(k)),
+    [selectedKeys, visibleRowMap]
+  );
+  const activeSelectedSet = useMemo(() => new Set(activeSelectedKeys), [activeSelectedKeys]);
+
+  const allLockedSelected =
+    lockedRows.length > 0 && lockedRows.every((r) => activeSelectedSet.has(r.key));
+  const allWarningsSelected =
+    warningRows.length > 0 && warningRows.every((r) => activeSelectedSet.has(r.key));
+  const totalVisibleIssues = lockedRows.length + warningRows.length;
+
+  const toggleKey = (key: string) => {
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const toggleSelectGroup = (rows: ProctorReportItem[], currentlyAllSelected: boolean) => {
+    const groupKeys = rows.map((r) => r.key);
+    const groupSet = new Set(groupKeys);
+    setSelectedKeys((prev) => {
+      if (currentlyAllSelected) {
+        return prev.filter((k) => !groupSet.has(k));
+      }
+      const next = new Set(prev);
+      for (const k of groupKeys) next.add(k);
+      return Array.from(next);
+    });
+  };
 
   const handleAction = (row: ProctorReportItem) => {
     if (row.mode === 'MOCK') {
@@ -80,6 +144,38 @@ export function ProctorAlertsPanel({
       void onUnlockOfficial(row.studentId);
     }
   };
+
+  const handleBulkSelected = async () => {
+    if (bulkBusy || activeSelectedKeys.length === 0) return;
+    const officialStudentIds: number[] = [];
+    const mockStudentIds: number[] = [];
+    for (const key of activeSelectedKeys) {
+      const item = visibleRowMap.get(key);
+      if (!item) continue;
+      if (item.mode === 'MOCK') mockStudentIds.push(item.studentId);
+      else officialStudentIds.push(item.studentId);
+    }
+    const ok = await onBulkClear({
+      mode: modeFilter,
+      scope: 'SELECTED',
+      officialStudentIds,
+      mockStudentIds,
+    });
+    if (ok) {
+      setSelectedKeys([]);
+    }
+  };
+
+  const handleBulkScope = async (scope: 'ALL' | 'LOCKED' | 'WARNINGS') => {
+    if (bulkBusy) return;
+    const ok = await onBulkClear({ mode: modeFilter, scope });
+    if (ok) {
+      setSelectedKeys([]);
+    }
+  };
+
+  const scopeLabel =
+    modeFilter === 'ALL' ? 'All' : modeFilter === 'REAL' ? 'Official' : 'Mock';
 
   return (
     <div className="space-y-6">
@@ -91,31 +187,85 @@ export function ProctorAlertsPanel({
             <span>Proctoring Warnings &amp; Locked Workstations</span>
           </h2>
           <p className="text-xs text-[#8B97AB] mt-0.5">
-            Dedicated proctoring monitor — kept strictly separate from Technical Errors &amp; System Incidents.
+            Dedicated proctoring monitor with bulk strike clearance &amp; instant workstation unlock.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-[#06070A] border border-[#1E2430]">
-          {(['ALL', 'REAL', 'MOCK'] as const).map((scope) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {totalVisibleIssues > 0 && (
             <button
-              key={scope}
               type="button"
-              onClick={() => setModeFilter(scope)}
-              className={`px-3 py-1.5 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
-                modeFilter === scope
-                  ? 'bg-[#FF2A5F] text-white'
-                  : 'text-[#9BA8BC] hover:text-white'
-              }`}
+              disabled={bulkBusy}
+              onClick={() => void handleBulkScope('ALL')}
+              className="px-3.5 py-2 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer shadow-[0_0_20px_rgba(0,255,157,0.2)]"
             >
-              {scope === 'ALL'
-                ? `All (${data.counts.lockedTotal + data.counts.warningsTotal})`
-                : scope === 'REAL'
-                  ? `Official (${data.counts.officialLocked + data.counts.officialWarnings})`
-                  : `Mock (${data.counts.mockLocked + data.counts.mockWarnings})`}
+              <ShieldCheck className="w-4 h-4" />
+              <span>
+                {bulkBusy
+                  ? 'Clearing...'
+                  : `Unlock All & Clear ${scopeLabel} Strikes (${totalVisibleIssues})`}
+              </span>
             </button>
-          ))}
+          )}
+
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#06070A] border border-[#1E2430]">
+            {(['ALL', 'REAL', 'MOCK'] as const).map((scope) => (
+              <button
+                key={scope}
+                type="button"
+                onClick={() => setModeFilter(scope)}
+                className={`px-3 py-1.5 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
+                  modeFilter === scope
+                    ? 'bg-[#FF2A5F] text-white'
+                    : 'text-[#9BA8BC] hover:text-white'
+                }`}
+              >
+                {scope === 'ALL'
+                  ? `All (${data.counts.lockedTotal + data.counts.warningsTotal})`
+                  : scope === 'REAL'
+                    ? `Official (${data.counts.officialLocked + data.counts.officialWarnings})`
+                    : `Mock (${data.counts.mockLocked + data.counts.mockWarnings})`}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {/* Bulk Selection Action Bar */}
+      {activeSelectedKeys.length > 0 && (
+        <div className="rounded-xl bg-[#07151A] border border-[#00F0FF]/55 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs font-mono text-[#D6F7FF]">
+            <CheckSquare className="w-4 h-4 text-[#00F0FF]" />
+            <span>
+              <strong className="text-white">{activeSelectedKeys.length}</strong> participant
+              {activeSelectedKeys.length === 1 ? '' : 's'} selected for bulk strike clearance &amp; unlock
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkSelected()}
+              className="px-3.5 py-1.5 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span>
+                {bulkBusy
+                  ? 'Processing...'
+                  : `Unlock & Clear Selected (${activeSelectedKeys.length})`}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => setSelectedKeys([])}
+              className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#243044] text-[#9FB0C8] hover:text-white font-mono text-xs whitespace-nowrap disabled:opacity-50 cursor-pointer"
+            >
+              Clear Selection
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Summary KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -155,16 +305,44 @@ export function ProctorAlertsPanel({
 
       {/* Section 1: Currently Locked Workstations */}
       <section className="bg-[#06070A] border border-[#FF2A5F]/45 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-[#16040A] border-b border-[#FF2A5F]/35 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="px-5 py-3.5 bg-[#16040A] border-b border-[#FF2A5F]/35 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            {lockedRows.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => toggleSelectGroup(lockedRows, allLockedSelected)}
+                title={allLockedSelected ? 'Deselect all locked workstations' : 'Select all locked workstations'}
+                className="text-[#FF85A1] hover:text-white disabled:opacity-50 cursor-pointer"
+              >
+                {allLockedSelected ? (
+                  <CheckSquare className="w-4 h-4 text-[#00FF9D]" />
+                ) : (
+                  <Square className="w-4 h-4" />
+                )}
+              </button>
+            )}
             <Lock className="w-4 h-4 text-[#FF5C85]" />
             <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
               Locked Workstations ({lockedRows.length})
             </h3>
           </div>
-          <span className="font-mono text-[11px] text-[#FF85A1]">
-            Admin unlock required before participant can resume
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-[11px] text-[#FF85A1] hidden sm:inline">
+              Admin unlock required before participant can resume
+            </span>
+            {lockedRows.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkScope('LOCKED')}
+                className="px-3 py-1.5 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                <span>{bulkBusy ? 'Unlocking...' : `Unlock All Locked (${lockedRows.length})`}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {lockedRows.length === 0 ? (
@@ -175,39 +353,57 @@ export function ProctorAlertsPanel({
         ) : (
           <div className="divide-y divide-[#1A1218]">
             {lockedRows.map((row) => {
-              const isBusy = busyKey === row.key;
+              const isBusy = bulkBusy || busyKey === row.key;
+              const isSelected = activeSelectedSet.has(row.key);
               return (
                 <div
                   key={row.key}
-                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#10060B] transition-colors"
+                  className={`px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                    isSelected ? 'bg-[#170912]' : 'hover:bg-[#10060B]'
+                  }`}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
-                          row.mode === 'MOCK'
-                            ? 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#FCD34D]'
-                            : 'bg-[#00F0FF]/14 border border-[#00F0FF]/40 text-[#00F0FF]'
-                        }`}
-                      >
-                        {row.mode === 'MOCK' ? 'MOCK' : 'OFFICIAL'}
-                      </span>
-                      <span className="font-semibold text-white">{row.fullName}</span>
-                      <span className="font-mono text-xs text-[#00F0FF]">{row.operatorId}</span>
-                      {row.batchCode && (
-                        <span className="font-mono text-[11px] text-[#8B97AB]">· {row.batchCode}</span>
+                  <div className="min-w-0 flex items-start gap-3">
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() => toggleKey(row.key)}
+                      aria-label={`Select ${row.fullName}`}
+                      className="mt-0.5 text-[#9BA8BC] hover:text-white disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4 text-[#00FF9D]" />
+                      ) : (
+                        <Square className="w-4 h-4" />
                       )}
-                      <span className="font-mono text-[11px] font-bold text-[#FF5C85]">
-                        · {row.warningsCount} strikes (LOCKED)
-                      </span>
-                    </div>
-                    <div className="text-xs text-[#E5CBD3]">
-                      Reason: {row.proctorLastViolation || 'Exceeded fullscreen / tab-switch warnings'}
-                      {row.proctorLockedAt && (
-                        <span className="font-mono text-[11px] text-[#9A7F89] ml-2">
-                          @ {new Date(row.proctorLockedAt).toLocaleTimeString()}
+                    </button>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                            row.mode === 'MOCK'
+                              ? 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#FCD34D]'
+                              : 'bg-[#00F0FF]/14 border border-[#00F0FF]/40 text-[#00F0FF]'
+                          }`}
+                        >
+                          {row.mode === 'MOCK' ? 'MOCK' : 'OFFICIAL'}
                         </span>
-                      )}
+                        <span className="font-semibold text-white">{row.fullName}</span>
+                        <span className="font-mono text-xs text-[#00F0FF]">{row.operatorId}</span>
+                        {row.batchCode && (
+                          <span className="font-mono text-[11px] text-[#8B97AB]">· {row.batchCode}</span>
+                        )}
+                        <span className="font-mono text-[11px] font-bold text-[#FF5C85]">
+                          · {row.warningsCount} strikes (LOCKED)
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#E5CBD3]">
+                        Reason: {row.proctorLastViolation || 'Exceeded fullscreen / tab-switch warnings'}
+                        {row.proctorLockedAt && (
+                          <span className="font-mono text-[11px] text-[#9A7F89] ml-2">
+                            @ {new Date(row.proctorLockedAt).toLocaleTimeString()}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -218,7 +414,7 @@ export function ProctorAlertsPanel({
                     className="px-3.5 py-2 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
                   >
                     <Unlock className="w-3.5 h-3.5" />
-                    <span>{isBusy ? 'Unlocking...' : 'Unlock Screen'}</span>
+                    <span>{busyKey === row.key ? 'Unlocking...' : 'Unlock Screen'}</span>
                   </button>
                 </div>
               );
@@ -229,16 +425,44 @@ export function ProctorAlertsPanel({
 
       {/* Section 2: Active Proctoring Warnings */}
       <section className="bg-[#06070A] border border-[#FFB800]/35 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-[#120C03] border-b border-[#FFB800]/25 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="px-5 py-3.5 bg-[#120C03] border-b border-[#FFB800]/25 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            {warningRows.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => toggleSelectGroup(warningRows, allWarningsSelected)}
+                title={allWarningsSelected ? 'Deselect all warned participants' : 'Select all warned participants'}
+                className="text-[#FCD34D] hover:text-white disabled:opacity-50 cursor-pointer"
+              >
+                {allWarningsSelected ? (
+                  <CheckSquare className="w-4 h-4 text-[#00FF9D]" />
+                ) : (
+                  <Square className="w-4 h-4" />
+                )}
+              </button>
+            )}
             <AlertTriangle className="w-4 h-4 text-[#FFB800]" />
             <h3 className="font-display text-sm font-bold text-white uppercase tracking-wider">
               Active Warnings ({warningRows.length})
             </h3>
           </div>
-          <span className="font-mono text-[11px] text-[#FCD34D]">
-            1–{PROCTOR_MAX_WARNINGS} strikes issued (not yet locked)
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-[11px] text-[#FCD34D] hidden sm:inline">
+              1–{PROCTOR_MAX_WARNINGS} strikes issued (not yet locked)
+            </span>
+            {warningRows.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkScope('WARNINGS')}
+                className="px-3 py-1.5 rounded-lg bg-[#FFB800]/18 border border-[#FFB800]/65 text-[#FCD34D] hover:bg-[#FFB800] hover:text-[#04070D] font-mono text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{bulkBusy ? 'Clearing...' : `Clear All Strikes (${warningRows.length})`}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {warningRows.length === 0 ? (
@@ -248,34 +472,52 @@ export function ProctorAlertsPanel({
         ) : (
           <div className="divide-y divide-[#1A1812]">
             {warningRows.map((row) => {
-              const isBusy = busyKey === row.key;
+              const isBusy = bulkBusy || busyKey === row.key;
+              const isSelected = activeSelectedSet.has(row.key);
               return (
                 <div
                   key={row.key}
-                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#110D06] transition-colors"
+                  className={`px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                    isSelected ? 'bg-[#171208]' : 'hover:bg-[#110D06]'
+                  }`}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
-                          row.mode === 'MOCK'
-                            ? 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#FCD34D]'
-                            : 'bg-[#00F0FF]/14 border border-[#00F0FF]/40 text-[#00F0FF]'
-                        }`}
-                      >
-                        {row.mode === 'MOCK' ? 'MOCK' : 'OFFICIAL'}
-                      </span>
-                      <span className="font-semibold text-white">{row.fullName}</span>
-                      <span className="font-mono text-xs text-[#00F0FF]">{row.operatorId}</span>
-                      {row.batchCode && (
-                        <span className="font-mono text-[11px] text-[#8B97AB]">· {row.batchCode}</span>
+                  <div className="min-w-0 flex items-start gap-3">
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() => toggleKey(row.key)}
+                      aria-label={`Select ${row.fullName}`}
+                      className="mt-0.5 text-[#9BA8BC] hover:text-white disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4 text-[#00FF9D]" />
+                      ) : (
+                        <Square className="w-4 h-4" />
                       )}
-                      <span className="font-mono text-[11px] font-bold text-[#FFB800]">
-                        · Warning {row.warningsCount}/{PROCTOR_MAX_WARNINGS}
-                      </span>
-                    </div>
-                    <div className="text-xs text-[#E2D6B8]">
-                      Last alert: {row.proctorLastViolation || 'Focus / Fullscreen alert'}
+                    </button>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                            row.mode === 'MOCK'
+                              ? 'bg-[#F59E0B]/18 border border-[#F59E0B]/45 text-[#FCD34D]'
+                              : 'bg-[#00F0FF]/14 border border-[#00F0FF]/40 text-[#00F0FF]'
+                          }`}
+                        >
+                          {row.mode === 'MOCK' ? 'MOCK' : 'OFFICIAL'}
+                        </span>
+                        <span className="font-semibold text-white">{row.fullName}</span>
+                        <span className="font-mono text-xs text-[#00F0FF]">{row.operatorId}</span>
+                        {row.batchCode && (
+                          <span className="font-mono text-[11px] text-[#8B97AB]">· {row.batchCode}</span>
+                        )}
+                        <span className="font-mono text-[11px] font-bold text-[#FFB800]">
+                          · Warning {row.warningsCount}/{PROCTOR_MAX_WARNINGS}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#E2D6B8]">
+                        Last alert: {row.proctorLastViolation || 'Focus / Fullscreen alert'}
+                      </div>
                     </div>
                   </div>
 
@@ -286,7 +528,7 @@ export function ProctorAlertsPanel({
                     className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#FFB800]/50 text-[#FCD34D] hover:bg-[#FFB800]/15 font-mono text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
                   >
                     <Unlock className="w-3.5 h-3.5" />
-                    <span>{isBusy ? 'Clearing...' : 'Clear Strikes'}</span>
+                    <span>{busyKey === row.key ? 'Clearing...' : 'Clear Strikes'}</span>
                   </button>
                 </div>
               );

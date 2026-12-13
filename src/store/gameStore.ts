@@ -330,6 +330,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403 && data?.modeMismatch && (data.activeMode === 'MOCK' || data.activeMode === 'REAL')) {
+          set({ loadingChallenge: false });
+          get().setActiveMode(data.activeMode, true);
+          return;
+        }
         if (res.status >= 500) {
           reportClientError('API_ERROR', `Station ${challengeId} load failed (${res.status}): ${data.error || 'Server error'}`, 'openChallenge');
         }
@@ -379,6 +384,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403 && data?.modeMismatch && (data.activeMode === 'MOCK' || data.activeMode === 'REAL')) {
+          get().setActiveMode(data.activeMode, true);
+          return false;
+        }
         soundEngine.playReject();
         set((s) => ({
           activeChallengeAttempts: Math.max(s.activeChallengeAttempts + 1, Number(data.attemptsOnChallenge ?? 0)),
@@ -558,6 +567,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403 && data?.modeMismatch && (data.activeMode === 'MOCK' || data.activeMode === 'REAL')) {
+          get().setActiveMode(data.activeMode, true);
+          return false;
+        }
         soundEngine.playReject();
         set({
           challengeFeedback: {

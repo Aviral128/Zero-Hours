@@ -74,6 +74,8 @@ interface MockStudentItem {
   incorrectChallenges: number;
   incorrectSubmissionsCount: number;
   liveElapsedMs: number;
+  isTimerRunning?: boolean;
+  startedPlayingAt?: string | null;
   completedGameAt: string | null;
   proctorWarningsCount: number;
   proctorLocked: boolean;
@@ -216,6 +218,8 @@ export function MockArenaPanel({
   // Mock Operator X-Ray modal & Mock Questions PDF download state
   const [xrayMockStudentId, setXrayMockStudentId] = useState<number | null>(null);
   const [pdfBusy, setPdfBusy] = useState<'KEY' | 'BOOKLET' | null>(null);
+  const [timingSyncedAtMs, setTimingSyncedAtMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadMockOverview = useCallback(
     async (silent = false) => {
@@ -225,6 +229,7 @@ export function MockArenaPanel({
         if (res.ok) {
           const json = (await res.json()) as MockOverviewPayload;
           setData(json);
+          setTimingSyncedAtMs(Date.now());
           const liveIds = new Set(json.students.map((st) => st.id));
           setSelectedMockIds((prev) => {
             const next = prev.filter((id) => liveIds.has(id));
@@ -250,7 +255,13 @@ export function MockArenaPanel({
     const id = window.setInterval(() => {
       void loadMockOverview(true);
     }, 6000);
-    return () => window.clearInterval(id);
+    const tickId = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => {
+      window.clearInterval(id);
+      window.clearInterval(tickId);
+    };
   }, [loadMockOverview]);
 
   const handleToggleMode = async (target: GameMode) => {
@@ -641,7 +652,11 @@ export function MockArenaPanel({
     }
   };
 
+  const [csvBusy, setCsvBusy] = useState(false);
+
   const handleDownloadCsv = async (endpoint: string, filename: string) => {
+    if (csvBusy) return;
+    setCsvBusy(true);
     try {
       const bearer = await getBearerToken();
       const res = await fetch(endpoint, {
@@ -660,8 +675,11 @@ export function MockArenaPanel({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      notify('SUCCESS', `Downloaded ${filename}.`);
     } catch {
       notify('ERROR', 'CSV export failed.');
+    } finally {
+      setCsvBusy(false);
     }
   };
 
@@ -679,8 +697,8 @@ export function MockArenaPanel({
       const a = document.createElement('a');
       a.href = url;
       a.download = includeAnswers
-        ? 'CHRONOSPHERE_MOCK_20_QUESTIONS_MASTER_KEY.pdf'
-        : 'CHRONOSPHERE_MOCK_20_QUESTIONS_BOOKLET.pdf';
+        ? 'CHRONOSPHERE_MOCK_20Q_AND_MINIGAMES_MASTER_KEY.pdf'
+        : 'CHRONOSPHERE_MOCK_20Q_AND_MINIGAMES_BOOKLET.pdf';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -688,8 +706,8 @@ export function MockArenaPanel({
       notify(
         'SUCCESS',
         includeAnswers
-          ? `Downloaded Mock ${MOCK_TOTAL_CHALLENGES}-Question Master Answer Key PDF (M01–M20).`
-          : `Downloaded Mock ${MOCK_TOTAL_CHALLENGES}-Question Practice Booklet PDF (Questions Only).`
+          ? `Downloaded Illustrated Mock ${MOCK_TOTAL_CHALLENGES}Q + 3 Mini-Games Master Answer Key PDF (With Images).`
+          : `Downloaded Illustrated Mock ${MOCK_TOTAL_CHALLENGES}Q + 3 Mini-Games Practice Booklet PDF (With Images).`
       );
     } catch {
       notify('ERROR', 'Network error while generating Mock PDF.');
@@ -741,6 +759,29 @@ export function MockArenaPanel({
   };
 
   const lockedMockStudents = students.filter((s) => s.proctorLocked);
+  const warnedMockStudents = students.filter((s) => !s.proctorLocked && s.proctorWarningsCount > 0);
+  const flaggedMockCount = lockedMockStudents.length + warnedMockStudents.length;
+
+  const handleBulkMockProctorClear = async (scope: 'LOCKED' | 'WARNINGS' | 'ALL') => {
+    setBulkBusy(true);
+    try {
+      const res = await adminFetch('/api/admin/proctor-reports/bulk-clear', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'MOCK', scope }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        notify('ERROR', json.error || 'Failed to clear mock strikes and unlock workstations.');
+        return;
+      }
+      notify('SUCCESS', json.message || 'Mock proctoring strikes cleared and workstations unlocked.');
+      await loadMockOverview(true);
+    } catch {
+      notify('ERROR', 'Network error while clearing mock proctoring strikes.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -853,43 +894,72 @@ export function MockArenaPanel({
         )}
       </section>
 
-      {/* Mock Proctor Lockout Strip (if any mock student is locked) */}
-      {lockedMockStudents.length > 0 && (
-        <div className="rounded-xl bg-[#18040B] border border-[#FF2A5F]/80 p-4 space-y-2.5">
-          <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#FF85A1] uppercase tracking-wider">
-            <ShieldAlert className="w-4 h-4 text-[#FF5C85]" />
-            <span>Mock Arena Proctor Lockouts ({lockedMockStudents.length})</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {lockedMockStudents.map((s) => (
-              <div
-                key={s.id}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B0205] border border-[#FF2A5F]/45 text-xs"
-              >
-                <Lock className="w-3.5 h-3.5 text-[#FF5C85]" />
-                <span className="font-semibold text-white">{s.fullName}</span>
-                <span className="font-mono text-[#FCD34D]">{s.mockId}</span>
-                {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setXrayMockStudentId(s.id)}
-                    className="ml-1 px-2 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/50 text-[#FCD34D] hover:bg-[#F59E0B] hover:text-[#050810] font-mono text-[10px] font-bold inline-flex items-center gap-1"
-                    title="Open Mock Operator X-Ray"
-                  >
-                    <Crosshair className="w-3 h-3" /> X-Ray
-                  </button>
-                )}
+      {/* Mock Proctor Lockout & Active Strikes Strip */}
+      {flaggedMockCount > 0 && (
+        <div className="rounded-xl bg-[#18040B] border border-[#FF2A5F]/80 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#FF85A1] uppercase tracking-wider">
+              <ShieldAlert className="w-4 h-4 text-[#FF5C85]" />
+              <span>
+                Mock Arena Proctor Alerts · {lockedMockStudents.length} Locked · {warnedMockStudents.length} Warned
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {lockedMockStudents.length > 0 && (
                 <button
                   type="button"
-                  disabled={busyStudentId === s.id}
-                  onClick={() => void handleStudentAction(s.id, 'UNLOCK_PROCTOR')}
-                  className="px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0]"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkMockProctorClear('LOCKED')}
+                  className="px-3 py-1.5 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
-                  Unlock
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>{bulkBusy ? 'Unlocking...' : `Unlock All Locked (${lockedMockStudents.length})`}</span>
                 </button>
-              </div>
-            ))}
+              )}
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkMockProctorClear('ALL')}
+                className="px-3 py-1.5 rounded-lg bg-[#FFB800]/18 border border-[#FFB800]/65 text-[#FCD34D] hover:bg-[#FFB800] hover:text-[#04070D] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>{bulkBusy ? 'Clearing...' : `Clear All Mock Strikes & Unlock (${flaggedMockCount})`}</span>
+              </button>
+            </div>
           </div>
+
+          {lockedMockStudents.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {lockedMockStudents.map((s) => (
+                <div
+                  key={s.id}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B0205] border border-[#FF2A5F]/45 text-xs"
+                >
+                  <Lock className="w-3.5 h-3.5 text-[#FF5C85]" />
+                  <span className="font-semibold text-white">{s.fullName}</span>
+                  <span className="font-mono text-[#FCD34D]">{s.mockId}</span>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setXrayMockStudentId(s.id)}
+                      className="ml-1 px-2 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/50 text-[#FCD34D] hover:bg-[#F59E0B] hover:text-[#050810] font-mono text-[10px] font-bold inline-flex items-center gap-1"
+                      title="Open Mock Operator X-Ray"
+                    >
+                      <Crosshair className="w-3 h-3" /> X-Ray
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyStudentId === s.id || bulkBusy}
+                    onClick={() => void handleStudentAction(s.id, 'UNLOCK_PROCTOR')}
+                    className="px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] disabled:opacity-50"
+                  >
+                    Unlock
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1338,9 +1408,9 @@ export function MockArenaPanel({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkMockAction({ action: 'UNLOCK_PROCTOR' })}
-                    className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/15 border border-[#C4B5FD]/45 text-[#E0D4FF] text-xs inline-flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/15 border border-[#00FF9D]/55 text-[#9FFFD9] hover:bg-[#00FF9D]/25 text-xs font-semibold inline-flex items-center gap-1"
                   >
-                    <Shield className="w-3 h-3" /> Proctor
+                    <Shield className="w-3 h-3" /> Clear Strikes &amp; Unlock
                   </button>
                   <button
                     type="button"
@@ -1489,6 +1559,7 @@ export function MockArenaPanel({
                   <th className="py-3 px-4">Batch</th>
                   <th className="py-3 px-4">Mock Access Code</th>
                   <th className="py-3 px-4">Progress</th>
+                  <th className="py-3 px-4">Timing</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Controls</th>
                 </tr>
@@ -1496,7 +1567,7 @@ export function MockArenaPanel({
               <tbody className="divide-y divide-[#141923]">
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <td colSpan={9} className="py-8 text-center text-slate-500">
                       No mock operators found. Generate accounts above to get started.
                     </td>
                   </tr>
@@ -1629,9 +1700,62 @@ export function MockArenaPanel({
                             {s.completedChallenges}/{MOCK_TOTAL_CHALLENGES}
                           </span>{' '}
                           <span className="text-[#00FF9D]">({s.correctChallenges}✓)</span>
-                          <div className="text-[10px] text-slate-500">
-                            {formatDurationMs(s.liveElapsedMs)}
-                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">
+                          {(() => {
+                            const liveMs = s.isTimerRunning
+                              ? s.liveElapsedMs + Math.max(0, nowMs - timingSyncedAtMs)
+                              : s.liveElapsedMs;
+                            const startedStr = s.startedPlayingAt
+                              ? new Date(s.startedPlayingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                              : null;
+                            const doneStr = s.completedGameAt
+                              ? new Date(s.completedGameAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                              : null;
+                            const hasStarted = liveMs > 0 || Boolean(startedStr) || Boolean(doneStr);
+                            return (
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={
+                                      s.completedGameAt
+                                        ? 'text-[#00FF9D] font-bold'
+                                        : s.isTimerRunning
+                                          ? 'text-[#00F0FF] font-bold'
+                                          : hasStarted
+                                            ? 'text-[#FCD34D] font-semibold'
+                                            : 'text-slate-500'
+                                    }
+                                  >
+                                    {hasStarted ? formatDurationMs(liveMs) : '—'}
+                                  </span>
+                                  {s.isTimerRunning && (
+                                    <span className="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[#00F0FF]/15 text-[#00F0FF] text-[9px] font-bold">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />
+                                      LIVE
+                                    </span>
+                                  )}
+                                  {!s.isTimerRunning && s.completedGameAt && (
+                                    <span className="px-1 py-0.5 rounded bg-[#00FF9D]/15 text-[#00FF9D] text-[9px] font-bold">
+                                      FINAL
+                                    </span>
+                                  )}
+                                  {!s.isTimerRunning && !s.completedGameAt && hasStarted && (
+                                    <span className="px-1 py-0.5 rounded bg-[#F59E0B]/15 text-[#FCD34D] text-[9px] font-bold">
+                                      PAUSED
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  {doneStr
+                                    ? `${startedStr ? `${startedStr} → ` : ''}${doneStr}`
+                                    : startedStr
+                                      ? `Start ${startedStr}`
+                                      : 'Not started'}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -1925,16 +2049,17 @@ export function MockArenaPanel({
             </div>
             <button
               type="button"
+              disabled={csvBusy}
               onClick={() =>
                 void handleDownloadCsv(
                   '/api/admin/mock/results/export.csv',
-                  'chronosphere-mock-results.csv'
+                  'chronosphere-mock-results-timing.csv'
                 )
               }
-              className="px-3.5 py-2 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:bg-[#00FF9D]/22 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Mock Results CSV
+              <span>{csvBusy ? 'Exporting CSV...' : 'Export Scores & Timing CSV'}</span>
             </button>
           </div>
 
@@ -1974,8 +2099,22 @@ export function MockArenaPanel({
                       <td className="py-3 px-4 font-mono text-slate-300 tabular-nums">
                         {row.completedChallenges} / {MOCK_TOTAL_CHALLENGES}
                       </td>
-                      <td className="py-3 px-4 font-mono text-white tabular-nums">
-                        {formatDurationMs(row.liveElapsedMs)}
+                      <td className="py-3 px-4 font-mono text-white tabular-nums whitespace-nowrap">
+                        {(() => {
+                          const liveMs = row.isTimerRunning
+                            ? row.liveElapsedMs + Math.max(0, nowMs - timingSyncedAtMs)
+                            : row.liveElapsedMs;
+                          return (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className={row.isTimerRunning ? 'text-[#00F0FF] font-bold' : 'text-white'}>
+                                {formatDurationMs(liveMs)}
+                              </span>
+                              {row.isTimerRunning && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />
+                              )}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-3 px-4">
                         {row.proctorLocked ? (
@@ -2022,10 +2161,10 @@ export function MockArenaPanel({
           <div className="px-5 py-4 border-b border-[#1E2430] bg-[#000000] flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Mock Practice Catalog — {MOCK_TOTAL_CHALLENGES} Isolated Questions (M01–M20)
+                Mock Practice Catalog — {MOCK_TOTAL_CHALLENGES} Questions (M01–M20) + 3 Gate Mini-Games
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Zero overlap with the 100 official competition questions. Covers all 12 interactive puzzle engines + 3-part M20 finale across 4 chambers.
+                Zero overlap with the 100 official competition questions. Illustrated PDF includes chamber images, visual station screens, all 3 Gate-Breaker mini-games, and complete answer keys.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2036,7 +2175,7 @@ export function MockArenaPanel({
                 className="px-3.5 py-2 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/50 hover:bg-[#00F0FF]/25 text-xs font-semibold text-[#8BF7FF] inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <FileText className="w-3.5 h-3.5" />
-                {pdfBusy === 'BOOKLET' ? 'Generating Booklet...' : 'Download Questions PDF (No Keys)'}
+                {pdfBusy === 'BOOKLET' ? 'Generating Illustrated PDF...' : '20Q + Mini-Games Booklet PDF (With Images)'}
               </button>
               <button
                 type="button"
@@ -2045,7 +2184,7 @@ export function MockArenaPanel({
                 className="px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#050810] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
-                {pdfBusy === 'KEY' ? 'Generating Master Key...' : 'Download Master Key PDF (M01–M20)'}
+                {pdfBusy === 'KEY' ? 'Generating Master Key...' : '20Q + Mini-Games Master Key PDF (With Images)'}
               </button>
             </div>
           </div>

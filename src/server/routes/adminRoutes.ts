@@ -48,6 +48,8 @@ import {
   computeStudentLiveElapsedMs,
   ensureChallengesSeeded,
   fetchEnrichedResults,
+  formatElapsedHms,
+  getTimerStatusLabel,
   logAudit,
   pauseBatchStopwatches,
   pauseStudentStopwatch,
@@ -651,6 +653,8 @@ adminRouter.get('/students', async (req: AdminAuthRequest, res) => {
             (sess.status === 'ACTIVE' || sess.status === 'WAITING') &&
             now - sess.lastHeartbeatAt.getTime() < 90_000
         );
+        const elapsedMs = computeStudentLiveElapsedMs(prog, now);
+        const isTimerRunning = Boolean(prog?.activeTimerStartedAt && !prog?.completedGameAt);
         return {
           id: r.id,
           competitionId: r.competitionId,
@@ -668,10 +672,14 @@ adminRouter.get('/students', async (req: AdminAuthRequest, res) => {
           completedChallenges: prog?.completedChallengesCount ?? 0,
           correctChallenges: prog?.correctChallengesCount ?? 0,
           incorrectChallenges: prog?.incorrectChallengesCount ?? 0,
+          elapsedMs,
+          isTimerRunning,
+          startedPlayingAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
+          completedGameAt: prog?.completedGameAt ? prog.completedGameAt.toISOString() : null,
         };
       });
 
-    return res.json({ students: filtered });
+    return res.json({ students: filtered, serverNowMs: now });
   } catch (err) {
     console.error('List students error:', err);
     return res.status(500).json({ error: 'Failed to load student roster.' });
@@ -1758,6 +1766,9 @@ adminRouter.get('/monitor', async (req: AdminAuthRequest, res) => {
           lastHeartbeatAt: sess?.lastHeartbeatAt ? sess.lastHeartbeatAt.toISOString() : null,
           heartbeatAgeSec,
           elapsedMs,
+          isTimerRunning: Boolean(prog?.activeTimerStartedAt && !prog?.completedGameAt),
+          startedPlayingAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
+          completedGameAt: prog?.completedGameAt ? prog.completedGameAt.toISOString() : null,
           proctorWarningsCount: prog?.proctorWarningsCount ?? 0,
           proctorLocked: Boolean(prog?.proctorLocked),
           proctorLockedAt: prog?.proctorLockedAt ? prog.proctorLockedAt.toISOString() : null,
@@ -1765,10 +1776,169 @@ adminRouter.get('/monitor', async (req: AdminAuthRequest, res) => {
         };
       });
 
-    return res.json({ participants: list, serverNow: new Date().toISOString() });
+    return res.json({ participants: list, serverNow: new Date(now).toISOString(), serverNowMs: now });
   } catch (err) {
     console.error('Monitor error:', err);
     return res.status(500).json({ error: 'Failed to load live monitor.' });
+  }
+});
+
+adminRouter.get('/monitor/export.csv', async (req: AdminAuthRequest, res) => {
+  try {
+    const rawBatchId = req.query.batchId ? Number(req.query.batchId) : NaN;
+    const batchId = Number.isInteger(rawBatchId) && rawBatchId > 0 ? rawBatchId : null;
+
+    const [allStudents, allProgress, allSessions, allBatches, allResults] = await Promise.all([
+      db.select().from(students).orderBy(asc(students.competitionId)),
+      db.select().from(playerProgress),
+      db.select().from(sessions).orderBy(desc(sessions.createdAt)),
+      db.select().from(batches),
+      db.select().from(competitionResults),
+    ]);
+
+    const progMap = new Map(allProgress.map((p) => [p.studentId, p]));
+    const batchMap = new Map(allBatches.map((b) => [b.id, b]));
+    const resMap = new Map(allResults.map((r) => [r.studentId, r]));
+    const latestSessionMap = new Map<number, typeof allSessions[number]>();
+    for (const sess of allSessions) {
+      if (!latestSessionMap.has(sess.studentId)) {
+        latestSessionMap.set(sess.studentId, sess);
+      }
+    }
+
+    const now = Date.now();
+    const ranked = allStudents
+      .filter((st) => (!batchId ? true : st.batchId === batchId))
+      .map((st) => {
+        const prog = progMap.get(st.id);
+        const sess = latestSessionMap.get(st.id);
+        const batch = st.batchId ? batchMap.get(st.batchId) : null;
+        const result = resMap.get(st.id);
+
+        const heartbeatAgeSec = sess ? Math.max(0, Math.round((now - sess.lastHeartbeatAt.getTime()) / 1000)) : null;
+        const online = Boolean(
+          sess && sess.connected && (sess.status === 'ACTIVE' || sess.status === 'WAITING') && (heartbeatAgeSec ?? 999) < 90
+        );
+        const connState = online ? 'ONLINE' : sess ? 'OFFLINE' : 'NOT_LOGGED_IN';
+
+        const correctChallenges = result?.correctChallenges ?? prog?.correctChallengesCount ?? 0;
+        const incorrectChallenges = result?.incorrectChallenges ?? prog?.incorrectChallengesCount ?? 0;
+        const completedChallenges = result?.completedChallenges ?? prog?.completedChallengesCount ?? 0;
+        const incorrectSubmissions = result?.incorrectSubmissions ?? prog?.incorrectSubmissionsCount ?? 0;
+        const elapsedMs = result ? result.officialElapsedMs : computeStudentLiveElapsedMs(prog, now);
+        const timerStatus = getTimerStatusLabel(prog, Boolean(result));
+        const hasActivity = Boolean(result || prog?.startedPlayingAt || completedChallenges > 0);
+
+        return {
+          competitionId: st.competitionId,
+          fullName: st.fullName,
+          className: st.className,
+          section: st.section,
+          batchCode: batch?.batchCode || 'UNASSIGNED',
+          currentChapter: prog?.currentChapter ?? 1,
+          currentSector: prog?.currentSector ?? 'SECTOR_1_ENGINEERING',
+          correctChallenges,
+          incorrectChallenges,
+          completedChallenges,
+          incorrectSubmissions,
+          minigameBonusPoints: prog?.minigameBonusPoints ?? 0,
+          elapsedMs,
+          timerStatus,
+          hasActivity,
+          startedPlayingAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : '',
+          completedGameAt: prog?.completedGameAt
+            ? prog.completedGameAt.toISOString()
+            : result?.recordedAt
+              ? result.recordedAt.toISOString()
+              : '',
+          connectionState: connState,
+          sessionStatus: sess?.status || 'NOT_STARTED',
+          lastHeartbeatAt: sess?.lastHeartbeatAt ? sess.lastHeartbeatAt.toISOString() : '',
+          proctorWarningsCount: prog?.proctorWarningsCount ?? 0,
+          proctorLocked: prog?.proctorLocked ? 'YES' : 'NO',
+          proctorLastViolation: prog?.proctorLastViolation ?? '',
+        };
+      })
+      .sort((a, b) => {
+        if (b.correctChallenges !== a.correctChallenges) return b.correctChallenges - a.correctChallenges;
+        if (b.completedChallenges !== a.completedChallenges) return b.completedChallenges - a.completedChallenges;
+        if (a.hasActivity !== b.hasActivity) return a.hasActivity ? -1 : 1;
+        if (a.elapsedMs !== b.elapsedMs) return a.elapsedMs - b.elapsedMs;
+        if (a.incorrectSubmissions !== b.incorrectSubmissions) return a.incorrectSubmissions - b.incorrectSubmissions;
+        return a.competitionId.localeCompare(b.competitionId);
+      });
+
+    const csv = buildCsv(
+      [
+        'Rank',
+        'Competition ID',
+        'Student Name',
+        'Class',
+        'Section',
+        'Batch',
+        'Current Chapter',
+        'Current Sector',
+        'Correct (/100)',
+        'Incorrect (/100)',
+        'Total Resolved',
+        'Wrong Attempts',
+        'Minigame Bonus',
+        'Elapsed Time (HH:MM:SS)',
+        'Elapsed Seconds',
+        'Timer Status',
+        'Started At (UTC)',
+        'Completed At (UTC)',
+        'Connection State',
+        'Session Status',
+        'Last Heartbeat (UTC)',
+        'Proctor Warnings',
+        'Proctor Locked',
+        'Last Proctor Violation',
+      ],
+      ranked.map((r, idx) => [
+        idx + 1,
+        r.competitionId,
+        r.fullName,
+        r.className,
+        r.section,
+        r.batchCode,
+        r.currentChapter,
+        r.currentSector,
+        r.correctChallenges,
+        r.incorrectChallenges,
+        r.completedChallenges,
+        r.incorrectSubmissions,
+        r.minigameBonusPoints,
+        formatElapsedHms(r.elapsedMs),
+        Math.round(r.elapsedMs / 1000),
+        r.timerStatus,
+        r.startedPlayingAt,
+        r.completedGameAt,
+        r.connectionState,
+        r.sessionStatus,
+        r.lastHeartbeatAt,
+        r.proctorWarningsCount,
+        r.proctorLocked,
+        r.proctorLastViolation,
+      ])
+    );
+
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'EXPORT_MONITOR_LEADERBOARD_CSV',
+      targetType: 'MONITOR',
+      targetId: batchId ? `BATCH_${batchId}` : 'ALL_BATCHES',
+      details: { rowCount: ranked.length, batchId },
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-live-leaderboard-timing.csv"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(csv);
+  } catch (err) {
+    console.error('Monitor leaderboard CSV export error:', err);
+    return res.status(500).json({ error: 'Failed to export live leaderboard CSV.' });
   }
 });
 
@@ -1977,8 +2147,9 @@ adminRouter.post('/results/approve', async (req: AdminAuthRequest, res) => {
 
 adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
   try {
-    const batchId = req.query.batchId ? Number(req.query.batchId) : undefined;
-    const className = req.query.className ? String(req.query.className) : undefined;
+    const rawBatchId = req.query.batchId ? Number(req.query.batchId) : NaN;
+    const batchId = Number.isInteger(rawBatchId) && rawBatchId > 0 ? rawBatchId : undefined;
+    const className = req.query.className ? String(req.query.className).trim() || undefined : undefined;
     const rows = await fetchEnrichedResults({ batchId, className });
 
     const csv = buildCsv(
@@ -1994,39 +2165,60 @@ adminRouter.get('/results/export.csv', async (req: AdminAuthRequest, res) => {
         'Incorrect (/100)',
         'Total Resolved',
         'Wrong Attempts',
-        'Official Elapsed (mm:ss)',
+        'Minigame Bonus',
+        'Official Elapsed (HH:MM:SS)',
+        'Elapsed Seconds',
+        'Timer Status',
+        'Started At (UTC)',
+        'Completed At (UTC)',
+        'Recorded At (UTC)',
         'Valid Completion',
         'Before Deadline',
+        'Proctor Warnings',
+        'Proctor Locked',
         'Status',
         'Standing Approved',
       ],
-      rows.map((r, idx) => {
-        const secs = Math.floor(r.officialElapsedMs / 1000);
-        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
-        const ss = String(secs % 60).padStart(2, '0');
-        return [
-          r.rankPosition ?? idx + 1,
-          r.batchRank ?? '—',
-          r.competitionId,
-          r.fullName,
-          r.className,
-          r.section,
-          r.batchCode,
-          r.correctChallenges,
-          r.incorrectChallenges,
-          r.completedChallenges,
-          r.incorrectSubmissions,
-          `${mm}:${ss}`,
-          r.isValidCompletion ? 'YES' : 'NO',
-          r.completedBeforeDeadline ? 'YES' : 'NO',
-          r.status,
-          r.qualified ? 'APPROVED' : 'RECORDED',
-        ];
-      })
+      rows.map((r, idx) => [
+        r.rankPosition ?? idx + 1,
+        r.batchRank ?? '—',
+        r.competitionId,
+        r.fullName,
+        r.className,
+        r.section,
+        r.batchCode,
+        r.correctChallenges,
+        r.incorrectChallenges,
+        r.completedChallenges,
+        r.incorrectSubmissions,
+        r.minigameBonusPoints ?? 0,
+        formatElapsedHms(r.officialElapsedMs),
+        Math.round(r.officialElapsedMs / 1000),
+        'FINAL',
+        r.startedPlayingAt ? r.startedPlayingAt.toISOString() : '',
+        r.completedGameAt ? r.completedGameAt.toISOString() : '',
+        r.recordedAt ? r.recordedAt.toISOString() : '',
+        r.isValidCompletion ? 'YES' : 'NO',
+        r.completedBeforeDeadline ? 'YES' : 'NO',
+        r.proctorWarningsCount ?? 0,
+        r.proctorLocked ? 'YES' : 'NO',
+        r.status,
+        r.qualified ? 'APPROVED' : 'RECORDED',
+      ])
     );
 
+    await logAudit({
+      actorType: 'ADMIN',
+      actorId: req.adminUser!.email,
+      action: 'EXPORT_RESULTS_CSV',
+      targetType: 'RESULTS',
+      targetId: batchId ? `BATCH_${batchId}` : 'ALL_RESULTS',
+      details: { rowCount: rows.length, batchId: batchId ?? null, className: className ?? null },
+    });
+
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-results.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-results-timing.csv"');
+    res.setHeader('Cache-Control', 'no-store');
     return res.send(csv);
   } catch (err) {
     console.error('CSV export error:', err);
@@ -2038,6 +2230,7 @@ const PROCTOR_AUDIT_ACTIONS = [
   'PROCTOR_WARNING_ISSUED',
   'PROCTOR_WORKSTATION_LOCKED',
   'PROCTOR_WORKSTATION_UNLOCKED',
+  'PROCTOR_BULK_UNLOCKED',
   'ADMIN_UNLOCK_PROCTOR',
   'GOD_UNLOCK_PROCTOR',
   'CLI_UNLOCK_PROCTOR',
@@ -2045,6 +2238,7 @@ const PROCTOR_AUDIT_ACTIONS = [
   'MOCK_PROCTOR_WARNING',
   'MOCK_PROCTOR_LOCKED',
   'MOCK_PROCTOR_UNLOCKED',
+  'MOCK_PROCTOR_BULK_UNLOCKED',
   'MOCK_PROCTOR_CLEARED',
   'MOCK_XRAY_UNLOCK_PROCTOR',
 ];
@@ -2273,6 +2467,194 @@ adminRouter.get('/proctor-reports', async (_req: AdminAuthRequest, res) => {
   } catch (err) {
     console.error('Proctor reports error:', err);
     return res.status(500).json({ error: 'Failed to load proctoring warnings & locked workstations.' });
+  }
+});
+
+adminRouter.post('/proctor-reports/bulk-clear', async (req: AdminAuthRequest, res) => {
+  try {
+    const rawMode = String(req.body?.mode ?? 'ALL').trim().toUpperCase();
+    const mode: 'ALL' | 'REAL' | 'MOCK' =
+      rawMode === 'REAL' || rawMode === 'MOCK' ? rawMode : 'ALL';
+
+    const rawScope = String(req.body?.scope ?? 'ALL').trim().toUpperCase();
+    const scope: 'ALL' | 'LOCKED' | 'WARNINGS' | 'SELECTED' =
+      rawScope === 'LOCKED' || rawScope === 'WARNINGS' || rawScope === 'SELECTED'
+        ? rawScope
+        : 'ALL';
+
+    const rawBatchId = req.body?.batchId;
+    const parsedBatchId =
+      rawBatchId !== undefined && rawBatchId !== null && rawBatchId !== ''
+        ? Number(rawBatchId)
+        : null;
+    const batchId =
+      parsedBatchId !== null && Number.isInteger(parsedBatchId) && parsedBatchId > 0
+        ? parsedBatchId
+        : null;
+
+    const officialStudentIds = parseValidIdArray(req.body?.officialStudentIds);
+    const mockStudentIds = parseValidIdArray(req.body?.mockStudentIds);
+
+    if (scope === 'SELECTED' && officialStudentIds.length === 0 && mockStudentIds.length === 0) {
+      return res.status(400).json({ error: 'Select at least one participant to unlock or clear strikes.' });
+    }
+
+    const now = new Date();
+    let clearedOfficialIds: number[] = [];
+    let clearedMockIds: number[] = [];
+
+    if (mode === 'ALL' || mode === 'REAL') {
+      if (scope === 'SELECTED') {
+        if (officialStudentIds.length > 0) {
+          const updatedRows = await db
+            .update(playerProgress)
+            .set({
+              proctorLocked: false,
+              proctorWarningsCount: 0,
+              proctorLockedAt: null,
+              proctorLastViolation: null,
+              updatedAt: now,
+            })
+            .where(inArray(playerProgress.studentId, officialStudentIds))
+            .returning({ studentId: playerProgress.studentId });
+          clearedOfficialIds = updatedRows.map((r) => r.studentId);
+        }
+      } else {
+        const condition =
+          scope === 'LOCKED'
+            ? eq(playerProgress.proctorLocked, true)
+            : scope === 'WARNINGS'
+              ? and(eq(playerProgress.proctorLocked, false), gt(playerProgress.proctorWarningsCount, 0))
+              : or(eq(playerProgress.proctorLocked, true), gt(playerProgress.proctorWarningsCount, 0));
+
+        const whereClause = batchId ? and(condition, eq(playerProgress.batchId, batchId)) : condition;
+        const updatedRows = await db
+          .update(playerProgress)
+          .set({
+            proctorLocked: false,
+            proctorWarningsCount: 0,
+            proctorLockedAt: null,
+            proctorLastViolation: null,
+            updatedAt: now,
+          })
+          .where(whereClause)
+          .returning({ studentId: playerProgress.studentId });
+        clearedOfficialIds = updatedRows.map((r) => r.studentId);
+      }
+    }
+
+    if (mode === 'ALL' || mode === 'MOCK') {
+      if (scope === 'SELECTED') {
+        if (mockStudentIds.length > 0) {
+          const updatedRows = await db
+            .update(mockPlayerProgress)
+            .set({
+              proctorLocked: false,
+              proctorWarningsCount: 0,
+              proctorLockedAt: null,
+              proctorLastViolation: null,
+              updatedAt: now,
+            })
+            .where(inArray(mockPlayerProgress.studentId, mockStudentIds))
+            .returning({ studentId: mockPlayerProgress.studentId });
+          clearedMockIds = updatedRows.map((r) => r.studentId);
+        }
+      } else {
+        const condition =
+          scope === 'LOCKED'
+            ? eq(mockPlayerProgress.proctorLocked, true)
+            : scope === 'WARNINGS'
+              ? and(eq(mockPlayerProgress.proctorLocked, false), gt(mockPlayerProgress.proctorWarningsCount, 0))
+              : or(eq(mockPlayerProgress.proctorLocked, true), gt(mockPlayerProgress.proctorWarningsCount, 0));
+
+        const whereClause = batchId ? and(condition, eq(mockPlayerProgress.batchId, batchId)) : condition;
+        const updatedRows = await db
+          .update(mockPlayerProgress)
+          .set({
+            proctorLocked: false,
+            proctorWarningsCount: 0,
+            proctorLockedAt: null,
+            proctorLastViolation: null,
+            updatedAt: now,
+          })
+          .where(whereClause)
+          .returning({ studentId: mockPlayerProgress.studentId });
+        clearedMockIds = updatedRows.map((r) => r.studentId);
+      }
+    }
+
+    const syncReason =
+      scope === 'WARNINGS'
+        ? 'An Administrator cleared your proctoring warnings.'
+        : 'An Administrator unlocked your workstation and cleared all proctoring strikes.';
+
+    for (const sid of clearedOfficialIds) {
+      realtimeHub.sendSessionCommand(sid, { action: 'SYNC', reason: syncReason }, 'REAL');
+    }
+    for (const sid of clearedMockIds) {
+      realtimeHub.sendSessionCommand(sid, { action: 'SYNC', reason: syncReason }, 'MOCK');
+    }
+
+    const totalCleared = clearedOfficialIds.length + clearedMockIds.length;
+
+    if (clearedOfficialIds.length > 0) {
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'PROCTOR_BULK_UNLOCKED',
+        targetType: 'STUDENT',
+        targetId: 'BULK',
+        details: {
+          scope,
+          batchId,
+          count: clearedOfficialIds.length,
+          summary: `Bulk cleared strikes & unlocked ${clearedOfficialIds.length} official participant${clearedOfficialIds.length === 1 ? '' : 's'} (${scope})`,
+        },
+      });
+    }
+
+    if (clearedMockIds.length > 0) {
+      await logAudit({
+        actorType: 'ADMIN',
+        actorId: req.adminUser!.email,
+        action: 'MOCK_PROCTOR_BULK_UNLOCKED',
+        targetType: 'MOCK_STUDENT',
+        targetId: 'BULK',
+        details: {
+          scope,
+          batchId,
+          count: clearedMockIds.length,
+          summary: `Bulk cleared strikes & unlocked ${clearedMockIds.length} mock participant${clearedMockIds.length === 1 ? '' : 's'} (${scope})`,
+        },
+      });
+    }
+
+    realtimeHub.broadcastAdminEvent('proctor:bulk_cleared', {
+      mode,
+      scope,
+      officialCleared: clearedOfficialIds.length,
+      mockCleared: clearedMockIds.length,
+      totalCleared,
+      ts: now.toISOString(),
+    });
+
+    return res.json({
+      ok: true,
+      officialCleared: clearedOfficialIds.length,
+      mockCleared: clearedMockIds.length,
+      totalCleared,
+      message:
+        totalCleared === 0
+          ? 'No matching locked workstations or active strikes to clear.'
+          : scope === 'LOCKED'
+            ? `Unlocked ${totalCleared} locked workstation${totalCleared === 1 ? '' : 's'} and cleared strikes.`
+            : scope === 'WARNINGS'
+              ? `Cleared proctoring strikes for ${totalCleared} participant${totalCleared === 1 ? '' : 's'}.`
+              : `Unlocked & cleared strikes for ${totalCleared} participant${totalCleared === 1 ? '' : 's'}.`,
+    });
+  } catch (err) {
+    console.error('Bulk proctor clear error:', err);
+    return res.status(500).json({ error: 'Failed to execute bulk strike clearance and unlock.' });
   }
 });
 

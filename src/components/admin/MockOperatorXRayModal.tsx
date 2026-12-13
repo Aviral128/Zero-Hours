@@ -65,6 +65,7 @@ interface MockOperatorDossier {
     incorrectChallenges: number;
     incorrectSubmissions: number;
     liveElapsedMs: number;
+    isTimerRunning?: boolean;
     startedPlayingAt: string | null;
     completedGameAt: string | null;
     proctorWarningsCount: number;
@@ -113,6 +114,8 @@ export function MockOperatorXRayModal({
   const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
   const [rangeSpec, setRangeSpec] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [fetchedAtMs, setFetchedAtMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadDossier = useCallback(async () => {
     setLoading(true);
@@ -121,6 +124,7 @@ export function MockOperatorXRayModal({
       if (res.ok) {
         const data = (await res.json()) as MockOperatorDossier;
         setDossier(data);
+        setFetchedAtMs(Date.now());
       } else {
         const err = await res.json().catch(() => ({}));
         notify('ERROR', err.error || 'Could not load Mock Operator X-Ray dossier.');
@@ -131,6 +135,11 @@ export function MockOperatorXRayModal({
       setLoading(false);
     }
   }, [adminFetch, notify, studentId]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     void loadDossier();
@@ -328,7 +337,7 @@ export function MockOperatorXRayModal({
           ) : dossier ? (
             <>
               {/* Top Telemetry Strip */}
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                 <div className="chrono-glass-well rounded-xl p-3.5">
                   <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Mock Uplink</div>
                   <div
@@ -349,10 +358,44 @@ export function MockOperatorXRayModal({
                   <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Resolved</div>
                   <div className="font-mono text-sm font-bold text-[#FFFFFF] mt-1 tabular-nums">
                     {dossier.progress?.completedChallenges ?? 0}/{MOCK_TOTAL_CHALLENGES}
-                    <span className="text-[11px] font-normal text-[#8B97AB] ml-1.5">
-                      ({formatDurationMs(dossier.progress?.liveElapsedMs ?? 0)})
-                    </span>
                   </div>
+                </div>
+                <div className="chrono-glass-well rounded-xl p-3.5">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Timing</div>
+                  {(() => {
+                    const baseMs = dossier.progress?.liveElapsedMs ?? 0;
+                    const running = Boolean(dossier.progress?.isTimerRunning);
+                    const liveMs = running ? baseMs + Math.max(0, nowMs - fetchedAtMs) : baseMs;
+                    const startedStr = dossier.progress?.startedPlayingAt
+                      ? new Date(dossier.progress.startedPlayingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      : null;
+                    const doneStr = dossier.progress?.completedGameAt
+                      ? new Date(dossier.progress.completedGameAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                      : null;
+                    return (
+                      <div className="mt-1">
+                        <div
+                          className={`font-mono text-sm font-bold tabular-nums flex items-center gap-1.5 ${
+                            dossier.progress?.completedGameAt
+                              ? 'text-[#00FF9D]'
+                              : running
+                                ? 'text-[#00F0FF]'
+                                : 'text-[#FCD34D]'
+                          }`}
+                        >
+                          <span>{formatDurationMs(liveMs)}</span>
+                          {running && <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#8B97AB] mt-0.5 truncate">
+                          {doneStr
+                            ? `${startedStr ? `${startedStr}→` : ''}${doneStr}`
+                            : startedStr
+                              ? `${running ? 'LIVE' : 'PAUSED'} · ${startedStr}`
+                              : 'Not started'}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
                   <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Accuracy</div>
