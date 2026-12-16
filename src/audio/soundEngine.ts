@@ -690,6 +690,7 @@ class SoundEngine {
           const res = await fetch('/api/voice/speak', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify({ speaker, text: clean }),
             signal: timeoutCtrl.signal,
           });

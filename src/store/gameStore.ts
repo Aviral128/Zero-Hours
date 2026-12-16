@@ -728,11 +728,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        reportClientError(
-          'MINIGAME',
-          `Gate ${gateId} completion failed (${res.status}): ${data.error || 'Verification rejected'}`,
-          'completeGateMinigame',
-        );
+        if (res.status >= 500 || (res.status !== 403 && res.status !== 423)) {
+          reportClientError(
+            'MINIGAME',
+            `Gate ${gateId} completion failed (${res.status}): ${data.error || 'Verification rejected'}`,
+            'completeGateMinigame',
+          );
+        }
         get().showToast(data.error || 'Could not verify gate breach.');
         return null;
       }
@@ -1011,8 +1013,6 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const next: AccessibilitySettings = {
       ...get().settings,
       ...partial,
-      graphicsPreset: 'HIGH',
-      highContrast: true,
     };
     soundEngine.setVolumes(next.masterVolume, next.musicVolume, next.sfxVolume);
     soundEngine.setVoiceMode(next.voiceMode);

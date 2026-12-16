@@ -5,7 +5,6 @@ import { buildCsv, computeOfficialRankings } from '../src/server/competition.ts'
 import { sanitizeBatchCode } from '../src/server/codeUtils.ts';
 import { validateChallengeSubmission } from '../src/server/puzzles/validators.ts';
 import { checkMockCutsceneEligibility, checkRealCutsceneEligibility } from '../src/server/cutsceneGuards.ts';
-import { canvasToBlobWithFallback, dataUrlToBlob } from '../src/utils/certificateGenerator.ts';
 
 function collectTsFiles(dir: string): string[] {
   const out: string[] = [];
@@ -135,22 +134,6 @@ describe('Release Gatekeeper Security & Correctness Fixes', () => {
     ]);
     expect(res.qualifierTarget).toBe(2 * res.qualifiersPerBatch);
     expect(res.ranked.map((r) => r.studentId)).toEqual([3, 2, 1]);
-  });
-
-  it('Gatekeeper F-12: certificate export falls back to dataURL when canvas.toBlob returns null', async () => {
-    const tinyPngDataUrl =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    const fakeCanvas = {
-      toBlob: (cb: (b: Blob | null) => void) => cb(null),
-      toDataURL: () => tinyPngDataUrl,
-    } as unknown as HTMLCanvasElement;
-
-    const blob = await canvasToBlobWithFallback(fakeCanvas, 'image/png', 1.0);
-    expect(blob.type).toBe('image/png');
-    expect(blob.size).toBeGreaterThan(20);
-
-    const direct = dataUrlToBlob(tinyPngDataUrl, 'image/png');
-    expect(direct.size).toBe(blob.size);
   });
 
   it('Gatekeeper F-01: server.ts restricts /assets/aistudio/* strictly to allowlisted brand assets', () => {

@@ -367,14 +367,14 @@ export function AdminTeamPanel({
       {/* Header + Summary */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFD166] flex items-center gap-1.5">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFB800] flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5" />
             <span>ADMIN COMMAND // TEAM, DEVICES &amp; ACCESS CONTROL</span>
           </div>
-          <h2 className="font-display text-xl font-bold text-[#FFFFFF] mt-1">
+          <h2 className="font-display text-xl font-bold text-[#F5F8FC] mt-1">
             Administrator Roster &amp; Active Device Sessions
           </h2>
-          <p className="text-xs text-[#8B97AB] mt-0.5">
+          <p className="text-xs text-[#B8C4D4] mt-0.5">
             Click any S Admin or Admin to inspect every logged-in device, IP, browser, OS, hardware specs, and remotely log out individual devices.
           </p>
         </div>
@@ -383,7 +383,7 @@ export function AdminTeamPanel({
           <button
             type="button"
             onClick={() => void loadTeam()}
-            className="px-3.5 py-2 rounded-lg bg-[#0A0C10] border border-[#252D3D] hover:border-[#00F0FF] text-xs font-medium text-[#FFFFFF] inline-flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-medium text-[#F5F8FC] inline-flex items-center gap-1.5 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -391,7 +391,7 @@ export function AdminTeamPanel({
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#000000] hover:bg-[#5CF6FF] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+            className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#020408] hover:bg-[#35D9FF] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>{showCreate ? 'Close Form' : 'Add Administrator'}</span>
@@ -401,25 +401,25 @@ export function AdminTeamPanel({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#06070A] border border-[#FFD166]/30 rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#FFD166]">S ADMINS</div>
+        <div className="bg-[#020408] border border-[#FFB800]/30 rounded-xl p-4">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#FFB800]">S ADMINS</div>
           <div className="font-mono text-2xl font-bold text-white mt-1 tabular-nums">{sAdmins.length}</div>
-          <div className="text-xs text-[#8B97AB] mt-0.5">Full Root Command · X-Ray · Device Control</div>
+          <div className="text-xs text-[#B8C4D4] mt-0.5">Full Root Command · X-Ray · Device Control</div>
         </div>
-        <div className="bg-[#06070A] border border-[#00F0FF]/25 rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#00F0FF]">ADMINS</div>
+        <div className="bg-[#020408] border border-[#00F0FF]/25 rounded-xl p-4">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#35D9FF]">ADMINS</div>
           <div className="font-mono text-2xl font-bold text-white mt-1 tabular-nums">{standardAdmins.length}</div>
-          <div className="text-xs text-[#8B97AB] mt-0.5">Full Ops · Question Sets · No X-Ray</div>
+          <div className="text-xs text-[#B8C4D4] mt-0.5">Full Ops · Question Sets · No X-Ray</div>
         </div>
-        <div className="bg-[#06070A] border border-[#00FF9D]/25 rounded-xl p-4">
+        <div className="bg-[#020408] border border-[#00FF9D]/25 rounded-xl p-4">
           <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#00FF9D]">LOGGED-IN DEVICES</div>
           <div className="font-mono text-2xl font-bold text-white mt-1 tabular-nums">
             {totalActiveDevices}{' '}
-            <span className="text-xs font-normal text-[#8B97AB]">
+            <span className="text-xs font-normal text-[#B8C4D4]">
               across {activeAccountCount} {activeAccountCount === 1 ? 'account' : 'accounts'}
             </span>
           </div>
-          <div className="text-xs text-[#8B97AB] mt-0.5">Dual login enabled · Click any row to inspect &amp; kick devices</div>
+          <div className="text-xs text-[#B8C4D4] mt-0.5">Dual login enabled · Click any row to inspect &amp; kick devices</div>
         </div>
       </div>
 
@@ -427,17 +427,17 @@ export function AdminTeamPanel({
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="bg-[#06070A] border border-[#00F0FF]/35 rounded-xl p-5 space-y-4"
+          className="bg-[#020408] border border-[#00F0FF]/35 rounded-xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
             <div className="font-display text-base font-bold text-white flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#00F0FF]" />
+              <Plus className="w-4 h-4 text-[#35D9FF]" />
               <span>Create New Administrator Account</span>
             </div>
             <button
               type="button"
               onClick={() => setShowCreate(false)}
-              className="text-slate-400 hover:text-white"
+              className="text-[#B8C4D4] hover:text-white"
             >
               <X className="w-4 h-4" />
             </button>
@@ -445,38 +445,38 @@ export function AdminTeamPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Full Name</label>
+              <label className="block text-xs text-[#F5F8FC] mb-1">Full Name</label>
               <input
                 required
                 value={newDisplayName}
                 onChange={(e) => setNewDisplayName(e.target.value)}
                 placeholder="e.g. Rohan Verma"
-                className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
+                className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Username</label>
+              <label className="block text-xs text-[#F5F8FC] mb-1">Username</label>
               <input
                 required
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
                 placeholder="e.g. rohanverma"
-                className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] font-mono text-sm text-white focus:outline-none focus:border-[#00F0FF]"
+                className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] font-mono text-sm text-white focus:outline-none focus:border-[#00F0FF]"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Tier / Clearance</label>
+              <label className="block text-xs text-[#F5F8FC] mb-1">Tier / Clearance</label>
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as 'ADMIN' | 'SUPER_ADMIN')}
-                className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
+                className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
               >
                 <option value="ADMIN">ADMIN (Standard · No X-Ray)</option>
                 <option value="SUPER_ADMIN">S ADMIN (Full Root Command)</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Initial Password</label>
+              <label className="block text-xs text-[#F5F8FC] mb-1">Initial Password</label>
               <input
                 type="password"
                 required
@@ -484,7 +484,7 @@ export function AdminTeamPanel({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min 8 characters"
-                className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
+                className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
               />
             </div>
           </div>
@@ -493,14 +493,14 @@ export function AdminTeamPanel({
             <button
               type="button"
               onClick={() => setShowCreate(false)}
-              className="px-4 py-2 rounded-lg bg-[#0D1017] border border-[#232A38] text-xs font-semibold text-slate-300"
+              className="px-4 py-2 rounded-lg bg-[#070A11] border border-[#212B3B] text-xs font-semibold text-[#F5F8FC]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={createBusy}
-              className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#000000] hover:bg-[#5CF6FF] text-xs font-bold disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#020408] hover:bg-[#35D9FF] text-xs font-bold disabled:opacity-50"
             >
               {createBusy ? 'Creating...' : 'Create Account'}
             </button>
@@ -509,10 +509,10 @@ export function AdminTeamPanel({
       )}
 
       {/* Team Table — S Admins strictly above Admins; ONLY a subtle tiny 's' prefix marks S Admins */}
-      <div className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-hidden">
+      <div className="bg-[#020408] border border-[#212B3B] rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-[#090B10] border-b border-[#1E2430] text-xs text-[#8B97AB]">
+            <thead className="bg-[#020408] border-b border-[#212B3B] text-xs text-[#B8C4D4]">
               <tr>
                 <th className="text-left px-4 py-3 font-medium">Administrator</th>
                 <th className="text-left px-4 py-3 font-medium">Username</th>
@@ -520,10 +520,10 @@ export function AdminTeamPanel({
                 <th className="text-right px-4 py-3 font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#161B24]">
+            <tbody className="divide-y divide-[#070A11]">
               {loading && orderedMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={4} className="px-4 py-8 text-center text-xs text-[#B8C4D4]">
                     Loading administrator roster...
                   </td>
                 </tr>
@@ -539,15 +539,15 @@ export function AdminTeamPanel({
                     <tr
                       key={m.id}
                       onClick={() => void loadInspector(m)}
-                      className="hover:bg-[#0D121B] transition-colors cursor-pointer group"
+                      className="hover:bg-[#070A11] transition-colors cursor-pointer group"
                       title={`Click to open ${m.displayName} and inspect logged-in devices`}
                     >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-[#F5F8FC] group-hover:text-[#00F0FF] transition-colors flex items-center gap-2">
+                        <div className="font-semibold text-[#F5F8FC] group-hover:text-[#35D9FF] transition-colors flex items-center gap-2">
                           <span className="inline-flex items-baseline">
                             {isSuper && (
                               <span
-                                className="font-mono text-[9px] leading-none text-[#FFD166]/85 mr-1 align-super select-none"
+                                className="font-mono text-[9px] leading-none text-[#FFB800]/85 mr-1 align-super select-none"
                                 aria-label="S Admin"
                               >
                                 s
@@ -556,16 +556,16 @@ export function AdminTeamPanel({
                             <span>{m.displayName}</span>
                           </span>
                           {isSelf && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#00F0FF]">
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#35D9FF]">
                               YOU
                             </span>
                           )}
                         </div>
-                        <div className="font-mono text-[11px] text-[#6F7D92]">{m.email}</div>
+                        <div className="font-mono text-[11px] text-[#B8C4D4]">{m.email}</div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-[#00F0FF]">
+                      <td className="px-4 py-3 font-mono text-xs text-[#35D9FF]">
                         {m.username ? `@${m.username}` : '—'}
-                        <div className="text-[10px] text-[#6F7D92] mt-0.5">
+                        <div className="text-[10px] text-[#B8C4D4] mt-0.5">
                           {m.passwordCount} {m.passwordCount === 1 ? 'password' : 'passwords'}
                         </div>
                       </td>
@@ -573,20 +573,20 @@ export function AdminTeamPanel({
                         {m.activeSessions > 0 ? (
                           <div className="space-y-0.5">
                             <div className="text-[#00FF9D] font-semibold flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-[#00FF9D] shadow-[0_0_8px_rgba(0,255,157,0.85)]" />
+                              <span className="w-2 h-2 rounded-full bg-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]" />
                               <span>
                                 {m.activeSessions} {m.activeSessions === 1 ? 'Device' : 'Devices'} Online
                               </span>
                             </div>
                             {primaryDevice && (
-                              <div className="text-[10px] text-[#8B97AB] truncate max-w-[210px]">
+                              <div className="text-[10px] text-[#B8C4D4] truncate max-w-[210px]">
                                 {primaryDevice.browser} · {primaryDevice.os}
                                 {m.activeSessions > 1 ? ` +${m.activeSessions - 1} more` : ''}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[#6F7D92]">○ No active devices</span>
+                          <span className="text-[#B8C4D4]">○ No active devices</span>
                         )}
                       </td>
                       <td
@@ -598,8 +598,8 @@ export function AdminTeamPanel({
                           onClick={() => void loadInspector(m)}
                           className={`px-2.5 py-1.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
                             m.activeSessions > 0
-                              ? 'bg-[#00FF9D]/12 border-[#00FF9D]/45 text-[#7CFFD0] hover:bg-[#00FF9D]/22'
-                              : 'bg-[#000000] border-[#232A38] hover:border-[#00F0FF] text-[#DCE6F4] hover:text-[#00F0FF]'
+                              ? 'bg-[#00FF9D]/12 border-[#00FF9D]/45 text-[#00FF9D] hover:brightness-110/22'
+                              : 'bg-[#020408] border-[#212B3B] hover:border-[#00F0FF] text-[#F5F8FC] hover:text-[#35D9FF]'
                           }`}
                           title="Open administrator profile & active devices"
                         >
@@ -615,7 +615,7 @@ export function AdminTeamPanel({
                               setPwValue('');
                               setPwMode('REPLACE');
                             }}
-                            className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#00F0FF] text-xs text-[#DCE6F4] hover:text-[#00F0FF] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                            className="px-2.5 py-1.5 rounded-md bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs text-[#F5F8FC] hover:text-[#35D9FF] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                           >
                             <KeyRound className="w-3 h-3" /> Password
                           </button>
@@ -626,7 +626,7 @@ export function AdminTeamPanel({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleToggleRole(m)}
-                            className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#FFD166] text-xs text-[#DCE6F4] hover:text-[#FFD166] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                            className="px-2.5 py-1.5 rounded-md bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-xs text-[#F5F8FC] hover:text-[#FFB800] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                           >
                             {isSuper ? 'Demote' : 'Promote'}
                           </button>
@@ -647,7 +647,7 @@ export function AdminTeamPanel({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="px-2 py-1.5 rounded-md bg-white/[0.08] text-xs text-slate-300"
+                                className="px-2 py-1.5 rounded-md bg-white/[0.08] text-xs text-[#F5F8FC]"
                               >
                                 Cancel
                               </button>
@@ -657,7 +657,7 @@ export function AdminTeamPanel({
                               type="button"
                               disabled={isBusy}
                               onClick={() => setConfirmDeleteId(m.id)}
-                              className="px-2.5 py-1.5 rounded-md bg-[#000000] border border-[#232A38] hover:border-[#FF2A5F] text-xs text-slate-400 hover:text-[#FF5C85] inline-flex items-center transition-colors disabled:opacity-50"
+                              className="px-2.5 py-1.5 rounded-md bg-[#020408] border border-[#212B3B] hover:border-[#FF2A5F] text-xs text-[#B8C4D4] hover:text-[#FF2A5F] inline-flex items-center transition-colors disabled:opacity-50"
                               title="Remove administrator"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -678,7 +678,7 @@ export function AdminTeamPanel({
           ==================================================================== */}
       {inspectedAdmin && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/88 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-3 sm:p-5"
           role="dialog"
           aria-modal="true"
           aria-label={`Inspect ${inspectedAdmin.displayName}`}
@@ -686,13 +686,13 @@ export function AdminTeamPanel({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl max-h-[90vh] bg-[#06080D] border border-[#263248] rounded-2xl shadow-[0_32px_100px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden"
+            className="w-full max-w-4xl max-h-[90vh] bg-[#020408] border border-[#212B3B] rounded-2xl shadow-[0_0_22px_rgba(0,240,255,0.22)] flex flex-col overflow-hidden"
           >
             {/* Top Header Bar */}
-            <div className="px-6 py-5 border-b border-[#1A2232] bg-[#090C14] flex flex-wrap items-start justify-between gap-4">
+            <div className="px-6 py-5 border-b border-[#212B3B] bg-[#020408] flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs text-[#00F0FF]">
+                  <span className="font-mono text-xs text-[#35D9FF]">
                     @{inspectedAdmin.username || inspectedAdmin.email}
                   </span>
                   {inspectedAdmin.id === currentAdminId && (
@@ -703,13 +703,13 @@ export function AdminTeamPanel({
                 </div>
                 <h3 className="font-display text-2xl font-bold text-white leading-tight inline-flex items-baseline">
                   {inspectedAdmin.role === 'SUPER_ADMIN' && (
-                    <span className="font-mono text-[10px] leading-none text-[#FFD166]/85 mr-1 align-super select-none">
+                    <span className="font-mono text-[10px] leading-none text-[#FFB800]/85 mr-1 align-super select-none">
                       s
                     </span>
                   )}
                   <span>{inspectedAdmin.displayName}</span>
                 </h3>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-[#8B97AB]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-[#B8C4D4]">
                   <span>ID #{inspectedAdmin.id}</span>
                   <span>{inspectedAdmin.email}</span>
                   <span>
@@ -724,7 +724,7 @@ export function AdminTeamPanel({
                 <button
                   type="button"
                   onClick={() => void loadInspector(inspectedAdmin)}
-                  className="px-3 py-2 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-[#00F0FF] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-2 rounded-lg bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${inspectLoading ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>
@@ -732,7 +732,7 @@ export function AdminTeamPanel({
                 <button
                   type="button"
                   onClick={() => setInspectedAdmin(null)}
-                  className="p-2 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-white/40 text-slate-300 hover:text-white transition-colors"
+                  className="p-2 rounded-lg bg-[#070A11] border border-[#212B3B] hover:border-white/40 text-[#F5F8FC] hover:text-white transition-colors"
                   aria-label="Close inspector"
                 >
                   <X className="w-4 h-4" />
@@ -741,13 +741,13 @@ export function AdminTeamPanel({
             </div>
 
             {/* Quick Account Action Bar */}
-            <div className="px-6 py-3 bg-[#07090F] border-b border-[#161E2C] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-6 py-3 bg-[#020408] border-b border-[#070A11] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-mono">
-                <Wifi className={`w-4 h-4 ${inspectedSessions.length > 0 ? 'text-[#00FF9D]' : 'text-[#6F7D92]'}`} />
+                <Wifi className={`w-4 h-4 ${inspectedSessions.length > 0 ? 'text-[#00FF9D]' : 'text-[#B8C4D4]'}`} />
                 <span className="text-white font-semibold">
                   {inspectedSessions.length} Active {inspectedSessions.length === 1 ? 'Device' : 'Devices'}
                 </span>
-                <span className="text-[#6F7D92]">· Real-time PostgreSQL session records</span>
+                <span className="text-[#B8C4D4]">· Real-time PostgreSQL session records</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -759,7 +759,7 @@ export function AdminTeamPanel({
                       setPwValue('');
                       setPwMode('REPLACE');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-[#00F0FF] text-xs font-semibold text-[#DCE6F4] hover:text-[#00F0FF] inline-flex items-center gap-1.5 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-semibold text-[#F5F8FC] hover:text-[#35D9FF] inline-flex items-center gap-1.5 transition-colors"
                   >
                     <KeyRound className="w-3.5 h-3.5" /> Change Password
                   </button>
@@ -770,7 +770,7 @@ export function AdminTeamPanel({
                     type="button"
                     disabled={busyId === inspectedAdmin.id}
                     onClick={() => void handleToggleRole(inspectedAdmin)}
-                    className="px-3 py-1.5 rounded-lg bg-[#0D111A] border border-[#232D40] hover:border-[#FFD166] text-xs font-semibold text-[#DCE6F4] hover:text-[#FFD166] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-[#070A11] border border-[#212B3B] hover:border-[#FFB800] text-xs font-semibold text-[#F5F8FC] hover:text-[#FFB800] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   >
                     {inspectedAdmin.role === 'SUPER_ADMIN' ? 'Demote to Admin' : 'Promote to S Admin'}
                   </button>
@@ -786,7 +786,7 @@ export function AdminTeamPanel({
                         inspectedAdmin.id === currentAdminId
                       )
                     }
-                    className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/15 border border-[#FF2A5F]/55 hover:bg-[#FF2A5F]/28 text-xs font-bold text-[#FFD1DD] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/15 border border-[#FF2A5F]/55 hover:bg-[#FF2A5F]/28 text-xs font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>
@@ -803,18 +803,18 @@ export function AdminTeamPanel({
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {/* Active Devices Cards */}
               <div className="space-y-3">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#00F0FF]">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#35D9FF]">
                   Logged-In Devices &amp; Telemetry ({inspectedSessions.length})
                 </div>
 
                 {inspectLoading && inspectedSessions.length === 0 ? (
-                  <div className="rounded-xl bg-[#0A0D14] border border-[#1B2333] p-8 text-center text-xs font-mono text-[#8B97AB]">
+                  <div className="rounded-xl bg-[#020408] border border-[#212B3B] p-8 text-center text-xs font-mono text-[#B8C4D4]">
                     Loading active device telemetry...
                   </div>
                 ) : inspectedSessions.length === 0 ? (
-                  <div className="rounded-xl bg-[#0A0D14] border border-[#1B2333] p-8 text-center space-y-1.5">
+                  <div className="rounded-xl bg-[#020408] border border-[#212B3B] p-8 text-center space-y-1.5">
                     <div className="text-sm font-semibold text-white">No Active Logged-In Devices</div>
-                    <div className="text-xs text-[#8B97AB]">
+                    <div className="text-xs text-[#B8C4D4]">
                       {inspectedAdmin.displayName} is not currently signed in on any device.
                     </div>
                   </div>
@@ -827,8 +827,8 @@ export function AdminTeamPanel({
                           key={sess.id}
                           className={`rounded-xl border p-4 sm:p-5 space-y-4 transition-colors ${
                             sess.isCurrentSession
-                              ? 'bg-[#071318] border-[#00F0FF]/45 shadow-[0_0_24px_rgba(0,240,255,0.08)]'
-                              : 'bg-[#0A0D14] border-[#1F293B]'
+                              ? 'bg-[#020408] border-[#00F0FF]/45 shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                              : 'bg-[#020408] border-[#212B3B]'
                           }`}
                         >
                           {/* Device Card Header */}
@@ -837,8 +837,8 @@ export function AdminTeamPanel({
                               <div
                                 className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
                                   sess.isCurrentSession
-                                    ? 'bg-[#00F0FF]/15 border-[#00F0FF]/50 text-[#00F0FF]'
-                                    : 'bg-[#101624] border-[#253147] text-[#9EC5E8]'
+                                    ? 'bg-[#00F0FF]/15 border-[#00F0FF]/50 text-[#35D9FF]'
+                                    : 'bg-[#070A11] border-[#212B3B] text-[#35D9FF]'
                                 }`}
                               >
                                 <DeviceTypeIcon type={sess.deviceType} className="w-5 h-5" />
@@ -848,20 +848,20 @@ export function AdminTeamPanel({
                                   <span className="font-display text-base font-bold text-white">
                                     {sess.browser} on {sess.os}
                                   </span>
-                                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.12] text-[#CBD9EC]">
+                                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.12] text-[#35D9FF]">
                                     {sess.deviceType}
                                   </span>
                                   <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#00FF9D]/12 border border-[#00FF9D]/35 text-[#00FF9D]">
                                     SESSION #{sess.id}
                                   </span>
                                   {sess.isCurrentSession && (
-                                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#00F0FF]/18 border border-[#00F0FF]/55 text-[#00F0FF] font-bold">
+                                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#00F0FF]/18 border border-[#00F0FF]/55 text-[#35D9FF] font-bold">
                                       THIS DEVICE
                                     </span>
                                   )}
                                 </div>
-                                <div className="font-mono text-xs text-[#8B97AB] mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                                  <span className="text-[#DCE6F4]">IP: {sess.ipAddress}</span>
+                                <div className="font-mono text-xs text-[#B8C4D4] mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                  <span className="text-[#F5F8FC]">IP: {sess.ipAddress}</span>
                                   <span>· Last active {formatRelativeTime(sess.lastSeenAt)}</span>
                                   <span>· Signed in {formatRelativeTime(sess.createdAt)}</span>
                                 </div>
@@ -873,7 +873,7 @@ export function AdminTeamPanel({
                                 type="button"
                                 disabled={isRevoking}
                                 onClick={() => void handleLogoutSingleDevice(inspectedAdmin.id, sess)}
-                                className="px-3.5 py-2 rounded-lg bg-[#FF2A5F]/16 border border-[#FF2A5F]/60 hover:bg-[#FF2A5F] text-[#FFD6E0] hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
+                                className="px-3.5 py-2 rounded-lg bg-[#FF2A5F]/16 border border-[#FF2A5F]/60 hover:bg-[#FF2A5F] text-[#F5F8FC] hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
                               >
                                 <LogOut className="w-3.5 h-3.5" />
                                 <span>
@@ -889,27 +889,27 @@ export function AdminTeamPanel({
 
                           {/* Complete Device Metadata Grid */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-                            <div className="rounded-lg bg-[#05070B] border border-white/[0.06] px-3 py-2">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92] flex items-center gap-1">
-                                <Globe className="w-3 h-3 text-[#00F0FF]" /> IP Address &amp; Network
+                            <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4] flex items-center gap-1">
+                                <Globe className="w-3 h-3 text-[#35D9FF]" /> IP Address &amp; Network
                               </div>
-                              <div className="font-mono text-[#F4F8FF] mt-0.5 break-all">{sess.ipAddress}</div>
+                              <div className="font-mono text-[#F5F8FC] mt-0.5 break-all">{sess.ipAddress}</div>
                             </div>
 
-                            <div className="rounded-lg bg-[#05070B] border border-white/[0.06] px-3 py-2">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92] flex items-center gap-1">
-                                <Monitor className="w-3 h-3 text-[#00F0FF]" /> Browser &amp; OS
+                            <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4] flex items-center gap-1">
+                                <Monitor className="w-3 h-3 text-[#35D9FF]" /> Browser &amp; OS
                               </div>
-                              <div className="text-[#F4F8FF] mt-0.5">
+                              <div className="text-[#F5F8FC] mt-0.5">
                                 {sess.browser} · {sess.os}
                               </div>
                             </div>
 
-                            <div className="rounded-lg bg-[#05070B] border border-white/[0.06] px-3 py-2">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92] flex items-center gap-1">
-                                <Cpu className="w-3 h-3 text-[#00F0FF]" /> Hardware &amp; Platform
+                            <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4] flex items-center gap-1">
+                                <Cpu className="w-3 h-3 text-[#35D9FF]" /> Hardware &amp; Platform
                               </div>
-                              <div className="font-mono text-[#F4F8FF] mt-0.5">
+                              <div className="font-mono text-[#F5F8FC] mt-0.5">
                                 {[
                                   sess.platform || sess.deviceType,
                                   sess.cores ? `${sess.cores} cores` : null,
@@ -921,44 +921,44 @@ export function AdminTeamPanel({
                               </div>
                             </div>
 
-                            <div className="rounded-lg bg-[#05070B] border border-white/[0.06] px-3 py-2">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92]">
+                            <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4]">
                                 Screen &amp; Viewport
                               </div>
-                              <div className="font-mono text-[#F4F8FF] mt-0.5">
+                              <div className="font-mono text-[#F5F8FC] mt-0.5">
                                 {sess.screen || '—'}
                                 {sess.viewport ? ` · View ${sess.viewport}` : ''}
                               </div>
                             </div>
 
-                            <div className="rounded-lg bg-[#05070B] border border-white/[0.06] px-3 py-2">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92]">
+                            <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4]">
                                 Timezone &amp; Locale
                               </div>
-                              <div className="font-mono text-[#F4F8FF] mt-0.5">
+                              <div className="font-mono text-[#F5F8FC] mt-0.5">
                                 {sess.timezone || '—'}
                                 {sess.language ? ` · ${sess.language}` : ''}
                               </div>
                             </div>
 
-                            <div className="rounded-lg bg-[#05070B] border border-white/[0.06] px-3 py-2">
-                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92] flex items-center gap-1">
+                            <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4] flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-[#00FF9D]" /> Session Timeline
                               </div>
-                              <div className="font-mono text-[11px] text-[#DCE6F4] mt-0.5 space-y-0.5">
+                              <div className="font-mono text-[11px] text-[#F5F8FC] mt-0.5 space-y-0.5">
                                 <div>In: {formatExactDateTime(sess.createdAt)}</div>
                                 <div>Seen: {formatExactDateTime(sess.lastSeenAt)}</div>
-                                <div className="text-[#8B97AB]">Exp: {formatExactDateTime(sess.expiresAt)}</div>
+                                <div className="text-[#B8C4D4]">Exp: {formatExactDateTime(sess.expiresAt)}</div>
                               </div>
                             </div>
                           </div>
 
                           {/* Raw User-Agent */}
-                          <div className="rounded-lg bg-[#04060A] border border-white/[0.06] px-3 py-2">
-                            <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6F7D92] mb-0.5">
+                          <div className="rounded-lg bg-[#020408] border border-white/[0.06] px-3 py-2">
+                            <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#B8C4D4] mb-0.5">
                               Raw User-Agent Signature
                             </div>
-                            <div className="font-mono text-[11px] text-[#9FB0C8] break-all leading-relaxed">
+                            <div className="font-mono text-[11px] text-[#B8C4D4] break-all leading-relaxed">
                               {sess.userAgent}
                             </div>
                           </div>
@@ -971,17 +971,17 @@ export function AdminTeamPanel({
 
               {/* Recent Login & Security Audit History */}
               <div className="space-y-3">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFD166] flex items-center gap-1.5">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FFB800] flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5" />
                   <span>Recent Account Activity &amp; Login Trail</span>
                 </div>
 
                 {inspectedLogs.length === 0 ? (
-                  <div className="rounded-xl bg-[#0A0D14] border border-[#1B2333] p-4 text-xs font-mono text-[#6F7D92]">
+                  <div className="rounded-xl bg-[#020408] border border-[#212B3B] p-4 text-xs font-mono text-[#B8C4D4]">
                     No recorded login or administrative security events yet for this account.
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-[#0A0D14] border border-[#1B2333] divide-y divide-white/[0.05] overflow-hidden">
+                  <div className="rounded-xl bg-[#020408] border border-[#212B3B] divide-y divide-white/[0.05] overflow-hidden">
                     {inspectedLogs.map((log) => {
                       const d = log.details || {};
                       const metaParts = [
@@ -1000,18 +1000,18 @@ export function AdminTeamPanel({
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 isDanger
-                                  ? 'bg-[#FF2A5F]/15 text-[#FF7B9C] border border-[#FF2A5F]/35'
-                                  : 'bg-[#00FF9D]/12 text-[#7CFFD0] border border-[#00FF9D]/30'
+                                  ? 'bg-[#FF2A5F]/15 text-[#FF2A5F] border border-[#FF2A5F]/35'
+                                  : 'bg-[#00FF9D]/12 text-[#00FF9D] border border-[#00FF9D]/30'
                               }`}
                             >
                               {log.action}
                             </span>
                             {metaParts.length > 0 && (
-                              <span className="text-[#CBD9EC]">{metaParts.join(' · ')}</span>
+                              <span className="text-[#35D9FF]">{metaParts.join(' · ')}</span>
                             )}
-                            <span className="text-[#6F7D92]">by {log.actorId}</span>
+                            <span className="text-[#B8C4D4]">by {log.actorId}</span>
                           </div>
-                          <span className="text-[#8B97AB] text-[11px]">
+                          <span className="text-[#B8C4D4] text-[11px]">
                             {formatExactDateTime(log.createdAt)}
                           </span>
                         </div>
@@ -1028,7 +1028,7 @@ export function AdminTeamPanel({
       {/* Password Update Modal */}
       {pwTarget && (
         <div
-          className="fixed inset-0 z-[60] bg-[#000000]/85 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-[#020408]/85 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setPwTarget(null)}
@@ -1036,20 +1036,20 @@ export function AdminTeamPanel({
           <form
             onSubmit={handleSavePassword}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-[#06070A] border border-[#232A38] rounded-xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-[#020408] border border-[#212B3B] rounded-xl p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-white flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#00F0FF]" />
+                <KeyRound className="w-4 h-4 text-[#35D9FF]" />
                 <span>Update Password — {pwTarget.displayName}</span>
               </h3>
-              <button type="button" onClick={() => setPwTarget(null)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setPwTarget(null)} className="text-[#B8C4D4] hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="text-xs font-mono text-[#8B97AB]">
-              Account: <span className="text-[#00F0FF]">@{pwTarget.username || pwTarget.email}</span>
+            <div className="text-xs font-mono text-[#B8C4D4]">
+              Account: <span className="text-[#35D9FF]">@{pwTarget.username || pwTarget.email}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -1058,8 +1058,8 @@ export function AdminTeamPanel({
                 onClick={() => setPwMode('REPLACE')}
                 className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                   pwMode === 'REPLACE'
-                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                    : 'bg-[#000000] border-[#232A38] text-slate-400'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4]'
                 }`}
               >
                 Replace Password
@@ -1069,8 +1069,8 @@ export function AdminTeamPanel({
                 onClick={() => setPwMode('APPEND')}
                 className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                   pwMode === 'APPEND'
-                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                    : 'bg-[#000000] border-[#232A38] text-slate-400'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4]'
                 }`}
               >
                 Add Extra Password
@@ -1078,7 +1078,7 @@ export function AdminTeamPanel({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">New Password (min 8 characters)</label>
+              <label className="block text-xs text-[#F5F8FC] mb-1">New Password (min 8 characters)</label>
               <input
                 type="password"
                 required
@@ -1087,7 +1087,7 @@ export function AdminTeamPanel({
                 value={pwValue}
                 onChange={(e) => setPwValue(e.target.value)}
                 placeholder="Enter strong password"
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[#000000] border border-[#232A38] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#020408] border border-[#212B3B] text-sm text-white focus:outline-none focus:border-[#00F0FF]"
               />
             </div>
 
@@ -1095,14 +1095,14 @@ export function AdminTeamPanel({
               <button
                 type="button"
                 onClick={() => setPwTarget(null)}
-                className="px-4 py-2 rounded-lg bg-[#0D1017] border border-[#232A38] text-xs font-semibold text-slate-300"
+                className="px-4 py-2 rounded-lg bg-[#070A11] border border-[#212B3B] text-xs font-semibold text-[#F5F8FC]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={pwBusy || pwValue.length < 8}
-                className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#000000] hover:bg-[#5CF6FF] text-xs font-bold disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#00F0FF] text-[#020408] hover:bg-[#35D9FF] text-xs font-bold disabled:opacity-50"
               >
                 {pwBusy ? 'Saving...' : 'Save Password'}
               </button>

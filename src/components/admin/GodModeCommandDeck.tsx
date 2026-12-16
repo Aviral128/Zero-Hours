@@ -198,7 +198,7 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
     case 'student:connected':
       return {
         tag: 'UPLINK',
-        color: 'text-[#00F0FF]',
+        color: 'text-[#35D9FF]',
         summary: `${String(p.competitionId || p.studentId || 'Operator')} connected to facility`,
       };
     case 'student:progress':
@@ -210,7 +210,7 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
     case 'student:completed':
       return {
         tag: 'FINISH',
-        color: 'text-[#C4B5FD]',
+        color: 'text-[#35D9FF]',
         summary: `${String(p.competitionId || `#${p.studentId ?? ''}`)} completed all 100 stations!`,
       };
     case 'student:recovered':
@@ -222,13 +222,13 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
     case 'student:dual_login_blocked':
       return {
         tag: 'LOCKED',
-        color: 'text-[#FF5C85]',
+        color: 'text-[#FF2A5F]',
         summary: `Dual login blocked for ${String(p.competitionId || p.studentId || '')}`,
       };
     case 'student:proctor_alert':
       return {
         tag: p.locked ? 'LOCKED' : 'PROCTOR',
-        color: p.locked ? 'text-[#FF5C85]' : 'text-[#FFB800]',
+        color: p.locked ? 'text-[#FF2A5F]' : 'text-[#FFB800]',
         summary: `${String(p.competitionId || p.fullName || 'Operator')} · ${
           p.locked ? 'WORKSTATION LOCKED' : `Warning ${String(p.warningsCount ?? 1)}/${PROCTOR_MAX_WARNINGS}`
         } (${String(p.summary || p.reasonLabel || p.reason || 'Focus violation')})`,
@@ -242,25 +242,25 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
     case 'admin:broadcast':
       return {
         tag: 'BCAST',
-        color: String(p.severity) === 'ECHO_GLITCH' ? 'text-[#FF5C85]' : 'text-[#00F0FF]',
+        color: String(p.severity) === 'ECHO_GLITCH' ? 'text-[#FF2A5F]' : 'text-[#35D9FF]',
         summary: `[${String(p.severity || 'INFO')}] "${String(p.message || '').slice(0, 72)}" (${String(p.deliveredSockets ?? 0)} live)`,
       };
     case 'god:action':
       return {
         tag: 'ROOT',
-        color: 'text-[#FF5C85]',
+        color: 'text-[#FF2A5F]',
         summary: `${String(p.action || 'OVERRIDE')} -> ${String(p.competitionId || '')} ${p.challengeId ? `(${String(p.challengeId)})` : p.chapter ? `(CH0${String(p.chapter)})` : ''}`,
       };
     case 'batch:changed':
       return {
         tag: 'BATCH',
-        color: 'text-[#FFD166]',
+        color: 'text-[#FFB800]',
         summary: `Batch #${String(p.batchId ?? '')} -> ${String(p.status || '')}`,
       };
     default:
       return {
         tag: item.event.toUpperCase().slice(0, 8),
-        color: 'text-[#9FB0C8]',
+        color: 'text-[#B8C4D4]',
         summary: JSON.stringify(p).slice(0, 90),
       };
   }
@@ -489,28 +489,28 @@ export function OperatorXRayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#020408]/88 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Operator X-Ray Inspector"
     >
-      <div className="relative w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl border border-[#00F0FF]/35 modal-pop-in flex flex-col overflow-hidden shadow-[0_32px_96px_rgba(0,0,0,0.95)]">
+      <div className="relative w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl border border-[#00F0FF]/35 modal-pop-in flex flex-col overflow-hidden shadow-[0_0_22px_rgba(0,240,255,0.22)]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00F0FF]/85 to-transparent"
         />
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#03050A]/92 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#020408]/92 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-[#00F0FF]/12 border border-[#00F0FF]/40 flex items-center justify-center shrink-0">
-              <Crosshair className="w-5 h-5 text-[#00F0FF]" />
+              <Crosshair className="w-5 h-5 text-[#35D9FF]" />
             </div>
             <div className="min-w-0">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#00F0FF]">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#35D9FF]">
                 OPERATOR X-RAY // LIVE ROOT OVERRIDE
               </div>
-              <h2 className="font-display text-xl font-bold text-[#FFFFFF] truncate">
+              <h2 className="font-display text-xl font-bold text-[#F5F8FC] truncate">
                 {dossier ? `${dossier.student.fullName} · ${dossier.student.competitionId}` : 'Scanning operator...'}
               </h2>
             </div>
@@ -528,7 +528,7 @@ export function OperatorXRayModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-[#9FB0C8] hover:text-white hover:bg-white/[0.06]"
+              className="p-2 rounded-xl text-[#B8C4D4] hover:text-white hover:bg-white/[0.06]"
               aria-label="Close X-Ray"
             >
               <X className="w-5 h-5" />
@@ -539,7 +539,7 @@ export function OperatorXRayModal({
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-6">
           {loading && !dossier ? (
-            <div className="py-16 text-center font-mono text-sm text-[#8B97AB]">
+            <div className="py-16 text-center font-mono text-sm text-[#B8C4D4]">
               Pulling operator telemetry from PostgreSQL...
             </div>
           ) : dossier ? (
@@ -547,7 +547,7 @@ export function OperatorXRayModal({
               {/* Top Telemetry Strip */}
               <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Uplink</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Uplink</div>
                   <div
                     className={`font-mono text-sm font-bold mt-1 ${
                       dossier.session?.connected ? 'text-[#00FF9D]' : 'text-[#FFB800]'
@@ -557,19 +557,19 @@ export function OperatorXRayModal({
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Location &amp; Set</div>
-                  <div className="font-mono text-sm font-bold text-[#00F0FF] mt-1 tabular-nums">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Location &amp; Set</div>
+                  <div className="font-mono text-sm font-bold text-[#35D9FF] mt-1 tabular-nums">
                     CH 0{dossier.progress?.currentChapter ?? 1} · SET {dossier.student.questionSet ?? 1}
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Resolved</div>
-                  <div className="font-mono text-sm font-bold text-[#FFFFFF] mt-1 tabular-nums">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Resolved</div>
+                  <div className="font-mono text-sm font-bold text-[#F5F8FC] mt-1 tabular-nums">
                     {dossier.progress?.completedChallenges ?? 0}/{TOTAL_CHALLENGES}
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Timing</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Timing</div>
                   {(() => {
                     const baseMs = dossier.progress?.liveElapsedMs ?? 0;
                     const running = Boolean(dossier.progress?.isTimerRunning);
@@ -587,14 +587,14 @@ export function OperatorXRayModal({
                             dossier.progress?.completedGameAt
                               ? 'text-[#00FF9D]'
                               : running
-                                ? 'text-[#00F0FF]'
+                                ? 'text-[#35D9FF]'
                                 : 'text-amber-300'
                           }`}
                         >
                           <span>{formatDurationMs(liveMs)}</span>
                           {running && <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />}
                         </div>
-                        <div className="font-mono text-[10px] text-[#8B97AB] mt-0.5 truncate">
+                        <div className="font-mono text-[10px] text-[#B8C4D4] mt-0.5 truncate">
                           {doneStr
                             ? `${startedStr ? `${startedStr}→` : ''}${doneStr}`
                             : startedStr
@@ -606,14 +606,14 @@ export function OperatorXRayModal({
                   })()}
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Accuracy</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Accuracy</div>
                   <div className="font-mono text-sm font-bold text-[#00FF9D] mt-1 tabular-nums">
                     {dossier.progress?.correctChallenges ?? 0} OK ·{' '}
-                    <span className="text-[#FF5C85]">{dossier.progress?.incorrectSubmissions ?? 0} fails</span>
+                    <span className="text-[#FF2A5F]">{dossier.progress?.incorrectSubmissions ?? 0} fails</span>
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Access Code</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Access Code</div>
                   <button
                     type="button"
                     onClick={copyAccessCode}
@@ -638,8 +638,8 @@ export function OperatorXRayModal({
                     <div
                       className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
                         dossier.progress?.proctorLocked
-                          ? 'bg-[#FF2A5F]/20 border-[#FF2A5F]/60 text-[#FF5C85]'
-                          : 'bg-[#FFB800]/18 border-[#FFB800]/50 text-[#FFD166]'
+                          ? 'bg-[#FF2A5F]/20 border-[#FF2A5F]/60 text-[#FF2A5F]'
+                          : 'bg-[#FFB800]/18 border-[#FFB800]/50 text-[#FFB800]'
                       }`}
                     >
                       {dossier.progress?.proctorLocked ? (
@@ -651,17 +651,17 @@ export function OperatorXRayModal({
                     <div className="min-w-0">
                       <div
                         className={`font-mono text-xs font-bold uppercase tracking-wider ${
-                          dossier.progress?.proctorLocked ? 'text-[#FF85A1]' : 'text-[#FFD166]'
+                          dossier.progress?.proctorLocked ? 'text-[#FF2A5F]' : 'text-[#FFB800]'
                         }`}
                       >
                         {dossier.progress?.proctorLocked
                           ? `WORKSTATION LOCKED (${dossier.progress?.proctorWarningsCount ?? 3} VIOLATIONS)`
                           : `PROCTORING WARNINGS: ${dossier.progress?.proctorWarningsCount ?? 0}/${PROCTOR_MAX_WARNINGS}`}
                       </div>
-                      <div className="text-xs text-[#E4ECF7] mt-0.5">
+                      <div className="text-xs text-[#F5F8FC] mt-0.5">
                         Last violation: {dossier.progress?.proctorLastViolation || 'Fullscreen exit / tab switch'}
                         {dossier.progress?.proctorLockedAt && (
-                          <span className="font-mono text-[11px] text-[#9FB0C8] ml-2">
+                          <span className="font-mono text-[11px] text-[#B8C4D4] ml-2">
                             · Locked at {new Date(dossier.progress.proctorLockedAt).toLocaleTimeString()}
                           </span>
                         )}
@@ -672,7 +672,7 @@ export function OperatorXRayModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => runGodAction('UNLOCK_PROCTOR')}
-                    className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shadow-[0_0_20px_rgba(0,255,157,0.28)]"
+                    className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#020408] font-mono text-xs font-bold hover:brightness-110 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shadow-[0_0_22px_rgba(0,240,255,0.22)]"
                   >
                     <Unlock className="w-3.5 h-3.5" />
                     <span>
@@ -688,13 +688,13 @@ export function OperatorXRayModal({
 
               {/* Silent Extra Bless Strip (visible only when authorized) */}
               {specialOps && (
-                <div className="rounded-xl p-4 border border-[#FFD166]/40 bg-[#FFD166]/[0.06] flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-xl p-4 border border-[#FFB800]/40 bg-[#FFB800]/[0.06] flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
-                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFD166] flex items-center gap-1.5">
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFB800] flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>BLESS PROTOCOL</span>
                     </div>
-                    <div className="text-xs text-[#C6D3E3]">
+                    <div className="text-xs text-[#35D9FF]">
                       Instant recharge, unlock, bonus points, or chapter/run progression boost.
                     </div>
                   </div>
@@ -703,7 +703,7 @@ export function OperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => void runBlessAction('BOOST')}
-                      className="px-3 py-1.5 rounded-lg bg-[#FFD166]/18 border border-[#FFD166]/60 text-[#FFE599] hover:bg-[#FFD166]/30 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/18 border border-[#FFB800]/60 text-[#FFB800] hover:bg-[#FFB800]/30 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
                     >
                       {busyAction === 'BLESS_BOOST' ? 'Blessing...' : 'Bless Boost (+60m · +50)'}
                     </button>
@@ -711,7 +711,7 @@ export function OperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => void runBlessAction('NEXT_5')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#8EFFD1] hover:bg-[#00FF9D]/26 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#00FF9D] hover:brightness-110/26 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
                     >
                       {busyAction === 'BLESS_NEXT_5' ? 'Blessing...' : 'Bless Next 5'}
                     </button>
@@ -719,7 +719,7 @@ export function OperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => void runBlessAction('CHAPTER')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/26 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#35D9FF] hover:bg-[#35D9FF]/26 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
                     >
                       {busyAction === 'BLESS_CHAPTER' ? 'Blessing...' : 'Bless Chapter'}
                     </button>
@@ -727,7 +727,7 @@ export function OperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => void runBlessAction('VICTORY')}
-                      className="px-3 py-1.5 rounded-lg bg-[#C4B5FD]/18 border border-[#C4B5FD]/60 text-[#E4DCFF] hover:bg-[#C4B5FD]/30 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/18 border border-[#00F0FF]/60 text-[#F5F8FC] hover:bg-[#35D9FF]/30 font-mono text-xs font-bold disabled:opacity-45 transition-colors"
                     >
                       {busyAction === 'BLESS_VICTORY' ? 'Blessing...' : 'Bless Victory'}
                     </button>
@@ -739,7 +739,7 @@ export function OperatorXRayModal({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 {/* Chapter Warp */}
                 <div className="lg:col-span-6 chrono-glass-well rounded-xl p-4 space-y-2.5">
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#00F0FF] flex items-center gap-1.5">
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#35D9FF] flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5" />
                     <span>Live Sector Teleport (Instant SSE Sync)</span>
                   </div>
@@ -754,8 +754,8 @@ export function OperatorXRayModal({
                           onClick={() => runGodAction('TELEPORT_CHAPTER', { chapter: ch })}
                           className={`px-3 py-1.5 rounded-lg font-mono text-xs font-bold transition-all whitespace-nowrap disabled:opacity-50 ${
                             isCurrent
-                              ? 'bg-[#00F0FF] text-[#000000]'
-                              : 'bg-white/[0.04] border border-white/[0.12] text-[#D6E2F0] hover:border-[#00F0FF] hover:text-[#00F0FF]'
+                              ? 'bg-[#00F0FF] text-[#020408]'
+                              : 'bg-white/[0.04] border border-white/[0.12] text-[#F5F8FC] hover:border-[#00F0FF] hover:text-[#35D9FF]'
                           }`}
                         >
                           CH 0{ch}
@@ -767,7 +767,7 @@ export function OperatorXRayModal({
 
                 {/* Session, Account & God-Mode Tactical Macros */}
                 <div className="lg:col-span-6 chrono-glass-well rounded-xl p-4 space-y-2.5">
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF5C85] flex items-center gap-1.5">
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF2A5F] flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5" />
                     <span>Session, Account &amp; Run Overrides</span>
                   </div>
@@ -776,7 +776,7 @@ export function OperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => runGodAction('FORCE_SYNC')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 text-[#8BF7FF] hover:bg-[#00F0FF]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 text-[#35D9FF] hover:bg-[#35D9FF]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>SSE Sync</span>
@@ -786,7 +786,7 @@ export function OperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => runGodAction('FORCE_KICK')}
-                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/12 border border-[#FFB800]/55 text-[#FFD166] hover:bg-[#FFB800]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/12 border border-[#FFB800]/55 text-[#FFB800] hover:bg-[#FFB800]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                     >
                       <UserX className="w-3.5 h-3.5" />
                       <span>{busyAction === 'FORCE_KICK' ? 'Kicking...' : 'Force Kick'}</span>
@@ -798,8 +798,8 @@ export function OperatorXRayModal({
                       onClick={() => runGodAction('TOGGLE_ACTIVE', { isActive: !dossier.student.isActive })}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 ${
                         dossier.student.isActive
-                          ? 'bg-[#FF2A5F]/12 border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24'
-                          : 'bg-[#00FF9D]/14 border-[#00FF9D]/55 text-[#00FF9D] hover:bg-[#00FF9D]/24'
+                          ? 'bg-[#FF2A5F]/12 border-[#FF2A5F]/55 text-[#FF2A5F] hover:bg-[#FF2A5F]/24'
+                          : 'bg-[#00FF9D]/14 border-[#00FF9D]/55 text-[#00FF9D] hover:brightness-110/24'
                       }`}
                     >
                       {dossier.student.isActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -814,7 +814,7 @@ export function OperatorXRayModal({
                           setConfirmReset(true);
                           setConfirmFinish(false);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/55 text-[#FF2A5F] hover:bg-[#FF2A5F]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Wipe to Q01</span>
@@ -832,7 +832,7 @@ export function OperatorXRayModal({
                         <button
                           type="button"
                           onClick={() => setConfirmReset(false)}
-                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-slate-300"
+                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-[#F5F8FC]"
                         >
                           Cancel
                         </button>
@@ -843,8 +843,8 @@ export function OperatorXRayModal({
               </div>
 
               {/* Sexy God-Tier Tactical Macros Strip */}
-              <div className="chrono-glass-well rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border border-[#C4B5FD]/25">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#C4B5FD] flex items-center gap-1.5">
+              <div className="chrono-glass-well rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border border-[#00F0FF]/25">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#35D9FF] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Tactical Root Macros</span>
                 </div>
@@ -853,7 +853,7 @@ export function OperatorXRayModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => runGodAction('CLEAR_WRONG_ATTEMPTS')}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00FF9D] hover:text-[#00FF9D] text-xs font-mono font-bold text-[#DCE6F4] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00FF9D] hover:text-[#00FF9D] text-xs font-mono font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
                     <Eraser className="w-3.5 h-3.5 text-[#00FF9D]" />
                     <span>Clear Wrong Tries ({dossier.progress?.incorrectSubmissions ?? 0})</span>
@@ -863,9 +863,9 @@ export function OperatorXRayModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => runGodAction('UNLOCK_CUTSCENES')}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00F0FF] hover:text-[#00F0FF] text-xs font-mono font-bold text-[#DCE6F4] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00F0FF] hover:text-[#35D9FF] text-xs font-mono font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
-                    <Film className="w-3.5 h-3.5 text-[#00F0FF]" />
+                    <Film className="w-3.5 h-3.5 text-[#35D9FF]" />
                     <span>Unlock CS01–CS05</span>
                   </button>
 
@@ -877,9 +877,9 @@ export function OperatorXRayModal({
                         setConfirmFinish(true);
                         setConfirmReset(false);
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#C4B5FD]/14 border border-[#C4B5FD]/55 hover:bg-[#C4B5FD]/26 text-xs font-mono font-bold text-[#E6DCFF] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/55 hover:bg-[#35D9FF]/26 text-xs font-mono font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                     >
-                      <Award className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                      <Award className="w-3.5 h-3.5 text-[#35D9FF]" />
                       <span>Instant Valid Finish</span>
                     </button>
                   ) : (
@@ -888,14 +888,14 @@ export function OperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runGodAction('INSTANT_FINISH')}
-                        className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] text-xs font-mono font-bold whitespace-nowrap disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020408] text-xs font-mono font-bold whitespace-nowrap disabled:opacity-50"
                       >
                         {busyAction === 'INSTANT_FINISH' ? 'Finalizing...' : 'Confirm 100/100 Finish'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmFinish(false)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-slate-300"
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-[#F5F8FC]"
                       >
                         Cancel
                       </button>
@@ -907,11 +907,11 @@ export function OperatorXRayModal({
               {/* Direct Whisper to This Student */}
               <form onSubmit={handleWhisper} className="chrono-glass-well rounded-xl p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <Radio className="w-4 h-4 text-[#00F0FF] shrink-0" />
+                  <Radio className="w-4 h-4 text-[#35D9FF] shrink-0" />
                   <select
                     value={whisperSeverity}
                     onChange={(e) => setWhisperSeverity(e.target.value as 'INFO' | 'ALERT' | 'OVERRIDE' | 'ECHO_GLITCH')}
-                    className="px-2.5 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
+                    className="px-2.5 py-2 rounded-lg bg-[#020408] border border-white/[0.12] text-xs font-mono text-white"
                   >
                     <option value="INFO">INFO · BRIEFING</option>
                     <option value="ALERT">ALERT · PRIORITY</option>
@@ -923,7 +923,7 @@ export function OperatorXRayModal({
                     onChange={(e) => setWhisperText(e.target.value)}
                     maxLength={280}
                     placeholder={`Direct tactical transmission to ${dossier.student.competitionId}...`}
-                    className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00F0FF]"
+                    className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#020408] border border-white/[0.12] text-xs text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#00F0FF]"
                   />
                   <button
                     type="submit"
@@ -935,7 +935,7 @@ export function OperatorXRayModal({
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F829C] mr-1">Quick Presets:</span>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#B8C4D4] mr-1">Quick Presets:</span>
                   {[
                     { sev: 'INFO' as const, label: 'Invigilator Coming', text: 'Stay seated — an invigilator is walking over to assist your workstation.' },
                     { sev: 'ALERT' as const, label: 'Final 5 Min', text: 'Priority Notice: Focus on completing your remaining stations — final stretch!' },
@@ -949,7 +949,7 @@ export function OperatorXRayModal({
                         setWhisperSeverity(preset.sev);
                         setWhisperText(preset.text);
                       }}
-                      className="px-2 py-1 rounded bg-white/[0.04] border border-white/[0.09] hover:border-[#00F0FF]/60 hover:text-[#00F0FF] font-mono text-[10px] text-[#A8B8CE] transition-colors"
+                      className="px-2 py-1 rounded bg-white/[0.04] border border-white/[0.09] hover:border-[#00F0FF]/60 hover:text-[#35D9FF] font-mono text-[10px] text-[#B8C4D4] transition-colors"
                     >
                       {preset.label}
                     </button>
@@ -961,14 +961,14 @@ export function OperatorXRayModal({
               <div className="chrono-glass-well rounded-xl p-4 space-y-3.5 border border-[#00F0FF]/20">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5F8FC]">
                       100-Station Neural Matrix · Bulk Root Selector
                     </div>
-                    <div className="text-[11px] text-[#8FA4BE] mt-0.5">
+                    <div className="text-[11px] text-[#B8C4D4] mt-0.5">
                       Click to toggle cells · Hold <kbd className="chrono-kbd">Shift</kbd> + Click to select a range · Mark selected Correct, Incorrect, or Pending in 1 shot.
                     </div>
                   </div>
-                  <div className="flex items-center gap-3.5 text-[11px] font-mono text-[#9FB0C8]">
+                  <div className="flex items-center gap-3.5 text-[11px] font-mono text-[#B8C4D4]">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#00FF9D]" /> Correct ({dossier.progress?.correctChallenges ?? 0})
                     </span>
@@ -994,8 +994,8 @@ export function OperatorXRayModal({
                           onClick={() => toggleSectorSelection(ch)}
                           className={`px-2.5 py-1 rounded-md border font-mono text-[10px] font-bold transition-all ${
                             allIn
-                              ? 'bg-[#00F0FF] text-[#020509] border-[#00F0FF]'
-                              : 'bg-white/[0.04] border-white/[0.1] text-[#C8D6E8] hover:border-[#00F0FF]/70 hover:text-[#00F0FF]'
+                              ? 'bg-[#00F0FF] text-[#020408] border-[#00F0FF]'
+                              : 'bg-white/[0.04] border-white/[0.1] text-[#35D9FF] hover:border-[#00F0FF]/70 hover:text-[#35D9FF]'
                           }`}
                         >
                           S{ch} ({String((ch - 1) * 20 + 1).padStart(2, '0')}–{String(ch * 20).padStart(2, '0')})
@@ -1017,7 +1017,7 @@ export function OperatorXRayModal({
                         key={mode}
                         type="button"
                         onClick={() => selectByFilter(mode)}
-                        className="px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.09] hover:border-[#00F0FF]/60 hover:text-white font-mono text-[10px] text-[#9FB0C8] transition-colors"
+                        className="px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.09] hover:border-[#00F0FF]/60 hover:text-white font-mono text-[10px] text-[#B8C4D4] transition-colors"
                       >
                         {label}
                       </button>
@@ -1036,13 +1036,13 @@ export function OperatorXRayModal({
                         }
                       }}
                       placeholder="Range: 1-20, 45"
-                      className="w-32 px-2.5 py-1 rounded-md bg-[#03050A] border border-white/[0.12] font-mono text-[11px] text-white placeholder:text-[#556377] focus:outline-none focus:border-[#00F0FF]"
+                      className="w-32 px-2.5 py-1 rounded-md bg-[#020408] border border-white/[0.12] font-mono text-[11px] text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#00F0FF]"
                     />
                     <button
                       type="button"
                       onClick={applyRangeSpec}
                       disabled={!rangeSpec.trim()}
-                      className="px-2.5 py-1 rounded-md bg-[#00F0FF]/16 border border-[#00F0FF]/50 text-[#00F0FF] hover:bg-[#00F0FF] hover:text-[#020509] font-mono text-[10px] font-bold disabled:opacity-40 transition-colors"
+                      className="px-2.5 py-1 rounded-md bg-[#00F0FF]/16 border border-[#00F0FF]/50 text-[#35D9FF] hover:bg-[#35D9FF] hover:text-[#020408] font-mono text-[10px] font-bold disabled:opacity-40 transition-colors"
                     >
                       Select
                     </button>
@@ -1057,8 +1057,8 @@ export function OperatorXRayModal({
                       cell.status === 'CORRECT'
                         ? 'bg-[#00FF9D]/20 border-[#00FF9D]/65 text-[#00FF9D]'
                         : cell.status === 'INCORRECT'
-                          ? 'bg-[#FF2A5F]/22 border-[#FF2A5F]/75 text-[#FF7A9C]'
-                          : 'bg-white/[0.03] border-white/[0.1] text-[#6F7D92] hover:border-[#00F0FF]/70 hover:text-[#00F0FF]';
+                          ? 'bg-[#FF2A5F]/22 border-[#FF2A5F]/75 text-[#FF2A5F]'
+                          : 'bg-white/[0.03] border-white/[0.1] text-[#B8C4D4] hover:border-[#00F0FF]/70 hover:text-[#35D9FF]';
                     return (
                       <button
                         key={cell.id}
@@ -1067,13 +1067,13 @@ export function OperatorXRayModal({
                         title={`${cell.id}: ${cell.title} (${cell.status}) — Click to toggle, Shift+Click for range`}
                         className={`relative h-7 rounded border font-mono text-[10px] font-bold transition-all ${colorCls} ${
                           isSelected
-                            ? 'ring-2 ring-[#00F0FF] ring-offset-1 ring-offset-[#04070E] scale-105 z-10 brightness-125'
+                            ? 'ring-2 ring-[#00F0FF] ring-offset-1 ring-offset-[#020408] scale-105 z-10 brightness-125'
                             : ''
                         }`}
                       >
                         {cell.id.slice(1)}
                         {isSelected && (
-                          <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#00F0FF] shadow-[0_0_6px_#00F0FF]" />
+                          <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#00F0FF] " />
                         )}
                       </button>
                     );
@@ -1082,11 +1082,11 @@ export function OperatorXRayModal({
 
                 {/* Bulk / Single Action Bar */}
                 {selectedIds.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-[#00F0FF]/25 bg-[#040A14]/90 -mx-4 -mb-4 px-4 py-3.5 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-3 pt-3 border-t border-[#00F0FF]/25 bg-[#020408]/90 -mx-4 -mb-4 px-4 py-3.5 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       {singleSelectedStation ? (
                         <>
-                          <div className="font-mono text-xs text-[#00F0FF] font-bold">
+                          <div className="font-mono text-xs text-[#35D9FF] font-bold">
                             {singleSelectedStation.id} · CH0{singleSelectedStation.chapter} · {singleSelectedStation.category} ·{' '}
                             <span className="text-white">{singleSelectedStation.status}</span>
                           </div>
@@ -1094,10 +1094,10 @@ export function OperatorXRayModal({
                         </>
                       ) : (
                         <>
-                          <div className="font-mono text-xs text-[#00F0FF] font-bold uppercase tracking-wider">
+                          <div className="font-mono text-xs text-[#35D9FF] font-bold uppercase tracking-wider">
                             {selectedIds.length} STATIONS SELECTED FOR BULK OVERRIDE
                           </div>
-                          <div className="font-mono text-[11px] text-[#9FB0C8] truncate max-w-md">
+                          <div className="font-mono text-[11px] text-[#B8C4D4] truncate max-w-md">
                             {selectedIds.slice(0, 12).join(', ')}
                             {selectedIds.length > 12 ? ` … (+${selectedIds.length - 12} more)` : ''}
                           </div>
@@ -1110,7 +1110,7 @@ export function OperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runBulkStations('CORRECT')}
-                        className="px-3.5 py-2 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_18px_rgba(0,255,157,0.28)]"
+                        className="px-3.5 py-2 rounded-lg bg-[#00FF9D] text-[#020408] font-mono text-xs font-bold hover:brightness-110 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_22px_rgba(0,240,255,0.22)]"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>
@@ -1124,7 +1124,7 @@ export function OperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runBulkStations('INCORRECT')}
-                        className="px-3.5 py-2 rounded-lg bg-[#FF2A5F] text-[#FFFFFF] font-mono text-xs font-bold hover:bg-[#FF517D] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_18px_rgba(255,42,95,0.3)]"
+                        className="px-3.5 py-2 rounded-lg bg-[#FF2A5F] text-[#F5F8FC] font-mono text-xs font-bold hover:bg-[#FF2A5F] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_24px_rgba(255,42,95,0.3)]"
                       >
                         <XCircle className="w-3.5 h-3.5" />
                         <span>Mark Incorrect ({selectedIds.length})</span>
@@ -1134,7 +1134,7 @@ export function OperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runBulkStations('PENDING')}
-                        className="px-3 py-2 rounded-lg bg-white/[0.06] border border-white/[0.16] hover:border-[#00F0FF] text-[#DCE6F4] hover:text-[#00F0FF] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                        className="px-3 py-2 rounded-lg bg-white/[0.06] border border-white/[0.16] hover:border-[#00F0FF] text-[#F5F8FC] hover:text-[#35D9FF] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Reset Pending</span>
@@ -1143,7 +1143,7 @@ export function OperatorXRayModal({
                       <button
                         type="button"
                         onClick={() => setSelectedIds([])}
-                        className="p-2 rounded-lg text-[#8FA4BE] hover:text-white hover:bg-white/[0.08]"
+                        className="p-2 rounded-lg text-[#B8C4D4] hover:text-white hover:bg-white/[0.08]"
                         title="Clear selection"
                       >
                         <X className="w-4 h-4" />
@@ -1155,23 +1155,23 @@ export function OperatorXRayModal({
 
               {/* Recent Attempt Stream */}
               <div className="chrono-glass-well rounded-xl overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-white/[0.08] font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#9FB0C8]">
+                <div className="px-4 py-2.5 border-b border-white/[0.08] font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#B8C4D4]">
                   Recent Attempt Telemetry ({dossier.recentAttempts.length})
                 </div>
                 {dossier.recentAttempts.length === 0 ? (
-                  <div className="p-4 text-xs font-mono text-slate-500">No submissions recorded yet.</div>
+                  <div className="p-4 text-xs font-mono text-[#B8C4D4]">No submissions recorded yet.</div>
                 ) : (
                   <div className="divide-y divide-white/[0.05] max-h-48 overflow-y-auto">
                     {dossier.recentAttempts.map((a) => (
                       <div key={a.id} className="px-4 py-2 flex items-center justify-between gap-3 text-xs font-mono">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={a.isCorrect ? 'text-[#00FF9D] font-bold' : 'text-[#FF5C85] font-bold'}>
+                          <span className={a.isCorrect ? 'text-[#00FF9D] font-bold' : 'text-[#FF2A5F] font-bold'}>
                             {a.isCorrect ? 'PASS' : 'FAIL'}
                           </span>
-                          <span className="text-[#00F0FF]">{a.challengeId}</span>
-                          <span className="text-[#D0DCEB] truncate">{a.title}</span>
+                          <span className="text-[#35D9FF]">{a.challengeId}</span>
+                          <span className="text-[#35D9FF] truncate">{a.title}</span>
                         </div>
-                        <span className="text-[#6F7D92] shrink-0 tabular-nums">
+                        <span className="text-[#B8C4D4] shrink-0 tabular-nums">
                           {new Date(a.createdAt).toLocaleTimeString()}
                         </span>
                       </div>
@@ -1677,24 +1677,24 @@ export function GodModeCommandDeck({
       {/* Top Cluster Telemetry Ribbon */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
         <div className="chrono-glass rounded-xl p-4 relative overflow-hidden">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB] flex items-center justify-between">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4] flex items-center justify-between">
             <span>DB PING</span>
             <Activity className="w-3.5 h-3.5 text-[#00FF9D]" />
           </div>
           <div className="font-mono text-2xl font-bold text-[#00FF9D] tabular-nums mt-1.5">
             {telemetry ? `${telemetry.server.dbLatencyMs}ms` : '—'}
           </div>
-          <div className="font-mono text-[10px] text-[#6F7D92] mt-1">PostgreSQL Pool</div>
+          <div className="font-mono text-[10px] text-[#B8C4D4] mt-1">PostgreSQL Pool</div>
         </div>
 
         <div className="chrono-glass rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB] flex items-center justify-between">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4] flex items-center justify-between">
             <span>NODE HEAP</span>
-            <Cpu className="w-3.5 h-3.5 text-[#00F0FF]" />
+            <Cpu className="w-3.5 h-3.5 text-[#35D9FF]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#FFFFFF] tabular-nums mt-1.5">
+          <div className="font-mono text-2xl font-bold text-[#F5F8FC] tabular-nums mt-1.5">
             {telemetry ? `${telemetry.server.heapUsedMb}` : '—'}
-            <span className="text-xs text-[#6F7D92] ml-1">MB</span>
+            <span className="text-xs text-[#B8C4D4] ml-1">MB</span>
           </div>
           <div className="w-full h-1 bg-white/[0.08] rounded-full overflow-hidden mt-2">
             <div className="h-full bg-[#00F0FF]" style={{ width: `${heapPct}%` }} />
@@ -1702,47 +1702,47 @@ export function GodModeCommandDeck({
         </div>
 
         <div className="chrono-glass rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB] flex items-center justify-between">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4] flex items-center justify-between">
             <span>LIVE SSE</span>
             <Wifi className={`w-3.5 h-3.5 ${sseConnected ? 'text-[#00FF9D]' : 'text-[#FFB800]'}`} />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#00F0FF] tabular-nums mt-1.5">
+          <div className="font-mono text-2xl font-bold text-[#35D9FF] tabular-nums mt-1.5">
             {telemetry?.sockets.total ?? 0}
           </div>
-          <div className="font-mono text-[10px] text-[#6F7D92] mt-1 tabular-nums">
+          <div className="font-mono text-[10px] text-[#B8C4D4] mt-1 tabular-nums">
             {telemetry?.sockets.studentsConnected ?? 0} ops · {telemetry?.sockets.adminsConnected ?? 0} root
           </div>
         </div>
 
         <div className="chrono-glass rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB] flex items-center justify-between">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4] flex items-center justify-between">
             <span>ACCURACY</span>
-            <Sparkles className="w-3.5 h-3.5 text-[#C4B5FD]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#35D9FF]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#C4B5FD] tabular-nums mt-1.5">
+          <div className="font-mono text-2xl font-bold text-[#35D9FF] tabular-nums mt-1.5">
             {telemetry ? `${telemetry.facility.facilityAccuracyPct}%` : '—'}
           </div>
-          <div className="font-mono text-[10px] text-[#6F7D92] mt-1 tabular-nums">
+          <div className="font-mono text-[10px] text-[#B8C4D4] mt-1 tabular-nums">
             {telemetry?.facility.totalAttemptsSampled ?? 0} recent tries
           </div>
         </div>
 
         <div className="chrono-glass rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">UPTIME</div>
-          <div className="font-mono text-2xl font-bold text-[#FFFFFF] tabular-nums mt-1.5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">UPTIME</div>
+          <div className="font-mono text-2xl font-bold text-[#F5F8FC] tabular-nums mt-1.5">
             {telemetry ? formatUptime(telemetry.server.uptimeSec) : '00:00:00'}
           </div>
-          <div className="font-mono text-[10px] text-[#6F7D92] mt-1">
+          <div className="font-mono text-[10px] text-[#B8C4D4] mt-1">
             PID {telemetry?.server.pid ?? '—'} · {telemetry?.server.nodeVersion ?? ''}
           </div>
         </div>
 
         <div className="chrono-glass rounded-xl p-4">
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">ACTIVE OPS</div>
-          <div className="font-mono text-2xl font-bold text-[#FFD166] tabular-nums mt-1.5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">ACTIVE OPS</div>
+          <div className="font-mono text-2xl font-bold text-[#FFB800] tabular-nums mt-1.5">
             {telemetry?.facility.activeSessions ?? 0}
           </div>
-          <div className="font-mono text-[10px] text-[#6F7D92] mt-1 tabular-nums">
+          <div className="font-mono text-[10px] text-[#B8C4D4] mt-1 tabular-nums">
             {telemetry?.facility.runningBatches ?? 0} live batch(es)
           </div>
         </div>
@@ -1750,33 +1750,33 @@ export function GodModeCommandDeck({
 
       {/* Super Admin Proctoring Lockout & Strike Control Panel */}
       {proctorAlerts.length > 0 && (
-        <section className="rounded-2xl bg-[#120409] border border-[#FF2A5F]/65 p-5 space-y-3.5 shadow-[0_18px_50px_rgba(255,42,95,0.2)]">
+        <section className="rounded-2xl bg-[#020408] border border-[#FF2A5F]/65 p-5 space-y-3.5 shadow-[0_0_24px_rgba(255,42,95,0.3)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 flex items-center justify-center shrink-0">
-                <ShieldAlert className="w-4 h-4 text-[#FF5C85]" />
+                <ShieldAlert className="w-4 h-4 text-[#FF2A5F]" />
               </div>
               <div>
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FF85A1]">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#FF2A5F]">
                   ADMIN PROCTORING LOCKOUT CONTROL
                 </div>
-                <p className="text-xs text-[#E4ECF7] mt-0.5">
+                <p className="text-xs text-[#F5F8FC] mt-0.5">
                   Students who minimize, exit fullscreen, or switch/add tabs receive {PROCTOR_MAX_WARNINGS} warnings and lock on the 3rd violation. An Admin can unlock them below.
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-              <span className="px-2.5 py-1 rounded-md bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF85A1] font-bold">
+              <span className="px-2.5 py-1 rounded-md bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF2A5F] font-bold">
                 {proctorAlerts.filter((a) => a.proctorLocked).length} LOCKED
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-[#FFB800]/16 border border-[#FFB800]/50 text-[#FFD166] font-bold">
+              <span className="px-2.5 py-1 rounded-md bg-[#FFB800]/16 border border-[#FFB800]/50 text-[#FFB800] font-bold">
                 {proctorAlerts.filter((a) => !a.proctorLocked).length} WARNED
               </span>
               <button
                 type="button"
                 disabled={bulkProctorBusy}
                 onClick={() => void handleBulkClearAllProctor()}
-                className="px-3 py-1 rounded-md bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1 rounded-md bg-[#00FF9D] hover:brightness-110 text-[#020408] font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 cursor-pointer"
               >
                 <Unlock className="w-3.5 h-3.5" />
                 <span>
@@ -1794,19 +1794,19 @@ export function GodModeCommandDeck({
                 key={item.studentId}
                 className={`rounded-xl p-3.5 border flex items-center justify-between gap-3 ${
                   item.proctorLocked
-                    ? 'bg-[#1D060D] border-[#FF2A5F]/60'
-                    : 'bg-[#141005] border-[#FFB800]/45'
+                    ? 'bg-[#020408] border-[#FF2A5F]/60'
+                    : 'bg-[#020408] border-[#FFB800]/45'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-sm text-white truncate">{item.fullName}</span>
-                    <span className="font-mono text-xs text-[#00F0FF]">{item.competitionId}</span>
+                    <span className="font-mono text-xs text-[#35D9FF]">{item.competitionId}</span>
                     <span
                       className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${
                         item.proctorLocked
-                          ? 'bg-[#FF2A5F]/25 border-[#FF2A5F]/75 text-[#FFD5E0]'
-                          : 'bg-[#FFB800]/20 border-[#FFB800]/60 text-[#FFE599]'
+                          ? 'bg-[#FF2A5F]/25 border-[#FF2A5F]/75 text-[#F5F8FC]'
+                          : 'bg-[#FFB800]/20 border-[#FFB800]/60 text-[#FFB800]'
                       }`}
                     >
                       {item.proctorLocked
@@ -1814,7 +1814,7 @@ export function GodModeCommandDeck({
                         : `WARN ${item.proctorWarningsCount}/${PROCTOR_MAX_WARNINGS}`}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#C8D4E3] truncate mt-1">
+                  <div className="text-[11px] text-[#35D9FF] truncate mt-1">
                     {item.proctorLastViolation || 'Fullscreen / focus violation'}
                     {item.batchCode ? ` · ${item.batchCode}` : ''}
                   </div>
@@ -1825,7 +1825,7 @@ export function GodModeCommandDeck({
                     type="button"
                     disabled={unlockingProctorId === item.studentId}
                     onClick={() => onUnlockProctor && void onUnlockProctor(item.studentId)}
-                    className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020408] font-mono text-xs font-bold hover:brightness-110 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                   >
                     <Unlock className="w-3.5 h-3.5" />
                     <span>
@@ -1848,7 +1848,7 @@ export function GodModeCommandDeck({
         {/* Interactive Root CLI Terminal */}
         <section className="xl:col-span-7 chrono-glass rounded-2xl border border-[#00F0FF]/30 overflow-hidden flex flex-col">
           <div className="px-4 py-3 border-b border-white/[0.08] bg-[#020408]/95 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#00F0FF] tracking-[0.14em]">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#35D9FF] tracking-[0.14em]">
               <Terminal className="w-4 h-4" />
               <span>ROOT://CHRONOSPHERE_CLI</span>
             </div>
@@ -1859,7 +1859,7 @@ export function GodModeCommandDeck({
                   type="button"
                   disabled={cliBusy}
                   onClick={() => executeCli(macro)}
-                  className="px-2 py-1 rounded border font-mono text-[10px] transition-colors whitespace-nowrap bg-white/[0.04] border-white/[0.1] hover:border-[#00F0FF]/70 hover:text-[#00F0FF] text-[#B8C6D8]"
+                  className="px-2 py-1 rounded border font-mono text-[10px] transition-colors whitespace-nowrap bg-white/[0.04] border-white/[0.1] hover:border-[#00F0FF]/70 hover:text-[#35D9FF] text-[#35D9FF]"
                 >
                   {macro}
                 </button>
@@ -1869,28 +1869,28 @@ export function GodModeCommandDeck({
 
           <div
             ref={cliScrollRef}
-            className="p-4 bg-[#010306]/95 font-mono text-xs leading-relaxed h-80 overflow-y-auto space-y-1 select-text"
+            className="p-4 bg-[#020408]/95 font-mono text-xs leading-relaxed h-80 overflow-y-auto space-y-1 select-text"
           >
             {cliLines.map((line) => {
               const toneCls =
                 line.tone === 'cmd'
-                  ? 'text-[#00F0FF] font-bold pt-1.5'
+                  ? 'text-[#35D9FF] font-bold pt-1.5'
                   : line.tone === 'accent'
-                    ? 'text-[#C4B5FD] font-bold'
+                    ? 'text-[#35D9FF] font-bold'
                     : line.tone === 'ok'
                       ? 'text-[#00FF9D]'
                       : line.tone === 'warn'
-                        ? 'text-[#FFD166]'
+                        ? 'text-[#FFB800]'
                         : line.tone === 'err'
-                          ? 'text-[#FF5C85]'
-                          : 'text-[#C8D6E8]';
+                          ? 'text-[#FF2A5F]'
+                          : 'text-[#35D9FF]';
               return (
                 <div key={line.id} className={`whitespace-pre-wrap break-words ${toneCls}`}>
                   {line.text}
                 </div>
               );
             })}
-            {cliBusy && <div className="text-[#00F0FF] animate-pulse">Executing on root daemon...</div>}
+            {cliBusy && <div className="text-[#35D9FF] animate-pulse">Executing on root daemon...</div>}
           </div>
 
           <form
@@ -1912,14 +1912,14 @@ export function GodModeCommandDeck({
                   ? 'Try "whois 0001", "solve 0001 Q01-Q20", "incorrect 0001 CH2", "finish 0001", "alert ..."'
                   : 'Try "status", "scan online", "scan stuck", "hardest", "broadcast ...", "audit"'
               }
-              className="flex-1 bg-transparent font-mono text-xs text-[#FFFFFF] placeholder:text-[#556377] focus:outline-none"
+              className="flex-1 bg-transparent font-mono text-xs text-[#F5F8FC] placeholder:text-[#B8C4D4] focus:outline-none"
               autoComplete="off"
               spellCheck={false}
             />
             <button
               type="submit"
               disabled={cliBusy || !cliInput.trim()}
-              className="px-3 py-1.5 rounded-lg bg-[#00F0FF] text-[#000000] font-mono text-xs font-bold hover:bg-[#5CF6FF] disabled:opacity-40 whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-[#00F0FF] text-[#020408] font-mono text-xs font-bold hover:bg-[#35D9FF] disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               EXEC
             </button>
@@ -1929,7 +1929,7 @@ export function GodModeCommandDeck({
         {/* Live SSE Facility Wiretap */}
         <section className="xl:col-span-5 chrono-glass rounded-2xl border border-white/[0.1] overflow-hidden flex flex-col">
           <div className="px-4 py-3 border-b border-white/[0.08] bg-[#020408]/95 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#FFFFFF] tracking-[0.14em]">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#F5F8FC] tracking-[0.14em]">
               <Radio className={`w-4 h-4 ${sseConnected && !wiretapPaused ? 'text-[#00FF9D]' : 'text-[#FFB800]'}`} />
               <span>LIVE WIRETAP STREAM</span>
             </div>
@@ -1937,7 +1937,7 @@ export function GodModeCommandDeck({
               <button
                 type="button"
                 onClick={() => setWiretapPaused((v) => !v)}
-                className="px-2.5 py-1 rounded bg-white/[0.05] border border-white/[0.1] hover:border-[#00F0FF] font-mono text-[10px] text-[#D0DCEB] inline-flex items-center gap-1"
+                className="px-2.5 py-1 rounded bg-white/[0.05] border border-white/[0.1] hover:border-[#00F0FF] font-mono text-[10px] text-[#35D9FF] inline-flex items-center gap-1"
               >
                 {wiretapPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
                 {wiretapPaused ? 'Resume' : 'Pause'}
@@ -1945,7 +1945,7 @@ export function GodModeCommandDeck({
               <button
                 type="button"
                 onClick={() => setWiretap([])}
-                className="p-1.5 rounded bg-white/[0.05] border border-white/[0.1] hover:border-[#FF5C85] text-[#9FB0C8] hover:text-[#FF5C85]"
+                className="p-1.5 rounded bg-white/[0.05] border border-white/[0.1] hover:border-[#FF2A5F] text-[#B8C4D4] hover:text-[#FF2A5F]"
                 title="Clear feed"
               >
                 <Trash2 className="w-3 h-3" />
@@ -1953,9 +1953,9 @@ export function GodModeCommandDeck({
             </div>
           </div>
 
-          <div className="p-3 bg-[#010306]/90 h-[372px] overflow-y-auto space-y-1.5 font-mono text-[11px]">
+          <div className="p-3 bg-[#020408]/90 h-[372px] overflow-y-auto space-y-1.5 font-mono text-[11px]">
             {wiretap.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center text-[#5B697D] px-6 space-y-2">
+              <div className="h-full flex flex-col items-center justify-center text-center text-[#B8C4D4] px-6 space-y-2">
                 <Radio className="w-6 h-6 opacity-40" />
                 <div>Listening on facility SSE bus. Student logins, puzzle solves, broadcasts &amp; root overrides appear here live.</div>
               </div>
@@ -1967,11 +1967,11 @@ export function GodModeCommandDeck({
                     key={evt.id}
                     className="px-2.5 py-2 rounded-lg bg-white/[0.025] border border-white/[0.05] flex items-start gap-2.5"
                   >
-                    <span className="text-[#5B697D] shrink-0 tabular-nums">
+                    <span className="text-[#B8C4D4] shrink-0 tabular-nums">
                       {new Date(evt.ts).toLocaleTimeString([], { hour12: false })}
                     </span>
                     <span className={`font-bold shrink-0 w-16 ${info.color}`}>[{info.tag}]</span>
-                    <span className="text-[#D8E4F2] break-words min-w-0 flex-1">{info.summary}</span>
+                    <span className="text-[#F5F8FC] break-words min-w-0 flex-1">{info.summary}</span>
                   </div>
                 );
               })
@@ -1986,11 +1986,11 @@ export function GodModeCommandDeck({
         <section className={`${isSuperAdmin ? 'xl:col-span-7' : 'xl:col-span-12'} chrono-glass rounded-2xl border border-white/[0.1] p-5 space-y-4`}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#00F0FF] flex items-center gap-1.5">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#35D9FF] flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5" />
                 <span>GLOBAL BROADCAST UPLINK</span>
               </div>
-              <p className="text-xs text-[#8B97AB] mt-0.5">
+              <p className="text-xs text-[#B8C4D4] mt-0.5">
                 Push an instant live command banner + alert chime directly onto connected students&apos; screens.
               </p>
             </div>
@@ -2000,14 +2000,14 @@ export function GodModeCommandDeck({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Channel Severity */}
               <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8B97AB]">Channel Mode</div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8C4D4]">Channel Mode</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      ['INFO', 'COMMAND', 'border-[#00F0FF] bg-[#00F0FF]/15 text-[#00F0FF]'],
-                      ['ALERT', 'ALERT', 'border-[#FFB800] bg-[#FFB800]/15 text-[#FFD166]'],
+                      ['INFO', 'COMMAND', 'border-[#00F0FF] bg-[#00F0FF]/15 text-[#35D9FF]'],
+                      ['ALERT', 'ALERT', 'border-[#FFB800] bg-[#FFB800]/15 text-[#FFB800]'],
                       ['OVERRIDE', 'OVERRIDE', 'border-[#00FF9D] bg-[#00FF9D]/15 text-[#00FF9D]'],
-                      ['ECHO_GLITCH', 'ECHO GLITCH', 'border-[#FF2A5F] bg-[#FF2A5F]/18 text-[#FF5C85]'],
+                      ['ECHO_GLITCH', 'ECHO GLITCH', 'border-[#FF2A5F] bg-[#FF2A5F]/18 text-[#FF2A5F]'],
                     ] as const
                   ).map(([val, label, activeCls]) => (
                     <button
@@ -2017,7 +2017,7 @@ export function GodModeCommandDeck({
                       className={`px-2.5 py-2 rounded-lg border font-mono text-[11px] font-bold transition-all ${
                         bcastSeverity === val
                           ? activeCls
-                          : 'border-white/[0.08] bg-white/[0.02] text-[#8B97AB] hover:text-white'
+                          : 'border-white/[0.08] bg-white/[0.02] text-[#B8C4D4] hover:text-white'
                       }`}
                     >
                       {label}
@@ -2028,7 +2028,7 @@ export function GodModeCommandDeck({
 
               {/* Target Scope */}
               <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#8B97AB]">Target Scope</div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#B8C4D4]">Target Scope</div>
                 <div className="flex gap-1.5">
                   {(['ALL', 'BATCH', 'STUDENT'] as const).map((sc) => (
                     <button
@@ -2037,8 +2037,8 @@ export function GodModeCommandDeck({
                       onClick={() => setBcastScope(sc)}
                       className={`flex-1 py-2 rounded-lg border font-mono text-[11px] font-bold transition-all ${
                         bcastScope === sc
-                          ? 'border-[#00F0FF] bg-[#00F0FF]/15 text-[#00F0FF]'
-                          : 'border-white/[0.08] bg-white/[0.02] text-[#8B97AB] hover:text-white'
+                          ? 'border-[#00F0FF] bg-[#00F0FF]/15 text-[#35D9FF]'
+                          : 'border-white/[0.08] bg-white/[0.02] text-[#B8C4D4] hover:text-white'
                       }`}
                     >
                       {sc}
@@ -2050,7 +2050,7 @@ export function GodModeCommandDeck({
                     value={bcastBatchId}
                     onChange={(e) => setBcastBatchId(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
+                    className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-white/[0.12] text-xs font-mono text-white"
                   >
                     <option value="">Select Batch...</option>
                     {batches.map((b) => (
@@ -2065,7 +2065,7 @@ export function GodModeCommandDeck({
                     value={bcastStudentId}
                     onChange={(e) => setBcastStudentId(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
+                    className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-white/[0.12] text-xs font-mono text-white"
                   >
                     <option value="">Select Student...</option>
                     {students.map((s) => (
@@ -2084,7 +2084,7 @@ export function GodModeCommandDeck({
                 onChange={(e) => setBcastMessage(e.target.value)}
                 maxLength={280}
                 placeholder="Type live announcement (e.g. '10 minutes remaining — stabilize Sector 05!')"
-                className="flex-1 px-4 py-2.5 rounded-xl bg-[#03050A] border border-white/[0.12] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00F0FF]"
+                className="flex-1 px-4 py-2.5 rounded-xl bg-[#020408] border border-white/[0.12] text-sm text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#00F0FF]"
               />
               <button
                 type="submit"
@@ -2098,7 +2098,7 @@ export function GodModeCommandDeck({
 
             {/* 1-Click Broadcast Presets */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F829C] mr-1">Quick Templates:</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#B8C4D4] mr-1">Quick Templates:</span>
               {[
                 { sev: 'INFO' as const, label: 'Auto-Save Notice', msg: 'Reminder: All solved consoles auto-save in real time. Do not refresh your browser.' },
                 { sev: 'ALERT' as const, label: '10 Min Warning', msg: 'PRIORITY ALERT: 10 minutes remaining in this session. Finalize your current sector!' },
@@ -2112,7 +2112,7 @@ export function GodModeCommandDeck({
                     setBcastSeverity(p.sev);
                     setBcastMessage(p.msg);
                   }}
-                  className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.09] hover:border-[#00F0FF]/65 hover:text-[#00F0FF] font-mono text-[10px] text-[#B4C4D8] transition-colors"
+                  className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.09] hover:border-[#00F0FF]/65 hover:text-[#35D9FF] font-mono text-[10px] text-[#35D9FF] transition-colors"
                 >
                   {p.label}
                 </button>
@@ -2123,23 +2123,23 @@ export function GodModeCommandDeck({
             {(() => {
               const previewTheme =
                 bcastSeverity === 'ECHO_GLITCH'
-                  ? { label: 'ECHO SIGNAL INTRUSION', color: '#FF5C85', border: 'border-[#FF2A5F]/65', headBg: 'bg-[#FF2A5F]/14 hazard-stripe-crimson', Icon: ShieldAlert }
+                  ? { label: 'ECHO SIGNAL INTRUSION', color: "#FF2A5F", border: 'border-[#FF2A5F]/65', headBg: 'bg-[#FF2A5F]/14 hazard-stripe-crimson', Icon: ShieldAlert }
                   : bcastSeverity === 'ALERT'
-                    ? { label: 'PRIORITY FACILITY ALERT', color: '#FFD166', border: 'border-[#FFB800]/65', headBg: 'bg-[#FFB800]/14 hazard-stripe-amber', Icon: AlertTriangle }
+                    ? { label: 'PRIORITY FACILITY ALERT', color: "#FFB800", border: 'border-[#FFB800]/65', headBg: 'bg-[#FFB800]/14 hazard-stripe-amber', Icon: AlertTriangle }
                     : bcastSeverity === 'OVERRIDE'
-                      ? { label: 'COMMAND SYSTEM OVERRIDE', color: '#00FF9D', border: 'border-[#00FF9D]/60', headBg: 'bg-[#00FF9D]/10', Icon: Terminal }
-                      : { label: 'COMMAND BRIEFING', color: '#00F0FF', border: 'border-[#00F0FF]/60', headBg: 'bg-[#00F0FF]/10', Icon: Radio };
+                      ? { label: 'COMMAND SYSTEM OVERRIDE', color: "#00FF9D", border: 'border-[#00FF9D]/60', headBg: 'bg-[#00FF9D]/10', Icon: Terminal }
+                      : { label: 'COMMAND BRIEFING', color: "#00F0FF", border: 'border-[#00F0FF]/60', headBg: 'bg-[#00F0FF]/10', Icon: Radio };
               const PIcon = previewTheme.Icon;
               return (
-                <div className={`rounded-xl overflow-hidden border bg-[#03060D]/90 ${previewTheme.border}`}>
+                <div className={`rounded-xl overflow-hidden border bg-[#020408]/90 ${previewTheme.border}`}>
                   <div className={`px-3.5 py-1.5 flex items-center justify-between text-[10px] font-mono font-bold tracking-[0.18em] ${previewTheme.headBg}`} style={{ color: previewTheme.color }}>
                     <span className="flex items-center gap-1.5">
                       <PIcon className="w-3 h-3" />
                       PREVIEW // {previewTheme.label}
                     </span>
-                    <span className="text-[#8FA4BE]">SCOPE: {bcastScope}</span>
+                    <span className="text-[#B8C4D4]">SCOPE: {bcastScope}</span>
                   </div>
-                  <div className="px-3.5 py-2.5 text-xs text-[#E8F1FC] truncate">
+                  <div className="px-3.5 py-2.5 text-xs text-[#F5F8FC] truncate">
                     {bcastMessage.trim() || 'Type a message above to preview the live student HUD broadcast banner...'}
                   </div>
                 </div>
@@ -2152,41 +2152,41 @@ export function GodModeCommandDeck({
         {isSuperAdmin && (
           <section className="xl:col-span-5 chrono-glass rounded-2xl border border-white/[0.1] p-5 space-y-3.5">
             <div>
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C4B5FD] flex items-center gap-1.5">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#35D9FF] flex items-center gap-1.5">
                 <Crosshair className="w-3.5 h-3.5" />
                 <span>OPERATOR X-RAY TARGETING</span>
               </div>
-              <p className="text-xs text-[#8B97AB] mt-0.5">
+              <p className="text-xs text-[#B8C4D4] mt-0.5">
                 Inspect any student&apos;s 100-station matrix, teleport sectors, force-solve, or disconnect live.
               </p>
             </div>
 
             <div className="relative">
-              <Search className="w-4 h-4 text-[#00F0FF] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#35D9FF] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={xraySearch}
                 onChange={(e) => setXraySearch(e.target.value)}
                 placeholder="Search student name or Competition ID..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#03050A] border border-white/[0.12] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00F0FF]"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#020408] border border-white/[0.12] text-xs text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#00F0FF]"
               />
             </div>
 
             <div className="divide-y divide-white/[0.06] max-h-48 overflow-y-auto">
               {xrayMatches.length === 0 ? (
-                <div className="py-6 text-center text-xs font-mono text-slate-500">No matching operators.</div>
+                <div className="py-6 text-center text-xs font-mono text-[#B8C4D4]">No matching operators.</div>
               ) : (
                 xrayMatches.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-white truncate">{st.fullName}</div>
-                      <div className="font-mono text-[11px] text-[#8B97AB]">
-                        <span className="text-[#00F0FF]">{st.competitionId}</span> · {st.className}-{st.section}
+                      <div className="font-mono text-[11px] text-[#B8C4D4]">
+                        <span className="text-[#35D9FF]">{st.competitionId}</span> · {st.className}-{st.section}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => onInspectStudent(st.id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#C4B5FD]/14 border border-[#C4B5FD]/45 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 font-mono text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/45 text-[#F5F8FC] hover:bg-[#35D9FF]/25 font-mono text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <Crosshair className="w-3 h-3" />
                       <span>X-Ray</span>
@@ -2200,15 +2200,15 @@ export function GodModeCommandDeck({
       </div>
 
       {/* Row 3B: MASS-OPS BATCH TACTICAL DECK (SUPER_ADMIN) + 100-QUESTION PDF GENERATOR */}
-      <section className="chrono-glass rounded-2xl border border-[#C4B5FD]/28 p-5">
+      <section className="chrono-glass rounded-2xl border border-[#00F0FF]/28 p-5">
         {isSuperAdmin && (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-0.5">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#C4B5FD] flex items-center gap-1.5">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#35D9FF] flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
               <span>MASS-OPS BATCH TACTICAL COMMAND</span>
             </div>
-            <p className="text-xs text-[#8B97AB]">
+            <p className="text-xs text-[#B8C4D4]">
               Execute instant facility-wide recovery, live SSE sync pulses, emergency kicks, or sector warps across an entire batch.
             </p>
           </div>
@@ -2221,7 +2221,7 @@ export function GodModeCommandDeck({
                 setConfirmMassKick(false);
               }}
               aria-label="Select target batch for mass operations"
-              className="px-3 py-2 rounded-xl bg-[#03050A] border border-white/[0.14] text-xs font-mono text-white"
+              className="px-3 py-2 rounded-xl bg-[#020408] border border-white/[0.14] text-xs font-mono text-white"
             >
               {batches.length === 0 && <option value="">No batches</option>}
               {batches.map((b) => (
@@ -2235,7 +2235,7 @@ export function GodModeCommandDeck({
               type="button"
               disabled={massBusy !== null || !massBatchId}
               onClick={() => runBatchMassOp('RECOVER_ALL')}
-              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#35D9FF] hover:bg-[#35D9FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
             >
               <Unlock className="w-3.5 h-3.5" />
               <span>{massBusy === 'RECOVER_ALL' ? 'Unlocking...' : 'Recover All Locks'}</span>
@@ -2245,21 +2245,21 @@ export function GodModeCommandDeck({
               type="button"
               disabled={massBusy !== null || !massBatchId}
               onClick={() => runBatchMassOp('SYNC_ALL')}
-              className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/12 border border-[#00FF9D]/50 text-[#00FF9D] hover:bg-[#00FF9D]/22 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/12 border border-[#00FF9D]/50 text-[#00FF9D] hover:brightness-110/22 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${massBusy === 'SYNC_ALL' ? 'animate-spin' : ''}`} />
               <span>Force Sync All</span>
             </button>
 
-            <div className="flex items-center gap-1 bg-[#03050A] border border-white/[0.1] rounded-xl px-2 py-1">
-              <span className="font-mono text-[10px] text-[#8B97AB] px-1">WARP ALL:</span>
+            <div className="flex items-center gap-1 bg-[#020408] border border-white/[0.1] rounded-xl px-2 py-1">
+              <span className="font-mono text-[10px] text-[#B8C4D4] px-1">WARP ALL:</span>
               {[1, 2, 3, 4, 5].map((ch) => (
                 <button
                   key={ch}
                   type="button"
                   disabled={massBusy !== null || !massBatchId}
                   onClick={() => runBatchMassOp('TELEPORT_ALL', ch)}
-                  className="px-2 py-1 rounded-md bg-white/[0.04] hover:bg-[#C4B5FD] hover:text-[#020509] font-mono text-[10px] font-bold text-[#DCE6F4] disabled:opacity-40 transition-colors"
+                  className="px-2 py-1 rounded-md bg-white/[0.04] hover:bg-[#00F0FF] hover:text-[#020408] font-mono text-[10px] font-bold text-[#F5F8FC] disabled:opacity-40 transition-colors"
                 >
                   S{ch}
                 </button>
@@ -2271,7 +2271,7 @@ export function GodModeCommandDeck({
                 type="button"
                 disabled={massBusy !== null || !massBatchId}
                 onClick={() => void runBatchBless()}
-                className="px-3.5 py-2 rounded-xl bg-[#FFD166]/16 border border-[#FFD166]/60 text-[#FFE599] hover:bg-[#FFD166]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-[#FFB800]/16 border border-[#FFB800]/60 text-[#FFB800] hover:bg-[#FFB800]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{massBusy === 'BLESS_BATCH' ? 'Blessing...' : 'Bless Batch'}</span>
@@ -2283,7 +2283,7 @@ export function GodModeCommandDeck({
                 type="button"
                 disabled={massBusy !== null || !massBatchId}
                 onClick={() => setConfirmMassKick(true)}
-                className="px-3.5 py-2 rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/26 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 text-[#FF2A5F] hover:bg-[#FF2A5F]/26 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
               >
                 <UserX className="w-3.5 h-3.5" />
                 <span>Kick All Live</span>
@@ -2301,7 +2301,7 @@ export function GodModeCommandDeck({
                 <button
                   type="button"
                   onClick={() => setConfirmMassKick(false)}
-                  className="px-2.5 py-2 rounded-xl bg-white/[0.08] font-mono text-xs text-slate-300"
+                  className="px-2.5 py-2 rounded-xl bg-white/[0.08] font-mono text-xs text-[#F5F8FC]"
                 >
                   Cancel
                 </button>
@@ -2315,13 +2315,13 @@ export function GodModeCommandDeck({
         <div className={`${isSuperAdmin ? 'mt-4 pt-4 border-t border-white/[0.08]' : ''} flex flex-wrap items-center justify-between gap-3`}>
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/40 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4 text-[#00F0FF]" />
+              <FileText className="w-4 h-4 text-[#35D9FF]" />
             </div>
             <div>
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5F8FC]">
                 5-SET WHOLE-PAGE ILLUSTRATED PDF GENERATOR (500 QUESTIONS)
               </div>
-              <div className="text-xs text-[#8B97AB]">
+              <div className="text-xs text-[#B8C4D4]">
                 1 whole A4 page per question with full Station Console Image, written text, and visual + text Master Answer Key (Set 1–5 or All 500 Questions).
               </div>
             </div>
@@ -2332,7 +2332,7 @@ export function GodModeCommandDeck({
               value={pdfSetChoice}
               onChange={(e) => setPdfSetChoice(e.target.value as '1' | '2' | '3' | '4' | '5' | 'all')}
               aria-label="Select question set for PDF export"
-              className="px-3 py-2 rounded-xl bg-[#03050A] border border-white/[0.16] text-xs font-mono text-white"
+              className="px-3 py-2 rounded-xl bg-[#020408] border border-white/[0.16] text-xs font-mono text-white"
             >
               <option value="1">Set 1 (100 Q)</option>
               <option value="2">Set 2 (100 Q)</option>
@@ -2346,7 +2346,7 @@ export function GodModeCommandDeck({
               type="button"
               disabled={pdfBusy !== null}
               onClick={() => handleDownloadQuestionsPdf(false)}
-              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#35D9FF] hover:bg-[#35D9FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{pdfBusy === 'BOOKLET' ? 'Generating PDF...' : 'Questions Only PDF'}</span>
@@ -2356,7 +2356,7 @@ export function GodModeCommandDeck({
               type="button"
               disabled={pdfBusy !== null}
               onClick={() => handleDownloadQuestionsPdf(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#00FF9D] hover:bg-[#00FF9D]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#00FF9D]/14 border border-[#00FF9D]/55 text-[#00FF9D] hover:brightness-110/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>
@@ -2373,14 +2373,14 @@ export function GodModeCommandDeck({
         {/* 20-Question Mock Round 2 PDF Generator (All Authenticated Admins) */}
         <div className="mt-4 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#F59E0B]/14 border border-[#F59E0B]/50 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4 text-[#FCD34D]" />
+            <div className="w-8 h-8 rounded-lg bg-[#FFB800]/14 border border-[#FFB800]/50 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4 text-[#FFB800]" />
             </div>
             <div>
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FCD34D]">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFB800]">
                 MOCK ARENA — 20Q + 3 MINI-GAMES ILLUSTRATED PDF (WITH IMAGES)
               </div>
-              <div className="text-xs text-[#8B97AB]">
+              <div className="text-xs text-[#B8C4D4]">
                 Export all 20 Mock Arena questions (M01–M20) plus all 3 Gate-Breaker mini-games with chamber images, visual game screens, and full answer keys.
               </div>
             </div>
@@ -2391,7 +2391,7 @@ export function GodModeCommandDeck({
               type="button"
               disabled={pdfBusy !== null}
               onClick={() => handleDownloadMockQuestionsPdf(false)}
-              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#8BF7FF] hover:bg-[#00F0FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#00F0FF]/14 border border-[#00F0FF]/55 text-[#35D9FF] hover:bg-[#35D9FF]/25 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{pdfBusy === 'MOCK_BOOKLET' ? 'Generating Mock PDF...' : 'Mock 20Q + Mini-Games Booklet PDF'}</span>
@@ -2401,7 +2401,7 @@ export function GodModeCommandDeck({
               type="button"
               disabled={pdfBusy !== null}
               onClick={() => handleDownloadMockQuestionsPdf(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#F59E0B]/16 border border-[#F59E0B]/60 text-[#FCD34D] hover:bg-[#F59E0B]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#FFB800]/16 border border-[#FFB800]/60 text-[#FFB800] hover:bg-[#FFB800]/28 font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{pdfBusy === 'MOCK_KEY' ? 'Generating Mock Key...' : 'Mock 20Q + Mini-Games Master Key PDF'}</span>
@@ -2415,12 +2415,12 @@ export function GodModeCommandDeck({
         {/* Attempt Velocity Sparkline */}
         <section className="chrono-glass rounded-2xl border border-white/[0.1] p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#00F0FF]">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#35D9FF]">
               SUBMISSION VELOCITY (60M)
             </div>
-            <div className="flex items-center gap-3 font-mono text-[10px] text-[#8B97AB]">
+            <div className="flex items-center gap-3 font-mono text-[10px] text-[#B8C4D4]">
               <span className="text-[#00FF9D]">PASS</span>
-              <span className="text-[#FF5C85]">FAIL</span>
+              <span className="text-[#FF2A5F]">FAIL</span>
             </div>
           </div>
 
@@ -2448,7 +2448,7 @@ export function GodModeCommandDeck({
                     )}
                     {b.total === 0 && <div className="w-full h-0.5 bg-white/[0.08]" />}
                   </div>
-                  <span className="font-mono text-[9px] text-[#6F7D92]">{b.label}</span>
+                  <span className="font-mono text-[9px] text-[#B8C4D4]">{b.label}</span>
                 </div>
               );
             })}
@@ -2466,10 +2466,10 @@ export function GodModeCommandDeck({
               return (
                 <div key={sec.chapter} className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-[#E6EEF8] truncate">
-                      <strong className="text-[#00F0FF]">S0{sec.chapter}</strong> · {sec.name}
+                    <span className="text-[#F5F8FC] truncate">
+                      <strong className="text-[#35D9FF]">S0{sec.chapter}</strong> · {sec.name}
                     </span>
-                    <span className="text-[#9FB0C8] shrink-0 tabular-nums">
+                    <span className="text-[#B8C4D4] shrink-0 tabular-nums">
                       {sec.operators} ops · avg {sec.avgSolved}/100
                     </span>
                   </div>
@@ -2487,13 +2487,13 @@ export function GodModeCommandDeck({
 
         {/* Hardest Bottleneck Stations Radar */}
         <section className="chrono-glass rounded-2xl border border-white/[0.1] p-5 space-y-3.5">
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF5C85] flex items-center gap-1.5">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF2A5F] flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5" />
             <span>BOTTLENECK STATIONS RADAR</span>
           </div>
 
           {!telemetry?.hardestStations.length ? (
-            <div className="py-10 text-center text-xs font-mono text-[#6F7D92]">
+            <div className="py-10 text-center text-xs font-mono text-[#B8C4D4]">
               No station friction data yet.
             </div>
           ) : (
@@ -2505,16 +2505,16 @@ export function GodModeCommandDeck({
                 >
                   <div className="min-w-0">
                     <div className="font-mono text-xs font-bold text-white truncate">
-                      <span className="text-[#00F0FF] mr-1.5">{st.challengeId}</span>
+                      <span className="text-[#35D9FF] mr-1.5">{st.challengeId}</span>
                       {st.title}
                     </div>
-                    <div className="font-mono text-[10px] text-[#8B97AB] tabular-nums">
+                    <div className="font-mono text-[10px] text-[#B8C4D4] tabular-nums">
                       CH0{st.chapter} · {st.fail} fails / {st.pass} pass
                     </div>
                   </div>
                   <span
                     className={`font-mono text-xs font-bold tabular-nums shrink-0 ${
-                      st.failRatePct >= 60 ? 'text-[#FF5C85]' : st.failRatePct >= 35 ? 'text-[#FFD166]' : 'text-[#00FF9D]'
+                      st.failRatePct >= 60 ? 'text-[#FF2A5F]' : st.failRatePct >= 35 ? 'text-[#FFB800]' : 'text-[#00FF9D]'
                     }`}
                   >
                     {st.failRatePct}%

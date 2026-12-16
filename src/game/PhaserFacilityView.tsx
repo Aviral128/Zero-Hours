@@ -37,7 +37,7 @@ export function PhaserFacilityView({ dynamicState, callbacks }: Props) {
       parent: containerRef.current,
       width: containerRef.current.clientWidth || 1280,
       height: containerRef.current.clientHeight || 720,
-      backgroundColor: '#050914',
+      backgroundColor: '#020408',
       banner: false,
       scale: {
         mode: Phaser.Scale.RESIZE,
@@ -67,7 +67,7 @@ export function PhaserFacilityView({ dynamicState, callbacks }: Props) {
   return (
     <div
       ref={containerRef}
-      className="w-full h-full relative overflow-hidden bg-[#050914] select-none"
+      className="w-full h-full relative overflow-hidden bg-[#020408] select-none"
       aria-label="Chronosphere 2.5D Facility Viewport"
     />
   );

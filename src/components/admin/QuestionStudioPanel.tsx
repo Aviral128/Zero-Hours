@@ -637,15 +637,15 @@ export function QuestionStudioPanel({
   return (
     <div className="space-y-6">
       {/* Header & Global Studio Controls */}
-      <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-5 h-5 text-[#00F0FF]" />
-            <h2 className="font-display text-lg font-bold text-[#FFFFFF]">
+            <Sparkles className="w-5 h-5 text-[#35D9FF]" />
+            <h2 className="font-display text-lg font-bold text-[#F5F8FC]">
               Question Studio &amp; Automation Engine
             </h2>
           </div>
-          <p className="text-xs text-[#8B97AB] mt-1">
+          <p className="text-xs text-[#B8C4D4] mt-1">
             Import question sets from PDF or CSV, auto-generate verified STEM &amp; logic stations, and publish directly to the live 100-question facility and Admin Answer Key PDF.
           </p>
         </div>
@@ -659,9 +659,9 @@ export function QuestionStudioPanel({
                 'chronosphere-question-import-template.csv',
               )
             }
-            className="px-3 py-2 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-[#00F0FF] text-xs font-medium text-[#E2E8F0] flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-medium text-[#F5F8FC] flex items-center gap-1.5 transition-colors"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#00F0FF]" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#35D9FF]" />
             CSV Template
           </button>
           <button
@@ -672,7 +672,7 @@ export function QuestionStudioPanel({
                 'chronosphere-live-100-questions.csv',
               )
             }
-            className="px-3 py-2 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-[#00FF9D] text-xs font-medium text-[#E2E8F0] flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00FF9D] text-xs font-medium text-[#F5F8FC] flex items-center gap-1.5 transition-colors"
           >
             <Download className="w-3.5 h-3.5 text-[#00FF9D]" />
             Export Live CSV
@@ -680,7 +680,7 @@ export function QuestionStudioPanel({
           <button
             type="button"
             onClick={() => void loadBank()}
-            className="px-3 py-2 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-slate-500 text-xs font-medium text-slate-300 flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#B8C4D4] text-xs font-medium text-[#F5F8FC] flex items-center gap-1.5 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${bankLoading ? 'animate-spin' : ''}`} />
             Refresh
@@ -690,14 +690,14 @@ export function QuestionStudioPanel({
 
       {/* KPI Strip + Sub-Tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 p-1 bg-[#06070A] border border-[#1E2430] rounded-xl">
+        <div className="inline-flex items-center gap-1 p-1 bg-[#020408] border border-[#212B3B] rounded-xl">
           <button
             type="button"
             onClick={() => setSubTab('IMPORT')}
             className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors ${
               subTab === 'IMPORT'
-                ? 'bg-[#00F0FF] text-[#000000]'
-                : 'text-[#9BA8BC] hover:text-[#FFFFFF]'
+                ? 'bg-[#00F0FF] text-[#020408]'
+                : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
@@ -708,8 +708,8 @@ export function QuestionStudioPanel({
             onClick={() => setSubTab('AUTOMATE')}
             className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors ${
               subTab === 'AUTOMATE'
-                ? 'bg-[#00F0FF] text-[#000000]'
-                : 'text-[#9BA8BC] hover:text-[#FFFFFF]'
+                ? 'bg-[#00F0FF] text-[#020408]'
+                : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
             }`}
           >
             <Wand2 className="w-3.5 h-3.5" />
@@ -720,8 +720,8 @@ export function QuestionStudioPanel({
             onClick={() => setSubTab('BANK')}
             className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors ${
               subTab === 'BANK'
-                ? 'bg-[#00F0FF] text-[#000000]'
-                : 'text-[#9BA8BC] hover:text-[#FFFFFF]'
+                ? 'bg-[#00F0FF] text-[#020408]'
+                : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
@@ -730,8 +730,8 @@ export function QuestionStudioPanel({
               <span
                 className={`px-1.5 py-0.5 rounded font-mono text-[10px] ${
                   subTab === 'BANK'
-                    ? 'bg-[#000000]/20 text-[#000000]'
-                    : 'bg-[#00F0FF]/15 text-[#00F0FF]'
+                    ? 'bg-[#020408]/20 text-[#020408]'
+                    : 'bg-[#00F0FF]/15 text-[#35D9FF]'
                 }`}
               >
                 {customCount} Custom
@@ -741,13 +741,13 @@ export function QuestionStudioPanel({
         </div>
 
         <div className="flex items-center gap-4 text-xs font-mono">
-          <div className="px-3 py-1.5 rounded-lg bg-[#06070A] border border-[#1E2430] text-slate-300">
-            LIVE BANK: <span className="text-[#FFFFFF] font-semibold">{bank.length || 100}</span>
+          <div className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-[#F5F8FC]">
+            LIVE BANK: <span className="text-[#F5F8FC] font-semibold">{bank.length || 100}</span>
           </div>
-          <div className="px-3 py-1.5 rounded-lg bg-[#06070A] border border-[#1E2430] text-slate-300">
-            CUSTOM: <span className="text-[#00F0FF] font-semibold">{customCount}</span>
+          <div className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-[#F5F8FC]">
+            CUSTOM: <span className="text-[#35D9FF] font-semibold">{customCount}</span>
           </div>
-          <div className="px-3 py-1.5 rounded-lg bg-[#06070A] border border-[#1E2430] text-slate-300">
+          <div className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-[#F5F8FC]">
             STAGED: <span className="text-[#00FF9D] font-semibold">{stagedDrafts.length}</span>
           </div>
         </div>
@@ -758,29 +758,29 @@ export function QuestionStudioPanel({
        * ================================================================= */}
       {subTab === 'IMPORT' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 bg-[#06070A] border border-[#1E2430] rounded-xl p-5 space-y-5">
+          <div className="lg:col-span-2 bg-[#020408] border border-[#212B3B] rounded-xl p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="font-display text-base font-semibold text-[#FFFFFF]">
+                <h3 className="font-display text-base font-semibold text-[#F5F8FC]">
                   Upload PDF or CSV Question Sheet
                 </h3>
-                <p className="text-xs text-[#8B97AB] mt-0.5">
+                <p className="text-xs text-[#B8C4D4] mt-0.5">
                   Automatically extracts numbered questions, A–D choices, inline answers, and trailing Answer Keys into an editable staging preview.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPasteCsv((v) => !v)}
-                className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-[#00F0FF] text-xs font-medium text-slate-200 transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-medium text-[#F5F8FC] transition-colors"
               >
                 {showPasteCsv ? 'Hide Raw CSV Paste' : 'Paste Raw CSV'}
               </button>
             </div>
 
             {/* Slot Target Controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg bg-[#0B0D12] border border-[#1E2430]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg bg-[#020408] border border-[#212B3B]">
               <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-[#8B97AB] mb-2">
+                <label className="block text-[11px] font-mono uppercase tracking-wider text-[#B8C4D4] mb-2">
                   Start Target Slot
                 </label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
@@ -791,8 +791,8 @@ export function QuestionStudioPanel({
                       onClick={() => setImportStartSlot(p.slot)}
                       className={`px-2 py-1 rounded text-[11px] font-mono border transition-colors ${
                         importStartSlot === p.slot
-                          ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                          : 'bg-[#000000] border-[#232A38] text-slate-400 hover:text-white'
+                          ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                          : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4] hover:text-white'
                       }`}
                     >
                       {p.label}
@@ -802,7 +802,7 @@ export function QuestionStudioPanel({
                 <select
                   value={importStartSlot}
                   onChange={(e) => setImportStartSlot(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm font-mono text-[#FFFFFF]"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm font-mono text-[#F5F8FC]"
                 >
                   {ALL_SLOTS.slice(0, 99).map((s) => (
                     <option key={s} value={s}>
@@ -813,11 +813,11 @@ export function QuestionStudioPanel({
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase tracking-wider text-[#8B97AB] mb-2">
+                <label className="block text-[11px] font-mono uppercase tracking-wider text-[#B8C4D4] mb-2">
                   Slot Assignment Mode
                 </label>
                 <div className="space-y-2">
-                  <label className="flex items-start gap-2.5 p-2 rounded-md bg-[#000000] border border-[#232A38] cursor-pointer">
+                  <label className="flex items-start gap-2.5 p-2 rounded-md bg-[#020408] border border-[#212B3B] cursor-pointer">
                     <input
                       type="radio"
                       name="importMode"
@@ -827,12 +827,12 @@ export function QuestionStudioPanel({
                     />
                     <div>
                       <div className="text-xs font-semibold text-white">Sequential from {importStartSlot}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-[#B8C4D4]">
                         Best for PDFs or new packs — fills {importStartSlot}, next slot, etc. (keeps Q100 Final Protocol safe).
                       </div>
                     </div>
                   </label>
-                  <label className="flex items-start gap-2.5 p-2 rounded-md bg-[#000000] border border-[#232A38] cursor-pointer">
+                  <label className="flex items-start gap-2.5 p-2 rounded-md bg-[#020408] border border-[#212B3B] cursor-pointer">
                     <input
                       type="radio"
                       name="importMode"
@@ -842,8 +842,8 @@ export function QuestionStudioPanel({
                     />
                     <div>
                       <div className="text-xs font-semibold text-white">Use Slot IDs from File</div>
-                      <div className="text-[11px] text-slate-400">
-                        Uses the <code className="text-[#00F0FF]">slot</code> column in CSV or <code className="text-[#00F0FF]">Q01</code> headers in PDF.
+                      <div className="text-[11px] text-[#B8C4D4]">
+                        Uses the <code className="text-[#35D9FF]">slot</code> column in CSV or <code className="text-[#35D9FF]">Q01</code> headers in PDF.
                       </div>
                     </div>
                   </label>
@@ -863,7 +863,7 @@ export function QuestionStudioPanel({
               className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
                 dragOver
                   ? 'border-[#00F0FF] bg-[#00F0FF]/10'
-                  : 'border-[#263042] bg-[#000000]/70 hover:border-[#00F0FF]/60 hover:bg-[#0B0D12]'
+                  : 'border-[#212B3B] bg-[#020408]/70 hover:border-[#00F0FF]/60 hover:bg-[#020408]'
               }`}
             >
               <input
@@ -878,25 +878,25 @@ export function QuestionStudioPanel({
               />
               <div className="flex items-center justify-center gap-3 mb-3">
                 <div className="w-11 h-11 rounded-lg bg-[#00F0FF]/10 border border-[#00F0FF]/30 flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-[#00F0FF]" />
+                  <FileText className="w-5 h-5 text-[#35D9FF]" />
                 </div>
                 <div className="w-11 h-11 rounded-lg bg-[#00FF9D]/10 border border-[#00FF9D]/30 flex items-center justify-center">
                   <FileSpreadsheet className="w-5 h-5 text-[#00FF9D]" />
                 </div>
               </div>
-              <div className="font-display text-sm font-semibold text-[#FFFFFF]">
+              <div className="font-display text-sm font-semibold text-[#F5F8FC]">
                 {importBusy
                   ? 'Extracting & parsing questions on server...'
                   : 'Drop a .PDF or .CSV file here, or click to browse'}
               </div>
-              <p className="text-xs text-[#8B97AB] mt-1">
+              <p className="text-xs text-[#B8C4D4] mt-1">
                 Supports multi-page text PDFs (up to 10 MB) and RFC-4180 CSV sheets (up to 2 MB). Nothing goes live until you click Publish.
               </p>
             </div>
 
             {/* Optional Paste Raw CSV */}
             {showPasteCsv && (
-              <div className="space-y-2.5 p-4 rounded-lg bg-[#0B0D12] border border-[#00F0FF]/30">
+              <div className="space-y-2.5 p-4 rounded-lg bg-[#020408] border border-[#00F0FF]/30">
                 <label className="block text-xs font-semibold text-white">
                   Paste CSV Content (with header row)
                 </label>
@@ -905,13 +905,13 @@ export function QuestionStudioPanel({
                   value={pastedCsv}
                   onChange={(e) => setPastedCsv(e.target.value)}
                   placeholder="slot,title,category,difficulty,instructions,options,correct_answer&#10;Q01,Bus Voltage Audit,PHYSICS,MEDIUM,Calculate power in watts for 12V and 4A.,,48"
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-xs text-slate-200 focus:outline-none focus:border-[#00F0FF]"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-xs text-[#F5F8FC] focus:outline-none focus:border-[#00F0FF]"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowPasteCsv(false)}
-                    className="px-3 py-1.5 rounded-md bg-[#000000] border border-[#232A38] text-xs text-slate-300"
+                    className="px-3 py-1.5 rounded-md bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC]"
                   >
                     Cancel
                   </button>
@@ -919,7 +919,7 @@ export function QuestionStudioPanel({
                     type="button"
                     disabled={importBusy}
                     onClick={() => void handleParsePastedCsv()}
-                    className="px-4 py-1.5 rounded-md bg-[#00F0FF] text-[#000000] text-xs font-semibold hover:bg-[#5ce2ff] disabled:opacity-50"
+                    className="px-4 py-1.5 rounded-md bg-[#00F0FF] text-[#020408] text-xs font-semibold hover:bg-[#35D9FF] disabled:opacity-50"
                   >
                     {importBusy ? 'Parsing...' : 'Parse Pasted CSV'}
                   </button>
@@ -929,18 +929,18 @@ export function QuestionStudioPanel({
 
             {/* Import Diagnostics Banner */}
             {lastImportReport && (
-              <div className="p-4 rounded-lg bg-[#0B0D12] border border-[#232A38] space-y-2">
+              <div className="p-4 rounded-lg bg-[#020408] border border-[#212B3B] space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-white">
                     <CheckCircle2 className="w-4 h-4 text-[#00FF9D]" />
                     Parsed {lastImportReport.fileName} ({lastImportReport.kind}) —{' '}
-                    <span className="text-[#00F0FF] font-mono">{lastImportReport.count} question(s)</span>
+                    <span className="text-[#35D9FF] font-mono">{lastImportReport.count} question(s)</span>
                     {lastImportReport.pages ? ` across ${lastImportReport.pages} page(s)` : ''}
                   </div>
                   <button
                     type="button"
                     onClick={() => setLastImportReport(null)}
-                    className="text-slate-400 hover:text-white"
+                    className="text-[#B8C4D4] hover:text-white"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -957,16 +957,16 @@ export function QuestionStudioPanel({
           </div>
 
           {/* Formatting Guide Side Card */}
-          <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-5 space-y-4">
-            <h3 className="font-display text-sm font-bold text-[#FFFFFF] uppercase tracking-wider">
+          <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-5 space-y-4">
+            <h3 className="font-display text-sm font-bold text-[#F5F8FC] uppercase tracking-wider">
               Supported Formats
             </h3>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#00F0FF] flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-[#35D9FF] flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5" /> PDF Question Papers
               </div>
-              <pre className="p-3 rounded-lg bg-[#000000] border border-[#1E2430] text-[11px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
+              <pre className="p-3 rounded-lg bg-[#020408] border border-[#212B3B] text-[11px] font-mono text-[#F5F8FC] whitespace-pre-wrap leading-relaxed">
 {`1. Which gate outputs 1 only when both inputs match?
 A) XOR
 B) XNOR
@@ -974,27 +974,27 @@ C) NAND
 D) NOR
 Answer: B`}
               </pre>
-              <p className="text-[11px] text-[#8B97AB]">
-                Also recognizes <code className="text-slate-200">Q01.</code> / <code className="text-slate-200">Question 1:</code> numbering and a separate <code className="text-slate-200">Answer Key: 1. B  2. 42</code> section at the bottom of the PDF.
+              <p className="text-[11px] text-[#B8C4D4]">
+                Also recognizes <code className="text-[#F5F8FC]">Q01.</code> / <code className="text-[#F5F8FC]">Question 1:</code> numbering and a separate <code className="text-[#F5F8FC]">Answer Key: 1. B  2. 42</code> section at the bottom of the PDF.
               </p>
             </div>
 
-            <div className="border-t border-[#1E2430] pt-4 space-y-2">
+            <div className="border-t border-[#212B3B] pt-4 space-y-2">
               <div className="text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5">
                 <FileSpreadsheet className="w-3.5 h-3.5" /> CSV Columns
               </div>
-              <p className="text-[11px] text-[#8B97AB] leading-relaxed">
-                Columns: <code className="text-slate-200">slot</code>, <code className="text-slate-200">title</code>, <code className="text-slate-200">category</code>, <code className="text-slate-200">difficulty</code>, <code className="text-slate-200">instructions</code>, <code className="text-slate-200">options</code> (separate with <code className="text-[#00F0FF]">|</code> or use <code className="text-slate-200">option_a..d</code>), <code className="text-slate-200">correct_answer</code>, <code className="text-slate-200">evidence</code>, <code className="text-slate-200">code_snippet</code>.
+              <p className="text-[11px] text-[#B8C4D4] leading-relaxed">
+                Columns: <code className="text-[#F5F8FC]">slot</code>, <code className="text-[#F5F8FC]">title</code>, <code className="text-[#F5F8FC]">category</code>, <code className="text-[#F5F8FC]">difficulty</code>, <code className="text-[#F5F8FC]">instructions</code>, <code className="text-[#F5F8FC]">options</code> (separate with <code className="text-[#35D9FF]">|</code> or use <code className="text-[#F5F8FC]">option_a..d</code>), <code className="text-[#F5F8FC]">correct_answer</code>, <code className="text-[#F5F8FC]">evidence</code>, <code className="text-[#F5F8FC]">code_snippet</code>.
               </p>
             </div>
 
-            <div className="border-t border-[#1E2430] pt-4">
+            <div className="border-t border-[#212B3B] pt-4">
               <button
                 type="button"
                 onClick={addBlankManualDraft}
-                className="w-full py-2.5 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-[#00F0FF] text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full py-2.5 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Plus className="w-3.5 h-3.5 text-[#00F0FF]" />
+                <Plus className="w-3.5 h-3.5 text-[#35D9FF]" />
                 Add Single Manual Question
               </button>
             </div>
@@ -1006,16 +1006,16 @@ Answer: B`}
        * SUB-TAB 2: AUTOMATED QUESTION CREATION ENGINE
        * ================================================================= */}
       {subTab === 'AUTOMATE' && (
-        <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-6 space-y-6">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-6 space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <Wand2 className="w-4 h-4 text-[#00F0FF]" />
-                <h3 className="font-display text-base font-bold text-[#FFFFFF]">
+                <Wand2 className="w-4 h-4 text-[#35D9FF]" />
+                <h3 className="font-display text-base font-bold text-[#F5F8FC]">
                   Automated Question Generator
                 </h3>
               </div>
-              <p className="text-xs text-[#8B97AB] mt-1">
+              <p className="text-xs text-[#B8C4D4] mt-1">
                 Procedurally synthesizes fresh, mathematically verified Chronosphere stations with randomized parameters, calibrated distractors, and server-side answer validators.
               </p>
             </div>
@@ -1023,8 +1023,8 @@ Answer: B`}
 
           {/* Row 1: Slot, Count, Difficulty */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-lg bg-[#0B0D12] border border-[#1E2430] space-y-2.5">
-              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#8B97AB]">
+            <div className="p-4 rounded-lg bg-[#020408] border border-[#212B3B] space-y-2.5">
+              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#B8C4D4]">
                 Start Target Slot
               </label>
               <div className="flex flex-wrap gap-1">
@@ -1035,8 +1035,8 @@ Answer: B`}
                     onClick={() => setAutoStartSlot(p.slot)}
                     className={`px-2 py-1 rounded text-[11px] font-mono border transition-colors ${
                       autoStartSlot === p.slot
-                        ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                        : 'bg-[#000000] border-[#232A38] text-slate-400 hover:text-white'
+                        ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                        : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4] hover:text-white'
                     }`}
                   >
                     {p.label}
@@ -1046,7 +1046,7 @@ Answer: B`}
               <select
                 value={autoStartSlot}
                 onChange={(e) => setAutoStartSlot(e.target.value)}
-                className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm font-mono text-white"
+                className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm font-mono text-white"
               >
                 {ALL_SLOTS.slice(0, 99).map((s) => (
                   <option key={s} value={s}>
@@ -1056,12 +1056,12 @@ Answer: B`}
               </select>
             </div>
 
-            <div className="p-4 rounded-lg bg-[#0B0D12] border border-[#1E2430] space-y-2.5">
+            <div className="p-4 rounded-lg bg-[#020408] border border-[#212B3B] space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-mono uppercase tracking-wider text-[#8B97AB]">
+                <label className="text-[11px] font-mono uppercase tracking-wider text-[#B8C4D4]">
                   Number of Questions
                 </label>
-                <span className="font-mono text-sm font-bold text-[#00F0FF]">{autoCount}</span>
+                <span className="font-mono text-sm font-bold text-[#35D9FF]">{autoCount}</span>
               </div>
               <input
                 type="range"
@@ -1079,8 +1079,8 @@ Answer: B`}
                     onClick={() => setAutoCount(n)}
                     className={`flex-1 py-1 rounded text-xs font-mono border transition-colors ${
                       autoCount === n
-                        ? 'bg-[#00F0FF] text-[#000000] border-[#00F0FF] font-bold'
-                        : 'bg-[#000000] border-[#232A38] text-slate-300 hover:border-slate-500'
+                        ? 'bg-[#00F0FF] text-[#020408] border-[#00F0FF] font-bold'
+                        : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                     }`}
                   >
                     {n}
@@ -1089,8 +1089,8 @@ Answer: B`}
               </div>
             </div>
 
-            <div className="p-4 rounded-lg bg-[#0B0D12] border border-[#1E2430] space-y-2.5">
-              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#8B97AB]">
+            <div className="p-4 rounded-lg bg-[#020408] border border-[#212B3B] space-y-2.5">
+              <label className="block text-[11px] font-mono uppercase tracking-wider text-[#B8C4D4]">
                 Difficulty Profile
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -1101,8 +1101,8 @@ Answer: B`}
                     onClick={() => setAutoDifficulty(diff)}
                     className={`py-2 rounded-md text-xs font-mono font-semibold border transition-colors ${
                       autoDifficulty === diff
-                        ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                        : 'bg-[#000000] border-[#232A38] text-slate-400 hover:text-white'
+                        ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                        : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4] hover:text-white'
                     }`}
                   >
                     {diff}
@@ -1115,21 +1115,21 @@ Answer: B`}
           {/* Row 2: Topic Engines */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-mono uppercase tracking-wider text-[#8B97AB]">
+              <label className="text-[11px] font-mono uppercase tracking-wider text-[#B8C4D4]">
                 Active Challenge Engines ({autoTopics.length} / {TOPIC_OPTIONS.length})
               </label>
               <div className="flex items-center gap-3 text-xs">
                 <button
                   type="button"
                   onClick={() => setAutoTopics(TOPIC_OPTIONS.map((t) => t.key))}
-                  className="text-[#00F0FF] hover:underline"
+                  className="text-[#35D9FF] hover:underline"
                 >
                   Select All
                 </button>
                 <button
                   type="button"
                   onClick={() => setAutoTopics([])}
-                  className="text-slate-400 hover:text-white"
+                  className="text-[#B8C4D4] hover:text-white"
                 >
                   Clear
                 </button>
@@ -1147,18 +1147,18 @@ Answer: B`}
                     className={`text-left p-3 rounded-lg border transition-all ${
                       selected
                         ? 'bg-[#00F0FF]/10 border-[#00F0FF] text-white'
-                        : 'bg-[#000000] border-[#1E2430] text-slate-400 hover:border-slate-600'
+                        : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4] hover:border-[#B8C4D4]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold">{topic.label}</span>
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          selected ? 'bg-[#00FF9D]' : 'bg-slate-700'
+                          selected ? 'bg-[#00FF9D]' : 'bg-[#0E131E]'
                         }`}
                       />
                     </div>
-                    <p className="text-[11px] text-[#8B97AB] mt-1 leading-snug">{topic.shortDesc}</p>
+                    <p className="text-[11px] text-[#B8C4D4] mt-1 leading-snug">{topic.shortDesc}</p>
                   </button>
                 );
               })}
@@ -1166,17 +1166,17 @@ Answer: B`}
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1E2430]">
-            <div className="text-xs text-[#8B97AB]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#212B3B]">
+            <div className="text-xs text-[#B8C4D4]">
               Will assign sequential slots starting at{' '}
-              <span className="font-mono text-[#00F0FF]">{autoStartSlot}</span> (reserving Q100 Final Protocol).
+              <span className="font-mono text-[#35D9FF]">{autoStartSlot}</span> (reserving Q100 Final Protocol).
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 disabled={autoBusy || autoTopics.length === 0}
                 onClick={() => void handleAutoGenerate(false)}
-                className="px-4 py-2.5 rounded-lg bg-[#0B0D12] border border-[#00F0FF] text-[#00F0FF] hover:bg-[#00F0FF]/10 text-xs font-semibold flex items-center gap-2 disabled:opacity-50 transition-colors"
+                className="px-4 py-2.5 rounded-lg bg-[#020408] border border-[#00F0FF] text-[#35D9FF] hover:bg-[#00F0FF]/10 text-xs font-semibold flex items-center gap-2 disabled:opacity-50 transition-colors"
               >
                 <Sparkles className="w-4 h-4" />
                 {autoBusy ? 'Generating...' : `Generate ${autoCount} to Staging`}
@@ -1185,7 +1185,7 @@ Answer: B`}
                 type="button"
                 disabled={autoBusy || autoTopics.length === 0}
                 onClick={() => void handleAutoGenerate(true)}
-                className="px-4 py-2.5 rounded-lg bg-[#00FF9D] text-[#000000] hover:bg-[#4dffb8] text-xs font-bold flex items-center gap-2 disabled:opacity-50 transition-colors"
+                className="px-4 py-2.5 rounded-lg bg-[#00FF9D] text-[#020408] hover:brightness-110 text-xs font-bold flex items-center gap-2 disabled:opacity-50 transition-colors"
               >
                 <Zap className="w-4 h-4" />
                 {autoBusy ? 'Creating & Publishing...' : `Auto-Create & Publish ${autoCount} Live`}
@@ -1201,17 +1201,17 @@ Answer: B`}
       {stagedDrafts.length > 0 && subTab !== 'BANK' && (
         <section
           ref={stagingRef}
-          className="bg-[#06070A] border border-[#00F0FF]/40 rounded-xl overflow-hidden"
+          className="bg-[#020408] border border-[#00F0FF]/40 rounded-xl overflow-hidden"
         >
-          <div className="px-5 py-4 bg-[#000000] border-b border-[#1E2430] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-4 bg-[#020408] border-b border-[#212B3B] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="font-display text-base font-bold text-[#FFFFFF] flex items-center gap-2">
+              <h3 className="font-display text-base font-bold text-[#F5F8FC] flex items-center gap-2">
                 Staging &amp; Review Queue
-                <span className="px-2 py-0.5 rounded bg-[#00F0FF]/15 text-[#00F0FF] font-mono text-xs">
+                <span className="px-2 py-0.5 rounded bg-[#00F0FF]/15 text-[#35D9FF] font-mono text-xs">
                   {stagedDrafts.length} Staged
                 </span>
               </h3>
-              <p className="text-xs text-[#8B97AB] mt-0.5">
+              <p className="text-xs text-[#B8C4D4] mt-0.5">
                 <span className="text-[#00FF9D] font-mono">{readyCount} ready</span>
                 {needsAttentionCount > 0 && (
                   <>
@@ -1229,14 +1229,14 @@ Answer: B`}
               <button
                 type="button"
                 onClick={addBlankManualDraft}
-                className="px-3 py-2 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-slate-500 text-xs font-medium text-slate-200 flex items-center gap-1.5"
+                className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#B8C4D4] text-xs font-medium text-[#F5F8FC] flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Row
               </button>
               <button
                 type="button"
                 onClick={() => setStagedDrafts([])}
-                className="px-3 py-2 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-rose-500/60 text-xs font-medium text-slate-300 hover:text-rose-300"
+                className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#FF2A5F]/60 text-xs font-medium text-[#F5F8FC] hover:text-[#FF2A5F]"
               >
                 Clear Queue
               </button>
@@ -1244,7 +1244,7 @@ Answer: B`}
                 type="button"
                 disabled={publishing || readyCount === 0}
                 onClick={() => void handlePublishStaged()}
-                className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#000000] hover:bg-[#4dffb8] text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 transition-colors"
+                className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#020408] hover:brightness-110 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 transition-colors"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {publishing ? 'Publishing...' : `Publish ${readyCount} Ready Question${readyCount === 1 ? '' : 's'} Live`}
@@ -1252,20 +1252,20 @@ Answer: B`}
             </div>
           </div>
 
-          <div className="divide-y divide-[#1E2430] max-h-[680px] overflow-y-auto">
+          <div className="divide-y divide-[#212B3B] max-h-[680px] overflow-y-auto">
             {stagedDrafts.map((draft, idx) => {
               const ready = isDraftReady(draft);
               const isExpanded = Boolean(expandedDraftIds[draft.tempId]);
               return (
-                <div key={draft.tempId} className="p-4 bg-[#06070A] hover:bg-[#090B10] transition-colors space-y-3">
+                <div key={draft.tempId} className="p-4 bg-[#020408] hover:bg-[#020408] transition-colors space-y-3">
                   {/* Top Row: Slot, Title, Category, Difficulty, Status, Remove */}
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
                     <div className="md:col-span-2 flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-slate-500 w-5">#{idx + 1}</span>
+                      <span className="text-[11px] font-mono text-[#B8C4D4] w-5">#{idx + 1}</span>
                       <select
                         value={draft.slotId}
                         onChange={(e) => updateDraft(draft.tempId, { slotId: e.target.value }, false)}
-                        className="w-full px-2 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs text-[#00F0FF] font-semibold"
+                        className="w-full px-2 py-1.5 rounded bg-[#020408] border border-[#212B3B] font-mono text-xs text-[#35D9FF] font-semibold"
                       >
                         {ALL_SLOTS.map((s) => (
                           <option key={s} value={s}>
@@ -1280,7 +1280,7 @@ Answer: B`}
                         value={draft.title}
                         onChange={(e) => updateDraft(draft.tempId, { title: e.target.value }, false)}
                         placeholder="Station Title (e.g. Circuit Load Diagnostic)"
-                        className="w-full px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] text-xs text-white focus:outline-none focus:border-[#00F0FF]"
+                        className="w-full px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] text-xs text-white focus:outline-none focus:border-[#00F0FF]"
                       />
                     </div>
 
@@ -1290,7 +1290,7 @@ Answer: B`}
                         onChange={(e) =>
                           updateDraft(draft.tempId, { category: e.target.value as ChallengeCategory }, true)
                         }
-                        className="w-full px-2 py-1.5 rounded bg-[#000000] border border-[#232A38] text-xs text-slate-200"
+                        className="w-full px-2 py-1.5 rounded bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC]"
                       >
                         {EDITABLE_CATEGORIES.map((c) => (
                           <option key={c.value} value={c.value}>
@@ -1306,7 +1306,7 @@ Answer: B`}
                         onChange={(e) =>
                           updateDraft(draft.tempId, { difficulty: e.target.value as DifficultyLevel }, false)
                         }
-                        className="w-full px-2 py-1.5 rounded bg-[#000000] border border-[#232A38] text-xs font-mono text-slate-200"
+                        className="w-full px-2 py-1.5 rounded bg-[#020408] border border-[#212B3B] text-xs font-mono text-[#F5F8FC]"
                       >
                         <option value="EASY">EASY</option>
                         <option value="MEDIUM">MEDIUM</option>
@@ -1328,7 +1328,7 @@ Answer: B`}
                         type="button"
                         onClick={() => removeDraft(draft.tempId)}
                         title="Remove from staging"
-                        className="p-1.5 rounded bg-[#000000] border border-[#232A38] text-slate-400 hover:text-rose-400 hover:border-rose-500/50"
+                        className="p-1.5 rounded bg-[#020408] border border-[#212B3B] text-[#B8C4D4] hover:text-[#FF2A5F] hover:border-[#FF2A5F]/50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1343,7 +1343,7 @@ Answer: B`}
                         value={draft.instructions}
                         onChange={(e) => updateDraft(draft.tempId, { instructions: e.target.value }, true)}
                         placeholder="Question instructions / prompt shown to the student..."
-                        className="w-full px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] text-xs text-slate-200 focus:outline-none focus:border-[#00F0FF]"
+                        className="w-full px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC] focus:outline-none focus:border-[#00F0FF]"
                       />
                     </div>
                     <div className="md:col-span-4 space-y-1.5">
@@ -1351,7 +1351,7 @@ Answer: B`}
                         value={draft.correctAnswer}
                         onChange={(e) => updateDraft(draft.tempId, { correctAnswer: e.target.value }, true)}
                         placeholder="Correct Answer (e.g. B, 42, or exact text)"
-                        className={`w-full px-2.5 py-1.5 rounded bg-[#000000] border text-xs font-mono focus:outline-none ${
+                        className={`w-full px-2.5 py-1.5 rounded bg-[#020408] border text-xs font-mono focus:outline-none ${
                           draft.correctAnswer.trim() || draft.customValidationRule
                             ? 'border-[#00FF9D]/40 text-[#00FF9D]'
                             : 'border-amber-400 text-amber-200'
@@ -1366,12 +1366,12 @@ Answer: B`}
                               [draft.tempId]: !prev[draft.tempId],
                             }))
                           }
-                          className="text-[11px] text-[#00F0FF] hover:underline"
+                          className="text-[11px] text-[#35D9FF] hover:underline"
                         >
                           {isExpanded ? 'Hide Options & Evidence' : 'Edit Options / Evidence / Code'}
                         </button>
                         {draft.options && draft.options.length > 0 && (
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="text-[10px] font-mono text-[#B8C4D4]">
                             {draft.options.length} choices
                           </span>
                         )}
@@ -1381,9 +1381,9 @@ Answer: B`}
 
                   {/* Expanded Options / Evidence / Code Editor */}
                   {isExpanded && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#1E2430]/70">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#212B3B]/70">
                       <div>
-                        <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                        <label className="block text-[10px] font-mono uppercase text-[#B8C4D4] mb-1">
                           Multiple-Choice Options (separate with | )
                         </label>
                         <input
@@ -1401,11 +1401,11 @@ Answer: B`}
                             );
                           }}
                           placeholder="Option A | Option B | Option C | Option D"
-                          className="w-full px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] text-xs text-slate-200"
+                          className="w-full px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                        <label className="block text-[10px] font-mono uppercase text-[#B8C4D4] mb-1">
                           Evidence / Telemetry Notes (optional)
                         </label>
                         <input
@@ -1418,12 +1418,12 @@ Answer: B`}
                             )
                           }
                           placeholder="Context log, telemetry reading, or witness statement..."
-                          className="w-full px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] text-xs text-slate-200"
+                          className="w-full px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC]"
                         />
                       </div>
                       {(draft.category === 'PYTHON_DEBUG' || draft.codeSnippet) && (
                         <div className="md:col-span-2">
-                          <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                          <label className="block text-[10px] font-mono uppercase text-[#B8C4D4] mb-1">
                             Python Code Snippet
                           </label>
                           <textarea
@@ -1437,7 +1437,7 @@ Answer: B`}
                               )
                             }
                             placeholder="x = 4&#10;print(x * 3 + 2)"
-                            className="w-full px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs text-emerald-300"
+                            className="w-full px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] font-mono text-xs text-[#00FF9D]"
                           />
                         </div>
                       )}
@@ -1461,20 +1461,20 @@ Answer: B`}
        * SUB-TAB 3: LIVE 100-QUESTION BANK MANAGER
        * ================================================================= */}
       {subTab === 'BANK' && (
-        <section className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-hidden">
-          <div className="p-4 bg-[#000000] border-b border-[#1E2430] flex flex-wrap items-center justify-between gap-3">
+        <section className="bg-[#020408] border border-[#212B3B] rounded-xl overflow-hidden">
+          <div className="p-4 bg-[#020408] border-b border-[#212B3B] flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
               <div className="relative flex-1 min-w-[200px] max-w-sm">
-                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#B8C4D4] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={bankSearch}
                   onChange={(e) => setBankSearch(e.target.value)}
                   placeholder="Search Q01–Q100, title, answer..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#232A38] text-xs text-white focus:outline-none focus:border-[#00F0FF]"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white focus:outline-none focus:border-[#00F0FF]"
                 />
               </div>
 
-              <div className="flex items-center gap-1 p-0.5 bg-[#0B0D12] border border-[#1E2430] rounded-lg">
+              <div className="flex items-center gap-1 p-0.5 bg-[#020408] border border-[#212B3B] rounded-lg">
                 {[0, 1, 2, 3, 4, 5].map((ch) => (
                   <button
                     key={ch}
@@ -1482,8 +1482,8 @@ Answer: B`}
                     onClick={() => setBankChapter(ch)}
                     className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors ${
                       bankChapter === ch
-                        ? 'bg-[#00F0FF] text-[#000000] font-bold'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-[#00F0FF] text-[#020408] font-bold'
+                        : 'text-[#B8C4D4] hover:text-white'
                     }`}
                   >
                     {ch === 0 ? 'All' : `Ch ${ch}`}
@@ -1496,8 +1496,8 @@ Answer: B`}
                 onClick={() => setBankCustomOnly((v) => !v)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   bankCustomOnly
-                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#00F0FF]'
-                    : 'bg-[#0B0D12] border-[#232A38] text-slate-300 hover:text-white'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:text-white'
                 }`}
               >
                 Custom Only ({customCount})
@@ -1516,20 +1516,20 @@ Answer: B`}
                     Restore {bankChapter > 0 ? `Ch ${bankChapter}` : 'All'} Defaults
                   </button>
                 ) : (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/50 border border-rose-500/50 text-xs">
-                    <span className="text-rose-200">Restore defaults?</span>
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#020408]/50 border border-[#FF2A5F]/50 text-xs">
+                    <span className="text-[#F5F8FC]">Restore defaults?</span>
                     <button
                       type="button"
                       disabled={restoringAll}
                       onClick={() => void handleRestoreAll()}
-                      className="px-2 py-0.5 rounded bg-rose-500 text-white font-semibold hover:bg-rose-400 disabled:opacity-50"
+                      className="px-2 py-0.5 rounded bg-[#FF2A5F] text-white font-semibold hover:bg-[#FF2A5F] disabled:opacity-50"
                     >
                       {restoringAll ? '...' : 'Confirm'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmRestoreAll(false)}
-                      className="px-2 py-0.5 rounded bg-[#000000] text-slate-300 hover:text-white"
+                      className="px-2 py-0.5 rounded bg-[#020408] text-[#F5F8FC] hover:text-white"
                     >
                       Cancel
                     </button>
@@ -1541,7 +1541,7 @@ Answer: B`}
 
           <div className="overflow-x-auto max-h-[680px] overflow-y-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 bg-[#0B0D12] border-b border-[#1E2430] text-[11px] font-mono uppercase text-[#8B97AB]">
+              <thead className="sticky top-0 bg-[#020408] border-b border-[#212B3B] text-[11px] font-mono uppercase text-[#B8C4D4]">
                 <tr>
                   <th className="py-2.5 px-4">Slot</th>
                   <th className="py-2.5 px-4">Station &amp; Prompt</th>
@@ -1551,35 +1551,35 @@ Answer: B`}
                   <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E2430]/70 text-xs">
+              <tbody className="divide-y divide-[#212B3B]/70 text-xs">
                 {filteredBank.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#0B0D12]/80 transition-colors">
+                  <tr key={row.id} className="hover:bg-[#020408]/80 transition-colors">
                     <td className="py-3 px-4 font-mono whitespace-nowrap">
-                      <div className="font-bold text-[#00F0FF]">{row.id}</div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="font-bold text-[#35D9FF]">{row.id}</div>
+                      <div className="text-[10px] text-[#B8C4D4]">
                         Ch {row.chapterNumber} · Ob {row.obstacleNumber}
                       </div>
                     </td>
                     <td className="py-3 px-4 max-w-md">
                       <div className="font-semibold text-white">{row.title}</div>
-                      <div className="text-[11px] text-[#8B97AB] line-clamp-2 mt-0.5">
+                      <div className="text-[11px] text-[#B8C4D4] line-clamp-2 mt-0.5">
                         {row.instructions}
                       </div>
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <div className="font-mono text-[11px] text-slate-200">{row.category}</div>
-                      <div className="text-[10px] font-mono text-slate-500">{row.difficulty}</div>
+                      <div className="font-mono text-[11px] text-[#F5F8FC]">{row.category}</div>
+                      <div className="text-[10px] font-mono text-[#B8C4D4]">{row.difficulty}</div>
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-[#00FF9D] max-w-xs break-words">
                       {row.answerSummary}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       {row.isCustom ? (
-                        <span className="px-2 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#00F0FF] font-mono text-[10px] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-[#00F0FF]/15 border border-[#00F0FF]/40 text-[#35D9FF] font-mono text-[10px] font-semibold">
                           CUSTOM
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded bg-[#141923] border border-[#232A38] text-slate-400 font-mono text-[10px]">
+                        <span className="px-2 py-0.5 rounded bg-[#070A11] border border-[#212B3B] text-[#B8C4D4] font-mono text-[10px]">
                           DEFAULT
                         </span>
                       )}
@@ -1589,7 +1589,7 @@ Answer: B`}
                         <button
                           type="button"
                           onClick={() => loadBankRowIntoStaging(row)}
-                          className="px-2.5 py-1 rounded bg-[#0B0D12] border border-[#232A38] hover:border-[#00F0FF] text-slate-200 text-[11px] font-medium inline-flex items-center gap-1"
+                          className="px-2.5 py-1 rounded bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-[#F5F8FC] text-[11px] font-medium inline-flex items-center gap-1"
                         >
                           <Pencil className="w-3 h-3" /> Edit
                         </button>
@@ -1610,7 +1610,7 @@ Answer: B`}
                 ))}
                 {!bankLoading && filteredBank.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-slate-500">
+                    <td colSpan={6} className="py-10 text-center text-[#B8C4D4]">
                       No stations match your current filters.
                     </td>
                   </tr>

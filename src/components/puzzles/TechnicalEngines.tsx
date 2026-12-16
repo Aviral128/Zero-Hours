@@ -169,16 +169,16 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#070A12] border border-slate-800 rounded-lg px-4 py-3">
-        <div className="flex items-center gap-2.5 text-xs font-mono text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#020408] border border-[#212B3B] rounded-lg px-4 py-3">
+        <div className="flex items-center gap-2.5 text-xs font-mono text-[#F5F8FC]">
           <Music className="w-4 h-4 text-[#35D9FF]" />
           <span>TEMPO: {cfg.bpm} BPM</span>
-          <span className="text-slate-600">·</span>
+          <span className="text-[#B8C4D4]">·</span>
           <span>BEATS: {cfg.pattern.length}</span>
           {cfg.allowSimultaneous && (
             <>
-              <span className="text-slate-600">·</span>
-              <span className="text-[#8B5CF6]">DUAL-KEY CHORDS ACTIVE</span>
+              <span className="text-[#B8C4D4]">·</span>
+              <span className="text-[#35D9FF]">DUAL-KEY CHORDS ACTIVE</span>
             </>
           )}
         </div>
@@ -187,7 +187,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
             type="button"
             disabled={disabled || phase === 'DEMO' || phase === 'COUNTIN' || phase === 'RECORDING'}
             onClick={startDemo}
-            className="px-3.5 py-1.5 text-xs font-medium bg-[#101827] border border-slate-700 hover:border-[#35D9FF] rounded flex items-center gap-1.5 disabled:opacity-40"
+            className="px-3.5 py-1.5 text-xs font-medium bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] rounded flex items-center gap-1.5 disabled:opacity-40"
           >
             <Play className="w-3.5 h-3.5" /> Watch Pattern
           </button>
@@ -195,7 +195,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
             type="button"
             disabled={disabled || phase === 'DEMO' || phase === 'COUNTIN' || phase === 'RECORDING'}
             onClick={startRecording}
-            className="px-3.5 py-1.5 text-xs font-semibold bg-[#8B5CF6] text-white rounded hover:bg-[#9d74f8] disabled:opacity-40"
+            className="px-3.5 py-1.5 text-xs font-semibold bg-[#00F0FF] text-[#020408] rounded hover:bg-[#35D9FF] disabled:opacity-40"
           >
             {phase === 'DONE' ? 'Record Again' : 'Start Sync Attempt'}
           </button>
@@ -203,9 +203,9 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
       </div>
 
       {/* Beat Timeline Strip */}
-      <div className="bg-[#070A12] border border-slate-800 rounded-lg p-4">
+      <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-4">
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-mono text-slate-400">
+          <span className="text-xs font-mono text-[#B8C4D4]">
             {phase === 'COUNTIN'
               ? `GET READY — ${countInNum}`
               : phase === 'DEMO'
@@ -229,12 +229,12 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
                 key={idx}
                 className={`rounded-md border p-2.5 text-center transition-colors ${
                   isNow
-                    ? 'bg-[#35D9FF]/20 border-[#35D9FF]'
-                    : 'bg-[#101827] border-slate-800'
+                    ? 'bg-[#00F0FF]/20 border-[#00F0FF]'
+                    : 'bg-[#070A11] border-[#212B3B]'
                 }`}
               >
-                <div className="text-[10px] font-mono text-slate-500">B{idx + 1}</div>
-                <div className="font-mono text-xs font-bold mt-1 min-h-[20px] text-[#E5F1FF]">
+                <div className="text-[10px] font-mono text-[#B8C4D4]">B{idx + 1}</div>
+                <div className="font-mono text-xs font-bold mt-1 min-h-[20px] text-[#F5F8FC]">
                   {showTarget
                     ? targetLabel
                     : phase === 'RECORDING' || phase === 'DONE'
@@ -263,8 +263,8 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
               }}
               className={`h-20 rounded-lg border font-mono text-xl font-bold transition-all touch-none select-none ${
                 lit
-                  ? 'bg-[#35D9FF] border-[#35D9FF] text-[#070A12] scale-[0.98]'
-                  : 'bg-[#101827] border-slate-700 text-[#E5F1FF] hover:border-[#35D9FF]/60'
+                  ? 'bg-[#00F0FF] border-[#00F0FF] text-[#020408] scale-[0.98]'
+                  : 'bg-[#070A11] border-[#212B3B] text-[#F5F8FC] hover:border-[#00F0FF]/60'
               }`}
             >
               {key}
@@ -279,7 +279,7 @@ export function RhythmEngine({ challenge, onSubmit, disabled }: EngineProps) {
           data-challenge-submit="true"
           disabled={disabled || submitting || phase !== 'DONE'}
           onClick={handleSubmit}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Transmit Rhythm Sync'}
         </button>
@@ -304,31 +304,31 @@ export function PhysicsEngine({ challenge, onSubmit, disabled }: EngineProps) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-[#070A12] border border-[#35D9FF]/40 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Reference Formula</div>
+        <div className="bg-[#020408] border border-[#00F0FF]/40 rounded-lg p-4">
+          <div className="text-xs text-[#B8C4D4]">Reference Formula</div>
           <div className="font-mono text-lg font-bold text-[#35D9FF] mt-1">{cfg.formulaDisplay}</div>
         </div>
         {cfg.readings.map((r, i) => (
-          <div key={i} className="bg-[#070A12] border border-slate-800 rounded-lg p-4">
-            <div className="text-xs text-slate-400">{r.label}</div>
-            <div className="font-mono text-lg font-bold text-[#E5F1FF] mt-1">{r.value}</div>
+          <div key={i} className="bg-[#020408] border border-[#212B3B] rounded-lg p-4">
+            <div className="text-xs text-[#B8C4D4]">{r.label}</div>
+            <div className="font-mono text-lg font-bold text-[#F5F8FC] mt-1">{r.value}</div>
           </div>
         ))}
       </div>
 
       <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
         <div className="flex-1">
-          <label className="block text-xs text-slate-300 mb-1.5">{cfg.inputLabel}</label>
-          <div className="flex items-center bg-[#070A12] border border-slate-700 rounded-md focus-within:border-[#35D9FF]">
+          <label className="block text-xs text-[#F5F8FC] mb-1.5">{cfg.inputLabel}</label>
+          <div className="flex items-center bg-[#020408] border border-[#212B3B] rounded-md focus-within:border-[#00F0FF]">
             <input
               type="text"
               inputMode="decimal"
               value={val}
               onChange={(e) => setVal(e.target.value)}
               placeholder="Enter numeric reading"
-              className="flex-1 px-4 py-2.5 bg-transparent font-mono text-base text-[#E5F1FF] focus:outline-none"
+              className="flex-1 px-4 py-2.5 bg-transparent font-mono text-base text-[#F5F8FC] focus:outline-none"
             />
-            <span className="px-4 font-mono text-sm text-[#35D9FF] border-l border-slate-800">{cfg.unit}</span>
+            <span className="px-4 font-mono text-sm text-[#35D9FF] border-l border-[#212B3B]">{cfg.unit}</span>
           </div>
         </div>
         <button
@@ -340,7 +340,7 @@ export function PhysicsEngine({ challenge, onSubmit, disabled }: EngineProps) {
             await onSubmit({ answer: val.trim() });
             setSubmitting(false);
           }}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Calibrating...' : 'Apply Calibration'}
         </button>
@@ -367,7 +367,7 @@ export function MathematicsEngine({ challenge, onSubmit, disabled }: EngineProps
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-center gap-3 bg-[#070A12] border border-slate-800 rounded-lg p-6">
+      <div className="flex flex-wrap items-center justify-center gap-3 bg-[#020408] border border-[#212B3B] rounded-lg p-6">
         {cfg.sequence.map((token, idx) => {
           if (token === '?') {
             const bi = blankCursor++;
@@ -381,7 +381,7 @@ export function MathematicsEngine({ challenge, onSubmit, disabled }: EngineProps
                     setInputs((prev) => prev.map((v, i) => (i === bi ? e.target.value.replace(/[^0-9.-]/g, '') : v)))
                   }
                   placeholder="?"
-                  className="w-20 h-14 text-center font-mono text-xl font-bold rounded-md bg-[#101827] border-2 border-[#35D9FF] text-[#35D9FF] focus:outline-none"
+                  className="w-20 h-14 text-center font-mono text-xl font-bold rounded-md bg-[#070A11] border-2 border-[#00F0FF] text-[#35D9FF] focus:outline-none"
                 />
               </div>
             );
@@ -389,13 +389,13 @@ export function MathematicsEngine({ challenge, onSubmit, disabled }: EngineProps
           return (
             <div
               key={idx}
-              className="w-20 h-14 rounded-md bg-[#101827] border border-slate-800 flex items-center justify-center font-mono text-xl font-bold text-[#E5F1FF]"
+              className="w-20 h-14 rounded-md bg-[#070A11] border border-[#212B3B] flex items-center justify-center font-mono text-xl font-bold text-[#F5F8FC]"
             >
               {token}
             </div>
           );
         })}
-        {cfg.unit && <span className="font-mono text-xs text-slate-400 ml-2">{cfg.unit}</span>}
+        {cfg.unit && <span className="font-mono text-xs text-[#B8C4D4] ml-2">{cfg.unit}</span>}
       </div>
 
       <div className="flex justify-end">
@@ -412,7 +412,7 @@ export function MathematicsEngine({ challenge, onSubmit, disabled }: EngineProps
             }
             setSubmitting(false);
           }}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Confirm Sequence'}
         </button>
@@ -442,24 +442,24 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
   if (isOutputMode) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between text-xs text-slate-300 bg-[#070A12] border border-slate-800 rounded-md px-4 py-2.5">
+        <div className="flex items-center justify-between text-xs text-[#F5F8FC] bg-[#020408] border border-[#212B3B] rounded-md px-4 py-2.5">
           <span className="flex items-center gap-2">
             <Terminal className="w-4 h-4 text-[#35D9FF] shrink-0" />
             <span>{cfg.objective}</span>
           </span>
-          <span className="font-mono text-[11px] text-[#8B5CF6] whitespace-nowrap">PYTHON 3 · TRACE</span>
+          <span className="font-mono text-[11px] text-[#35D9FF] whitespace-nowrap">PYTHON 3 · TRACE</span>
         </div>
 
-        <div className="bg-[#050811] border border-slate-700/90 rounded-lg overflow-hidden">
-          <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
+        <div className="bg-[#020408] border border-[#212B3B]/90 rounded-lg overflow-hidden">
+          <div className="px-4 py-2 border-b border-[#212B3B] flex items-center justify-between text-[11px] font-mono text-[#B8C4D4]">
             <span>chronosphere_trace.py · Read-Only Diagnostic</span>
             <span>stdout</span>
           </div>
           <div className="p-4 overflow-x-auto font-mono text-sm leading-6">
             {lines.map((line, i) => (
               <div key={i} className="flex gap-4">
-                <span className="text-slate-600 select-none w-5 text-right tabular-nums">{i + 1}</span>
-                <span className="text-[#E5F1FF] whitespace-pre">{line}</span>
+                <span className="text-[#B8C4D4] select-none w-5 text-right tabular-nums">{i + 1}</span>
+                <span className="text-[#F5F8FC] whitespace-pre">{line}</span>
               </div>
             ))}
           </div>
@@ -467,7 +467,7 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
           <div className="flex-1">
-            <label className="block text-xs text-slate-300 mb-1.5">
+            <label className="block text-xs text-[#F5F8FC] mb-1.5">
               {cfg.inputLabel || 'Exact Printed Output'}
             </label>
             <input
@@ -476,7 +476,7 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
               onChange={(e) => setOutputVal(e.target.value)}
               disabled={disabled}
               placeholder={cfg.placeholder || 'Type exact console output'}
-              className="w-full px-4 py-2.5 rounded-md bg-[#070A12] border border-slate-700 font-mono text-sm text-[#E5F1FF] focus:outline-none focus:border-[#35D9FF]"
+              className="w-full px-4 py-2.5 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-sm text-[#F5F8FC] focus:outline-none focus:border-[#00F0FF]"
             />
           </div>
           <button
@@ -488,7 +488,7 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
               await onSubmit({ answer: outputVal.trim() });
               setSubmitting(false);
             }}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors whitespace-nowrap"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors whitespace-nowrap"
           >
             {submitting ? 'Verifying Output...' : 'Verify Output'}
           </button>
@@ -499,7 +499,7 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-slate-300 bg-[#070A12] border border-slate-800 rounded-md px-4 py-2.5 gap-3">
+      <div className="flex items-center justify-between text-xs text-[#F5F8FC] bg-[#020408] border border-[#212B3B] rounded-md px-4 py-2.5 gap-3">
         <span className="flex items-center gap-2">
           <Terminal className="w-4 h-4 text-[#35D9FF] shrink-0" />
           <span>Objective: {cfg.objective}</span>
@@ -507,14 +507,14 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
         <button
           type="button"
           onClick={() => setCode(cfg.initialCode)}
-          className="text-slate-400 hover:text-[#E5F1FF] flex items-center gap-1 whitespace-nowrap shrink-0"
+          className="text-[#B8C4D4] hover:text-[#F5F8FC] flex items-center gap-1 whitespace-nowrap shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" /> Reset Code
         </button>
       </div>
 
-      <div className="bg-[#050811] border border-slate-700/90 rounded-lg overflow-hidden">
-        <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
+      <div className="bg-[#020408] border border-[#212B3B]/90 rounded-lg overflow-hidden">
+        <div className="px-4 py-2 border-b border-[#212B3B] flex items-center justify-between text-[11px] font-mono text-[#B8C4D4]">
           <span>facility_patch.py · Python 3 Live Patch</span>
           <span>UTF-8</span>
         </div>
@@ -524,12 +524,12 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
           disabled={disabled}
           spellCheck={false}
           rows={Math.max(5, lines.length + 1)}
-          className="w-full p-4 bg-[#050811] font-mono text-sm leading-6 text-[#E5F1FF] focus:outline-none resize-y"
+          className="w-full p-4 bg-[#020408] font-mono text-sm leading-6 text-[#F5F8FC] focus:outline-none resize-y"
         />
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <span className="font-mono text-[11px] text-slate-500">
+        <span className="font-mono text-[11px] text-[#B8C4D4]">
           Tip: Press Ctrl+Enter (or Cmd+Enter) to deploy code patch
         </span>
         <button
@@ -541,7 +541,7 @@ export function PythonDebugEngine({ challenge, onSubmit, disabled }: EngineProps
             await onSubmit({ code });
             setSubmitting(false);
           }}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors whitespace-nowrap"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors whitespace-nowrap"
         >
           {submitting ? 'Validating Patch...' : 'Deploy Code Patch'}
         </button>

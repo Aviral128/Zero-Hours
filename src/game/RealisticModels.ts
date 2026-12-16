@@ -1017,3 +1017,281 @@ function renderRealisticTemiChassis(ctx: CanvasRenderingContext2D, mood: TemiMoo
   ctx.ellipse(cx + 10, 48.5, 7, 1.8, -0.1, 0, Math.PI * 2);
   ctx.fill();
 }
+
+// ---------------------------------------------------------------------------
+// 2.5D Visual Depth Geometry, Shading, Foot-Y Sorting & Cutaway Helpers
+// ---------------------------------------------------------------------------
+
+export const FOOT_DEPTH_BASE = 100;
+export const CUTAWAY_MIN_HEIGHT = 28;
+export const CUTAWAY_TARGET_ALPHA = 0.42;
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface Rect2D {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Box34Geometry {
+  topFace: Point2D[];
+  frontFace: Point2D[];
+  sideFace: Point2D[] | null;
+  topRect: Rect2D;
+  frontRect: Rect2D;
+  sideWidth: number;
+  sideSkewY: number;
+  extrudeH: number;
+}
+
+export interface TallOccluderBounds {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  extrudeH: number;
+}
+
+/**
+ * Derives a lighter or darker shade of an existing 24-bit hex color integer
+ * without introducing any external palette.
+ */
+export function shadeColorInt(color: number, factor: number): number {
+  const safeFactor = Number.isFinite(factor) ? Math.max(0, factor) : 1;
+  const r = Math.min(255, Math.max(0, Math.round(((color >> 16) & 0xff) * safeFactor)));
+  const g = Math.min(255, Math.max(0, Math.round(((color >> 8) & 0xff) * safeFactor)));
+  const b = Math.min(255, Math.max(0, Math.round((color & 0xff) * safeFactor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+/**
+ * Computes consistent Phaser display depth from an object's ground contact foot-Y.
+ * Keeps all Y-sorted world entities cleanly in [100..1100], above floor layers
+ * and below ceiling fixtures / full-screen overlays.
+ */
+export function computeFootDepth(footY: number, bias = 0): number {
+  return FOOT_DEPTH_BASE + footY + bias;
+}
+
+/**
+ * Computes 3/4-view extruded box faces (top lightest, front medium, right side darkest)
+ * whose horizontal footprint stays strictly within [x, x + w] so collisions remain 1:1.
+ */
+export function compute34BoxGeometry(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  extrudeH: number,
+  sideWidthOverride?: number
+): Box34Geometry {
+  const safeH = Math.max(2, extrudeH);
+  const autoSide =
+    w < 20 ? 0 : Math.max(4, Math.min(10, Math.round(safeH * 0.22), Math.floor(w * 0.22)));
+  const sideWidth =
+    sideWidthOverride !== undefined
+      ? Math.max(0, Math.min(Math.floor(w * 0.35), sideWidthOverride))
+      : autoSide;
+  const sideSkewY = sideWidth > 0 ? Math.min(Math.floor(h * 0.32), Math.round(sideWidth * 1.1)) : 0;
+  const topW = w - sideWidth;
+
+  const topRect: Rect2D = { x, y: y - safeH, w: topW, h };
+  const frontRect: Rect2D = { x, y: y + h - safeH, w: topW, h: safeH };
+
+  const topFace: Point2D[] = [
+    { x, y: y - safeH },
+    { x: x + topW, y: y - safeH },
+    { x: x + topW, y: y + h - safeH },
+    { x, y: y + h - safeH },
+  ];
+
+  const frontFace: Point2D[] = [
+    { x, y: y + h - safeH },
+    { x: x + topW, y: y + h - safeH },
+    { x: x + topW, y: y + h },
+    { x, y: y + h },
+  ];
+
+  const sideFace: Point2D[] | null =
+    sideWidth > 0
+      ? [
+          { x: x + topW, y: y - safeH },
+          { x: x + w, y: y - safeH + sideSkewY },
+          { x: x + w, y: y + h },
+          { x: x + topW, y: y + h },
+        ]
+      : null;
+
+  return {
+    topFace,
+    frontFace,
+    sideFace,
+    topRect,
+    frontRect,
+    sideWidth,
+    sideSkewY,
+    extrudeH: safeH,
+  };
+}
+
+/**
+ * Pure occlusion test for cutaway transparency: returns true when the player stands
+ * behind (north of) a tall object's foot line and overlaps its extruded silhouette.
+ */
+export function isBehindTallOccluder(
+  playerX: number,
+  playerY: number,
+  occ: TallOccluderBounds
+): boolean {
+  if (occ.extrudeH < CUTAWAY_MIN_HEIGHT) return false;
+  const playerFootY = playerY + 20;
+  const playerHalfW = 16;
+  const baseFootY = occ.y + occ.h;
+
+  // Player must be strictly behind (north of) the object's base foot-Y
+  if (playerFootY >= baseFootY) return false;
+  // Horizontal overlap with object footprint
+  if (playerX + playerHalfW <= occ.x || playerX - playerHalfW >= occ.x + occ.w) return false;
+  // Vertical overlap with the object's extruded zone rising above its footprint
+  if (playerFootY <= occ.y - occ.extrudeH - 8) return false;
+
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Step B: Shadows, Ambient Occlusion & Lighting Depth Helpers
+// ---------------------------------------------------------------------------
+
+export interface LightingDepthProfile {
+  enableCornerAo: boolean;
+  enablePropDirectionalShadow: boolean;
+  enableStationBouncePools: boolean;
+  enableGlassDoubleHighlight: boolean;
+  wallAoAlpha: number;
+  cornerAoAlpha: number;
+  contactShadowAlpha: number;
+  lightPoolAlpha: number;
+  vignetteAlpha: number;
+}
+
+export function getLightingDepthProfile(
+  preset: 'LOW' | 'BALANCED' | 'HIGH'
+): LightingDepthProfile {
+  if (preset === 'LOW') {
+    return {
+      enableCornerAo: false,
+      enablePropDirectionalShadow: false,
+      enableStationBouncePools: false,
+      enableGlassDoubleHighlight: false,
+      wallAoAlpha: 0.36,
+      cornerAoAlpha: 0,
+      contactShadowAlpha: 0.52,
+      lightPoolAlpha: 0.42,
+      vignetteAlpha: 0.26,
+    };
+  }
+  if (preset === 'HIGH') {
+    return {
+      enableCornerAo: true,
+      enablePropDirectionalShadow: true,
+      enableStationBouncePools: true,
+      enableGlassDoubleHighlight: true,
+      wallAoAlpha: 0.66,
+      cornerAoAlpha: 0.58,
+      contactShadowAlpha: 0.82,
+      lightPoolAlpha: 0.6,
+      vignetteAlpha: 0.42,
+    };
+  }
+  return {
+    enableCornerAo: true,
+    enablePropDirectionalShadow: true,
+    enableStationBouncePools: true,
+    enableGlassDoubleHighlight: true,
+    wallAoAlpha: 0.54,
+    cornerAoAlpha: 0.46,
+    contactShadowAlpha: 0.72,
+    lightPoolAlpha: 0.52,
+    vignetteAlpha: 0.36,
+  };
+}
+
+export interface RoomAoLayout {
+  topBand: Rect2D;
+  bottomBand: Rect2D;
+  leftBand: Rect2D;
+  rightBand: Rect2D;
+  corners: Point2D[];
+}
+
+/**
+ * Computes inner room wall-floor ambient occlusion band rectangles and corner pocket centers.
+ * The top (south-facing wall base) seam is widest to match the 3/4 overhead light direction.
+ */
+export function computeRoomWallAoLayout(
+  room: { x: number; y: number; width: number; height: number },
+  baseDepth = 18
+): RoomAoLayout {
+  const topD = Math.max(8, baseDepth);
+  const sideD = Math.max(6, Math.round(baseDepth * 0.72));
+  const bottomD = Math.max(6, Math.round(baseDepth * 0.58));
+
+  return {
+    topBand: { x: room.x, y: room.y, w: room.width, h: topD },
+    bottomBand: { x: room.x, y: room.y + room.height - bottomD, w: room.width, h: bottomD },
+    leftBand: { x: room.x, y: room.y, w: sideD, h: room.height },
+    rightBand: { x: room.x + room.width - sideD, y: room.y, w: sideD, h: room.height },
+    corners: [
+      { x: room.x + sideD * 0.5, y: room.y + topD * 0.5 },
+      { x: room.x + room.width - sideD * 0.5, y: room.y + topD * 0.5 },
+      { x: room.x + sideD * 0.5, y: room.y + room.height - bottomD * 0.5 },
+      { x: room.x + room.width - sideD * 0.5, y: room.y + room.height - bottomD * 0.5 },
+    ],
+  };
+}
+
+export interface ContactShadowMetrics {
+  cx: number;
+  cy: number;
+  width: number;
+  height: number;
+  castCx: number;
+  castCy: number;
+  castWidth: number;
+  castHeight: number;
+}
+
+/**
+ * Computes grounded contact shadow ellipse plus subtle height-scaled directional cast shadow
+ * so taller objects (pillars, tanks, servers) project fuller floor grounding than low desks.
+ */
+export function computeContactShadowMetrics(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  extrudeH: number
+): ContactShadowMetrics {
+  const safeH = Math.max(4, extrudeH);
+  const cx = x + w * 0.5;
+  const cy = y + h * 0.5;
+  const heightRatio = Math.min(1.5, safeH / 32);
+
+  return {
+    cx: cx + 2,
+    cy: cy + 4,
+    width: w + 14 + heightRatio * 4,
+    height: h + 10 + heightRatio * 4,
+    castCx: cx + 5 + heightRatio * 5,
+    castCy: cy + 7 + heightRatio * 5,
+    castWidth: w + 10 + heightRatio * 8,
+    castHeight: h + 6 + heightRatio * 6,
+  };
+}
+
+

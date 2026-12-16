@@ -281,28 +281,28 @@ export function MockOperatorXRayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#020408]/88 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Mock Operator X-Ray Inspector"
     >
-      <div className="relative w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl border border-[#F59E0B]/45 modal-pop-in flex flex-col overflow-hidden shadow-[0_32px_96px_rgba(0,0,0,0.95)]">
+      <div className="relative w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl border border-[#FFB800]/45 modal-pop-in flex flex-col overflow-hidden shadow-[0_0_22px_rgba(0,240,255,0.22)]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F59E0B]/90 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FFB800]/90 to-transparent"
         />
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#060503]/95 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#020408]/95 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/45 flex items-center justify-center shrink-0">
-              <Crosshair className="w-5 h-5 text-[#FCD34D]" />
+            <div className="w-10 h-10 rounded-xl bg-[#FFB800]/15 border border-[#FFB800]/45 flex items-center justify-center shrink-0">
+              <Crosshair className="w-5 h-5 text-[#FFB800]" />
             </div>
             <div className="min-w-0">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#FCD34D]">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#FFB800]">
                 MOCK OPERATOR X-RAY // ISOLATED PRACTICE OVERRIDE
               </div>
-              <h2 className="font-display text-xl font-bold text-[#FFFFFF] truncate">
+              <h2 className="font-display text-xl font-bold text-[#F5F8FC] truncate">
                 {dossier ? `${dossier.student.fullName} · ${dossier.student.mockId}` : 'Scanning mock operator...'}
               </h2>
             </div>
@@ -320,7 +320,7 @@ export function MockOperatorXRayModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-[#9FB0C8] hover:text-white hover:bg-white/[0.06]"
+              className="p-2 rounded-xl text-[#B8C4D4] hover:text-white hover:bg-white/[0.06]"
               aria-label="Close Mock X-Ray"
             >
               <X className="w-5 h-5" />
@@ -331,7 +331,7 @@ export function MockOperatorXRayModal({
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-6">
           {loading && !dossier ? (
-            <div className="py-16 text-center font-mono text-sm text-[#8B97AB]">
+            <div className="py-16 text-center font-mono text-sm text-[#B8C4D4]">
               Pulling Mock Arena telemetry from isolated PostgreSQL tables...
             </div>
           ) : dossier ? (
@@ -339,29 +339,29 @@ export function MockOperatorXRayModal({
               {/* Top Telemetry Strip */}
               <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Mock Uplink</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Mock Uplink</div>
                   <div
                     className={`font-mono text-sm font-bold mt-1 ${
-                      dossier.session?.connected ? 'text-[#00FF9D]' : 'text-[#FCD34D]'
+                      dossier.session?.connected ? 'text-[#00FF9D]' : 'text-[#FFB800]'
                     }`}
                   >
                     {dossier.session?.connected ? 'ONLINE LIVE' : dossier.session?.status || 'NOT STARTED'}
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Chamber &amp; Pos</div>
-                  <div className="font-mono text-sm font-bold text-[#FCD34D] mt-1 tabular-nums">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Chamber &amp; Pos</div>
+                  <div className="font-mono text-sm font-bold text-[#FFB800] mt-1 tabular-nums">
                     C0{dossier.progress?.currentChamber ?? 1} · ({dossier.progress?.posX ?? 0}, {dossier.progress?.posY ?? 0})
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Resolved</div>
-                  <div className="font-mono text-sm font-bold text-[#FFFFFF] mt-1 tabular-nums">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Resolved</div>
+                  <div className="font-mono text-sm font-bold text-[#F5F8FC] mt-1 tabular-nums">
                     {dossier.progress?.completedChallenges ?? 0}/{MOCK_TOTAL_CHALLENGES}
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Timing</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Timing</div>
                   {(() => {
                     const baseMs = dossier.progress?.liveElapsedMs ?? 0;
                     const running = Boolean(dossier.progress?.isTimerRunning);
@@ -379,14 +379,14 @@ export function MockOperatorXRayModal({
                             dossier.progress?.completedGameAt
                               ? 'text-[#00FF9D]'
                               : running
-                                ? 'text-[#00F0FF]'
-                                : 'text-[#FCD34D]'
+                                ? 'text-[#35D9FF]'
+                                : 'text-[#FFB800]'
                           }`}
                         >
                           <span>{formatDurationMs(liveMs)}</span>
                           {running && <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />}
                         </div>
-                        <div className="font-mono text-[10px] text-[#8B97AB] mt-0.5 truncate">
+                        <div className="font-mono text-[10px] text-[#B8C4D4] mt-0.5 truncate">
                           {doneStr
                             ? `${startedStr ? `${startedStr}→` : ''}${doneStr}`
                             : startedStr
@@ -398,14 +398,14 @@ export function MockOperatorXRayModal({
                   })()}
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Accuracy</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Accuracy</div>
                   <div className="font-mono text-sm font-bold text-[#00FF9D] mt-1 tabular-nums">
                     {dossier.progress?.correctChallenges ?? 0} OK ·{' '}
-                    <span className="text-[#FF5C85]">{dossier.progress?.incorrectSubmissions ?? 0} fails</span>
+                    <span className="text-[#FF2A5F]">{dossier.progress?.incorrectSubmissions ?? 0} fails</span>
                   </div>
                 </div>
                 <div className="chrono-glass-well rounded-xl p-3.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8B97AB]">Mock Code</div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#B8C4D4]">Mock Code</div>
                   <button
                     type="button"
                     onClick={copyAccessCode}
@@ -430,8 +430,8 @@ export function MockOperatorXRayModal({
                     <div
                       className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
                         dossier.progress?.proctorLocked
-                          ? 'bg-[#FF2A5F]/20 border-[#FF2A5F]/60 text-[#FF5C85]'
-                          : 'bg-[#FFB800]/18 border-[#FFB800]/50 text-[#FFD166]'
+                          ? 'bg-[#FF2A5F]/20 border-[#FF2A5F]/60 text-[#FF2A5F]'
+                          : 'bg-[#FFB800]/18 border-[#FFB800]/50 text-[#FFB800]'
                       }`}
                     >
                       {dossier.progress?.proctorLocked ? (
@@ -443,17 +443,17 @@ export function MockOperatorXRayModal({
                     <div className="min-w-0">
                       <div
                         className={`font-mono text-xs font-bold uppercase tracking-wider ${
-                          dossier.progress?.proctorLocked ? 'text-[#FF85A1]' : 'text-[#FFD166]'
+                          dossier.progress?.proctorLocked ? 'text-[#FF2A5F]' : 'text-[#FFB800]'
                         }`}
                       >
                         {dossier.progress?.proctorLocked
                           ? `MOCK WORKSTATION LOCKED (${dossier.progress?.proctorWarningsCount ?? PROCTOR_MAX_WARNINGS} VIOLATIONS)`
                           : `MOCK PROCTORING WARNINGS: ${dossier.progress?.proctorWarningsCount ?? 0}/${PROCTOR_MAX_WARNINGS}`}
                       </div>
-                      <div className="text-xs text-[#E4ECF7] mt-0.5">
+                      <div className="text-xs text-[#F5F8FC] mt-0.5">
                         Last violation: {dossier.progress?.proctorLastViolation || 'Fullscreen exit / tab switch'}
                         {dossier.progress?.proctorLockedAt && (
-                          <span className="font-mono text-[11px] text-[#9FB0C8] ml-2">
+                          <span className="font-mono text-[11px] text-[#B8C4D4] ml-2">
                             · Locked at {new Date(dossier.progress.proctorLockedAt).toLocaleTimeString()}
                           </span>
                         )}
@@ -464,7 +464,7 @@ export function MockOperatorXRayModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => runMockGodAction('UNLOCK_PROCTOR')}
-                    className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shadow-[0_0_20px_rgba(0,255,157,0.28)]"
+                    className="px-4 py-2 rounded-lg bg-[#00FF9D] text-[#020408] font-mono text-xs font-bold hover:brightness-110 inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shadow-[0_0_22px_rgba(0,240,255,0.22)]"
                   >
                     <Unlock className="w-3.5 h-3.5" />
                     <span>
@@ -482,7 +482,7 @@ export function MockOperatorXRayModal({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 {/* Chamber Warp */}
                 <div className="lg:col-span-6 chrono-glass-well rounded-xl p-4 space-y-2.5">
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FCD34D] flex items-center gap-1.5">
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFB800] flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5" />
                     <span>Live Chamber Teleport (Instant SSE Sync)</span>
                   </div>
@@ -497,8 +497,8 @@ export function MockOperatorXRayModal({
                           onClick={() => runMockGodAction('TELEPORT_CHAMBER', { chamber: ch.num })}
                           className={`px-3 py-1.5 rounded-lg font-mono text-xs font-bold transition-all whitespace-nowrap disabled:opacity-50 ${
                             isCurrent
-                              ? 'bg-[#F59E0B] text-[#050810]'
-                              : 'bg-white/[0.04] border border-white/[0.12] text-[#D6E2F0] hover:border-[#F59E0B] hover:text-[#FCD34D]'
+                              ? 'bg-[#FFB800] text-[#020408]'
+                              : 'bg-white/[0.04] border border-white/[0.12] text-[#F5F8FC] hover:border-[#FFB800] hover:text-[#FFB800]'
                           }`}
                         >
                           C0{ch.num} · {ch.short}
@@ -510,7 +510,7 @@ export function MockOperatorXRayModal({
 
                 {/* Session & Account Overrides */}
                 <div className="lg:col-span-6 chrono-glass-well rounded-xl p-4 space-y-2.5">
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF5C85] flex items-center gap-1.5">
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF2A5F] flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5" />
                     <span>Mock Session &amp; Run Overrides</span>
                   </div>
@@ -519,7 +519,7 @@ export function MockOperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => runMockGodAction('FORCE_SYNC')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 text-[#8BF7FF] hover:bg-[#00F0FF]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 text-[#35D9FF] hover:bg-[#35D9FF]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>SSE Sync</span>
@@ -529,7 +529,7 @@ export function MockOperatorXRayModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={() => runMockGodAction('FORCE_KICK')}
-                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/12 border border-[#FFB800]/55 text-[#FFD166] hover:bg-[#FFB800]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/12 border border-[#FFB800]/55 text-[#FFB800] hover:bg-[#FFB800]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                     >
                       <UserX className="w-3.5 h-3.5" />
                       <span>{busyAction === 'FORCE_KICK' ? 'Kicking...' : 'Force Kick'}</span>
@@ -541,8 +541,8 @@ export function MockOperatorXRayModal({
                       onClick={() => runMockGodAction('TOGGLE_ACTIVE', { isActive: !dossier.student.isActive })}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 ${
                         dossier.student.isActive
-                          ? 'bg-[#FF2A5F]/12 border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24'
-                          : 'bg-[#00FF9D]/14 border-[#00FF9D]/55 text-[#00FF9D] hover:bg-[#00FF9D]/24'
+                          ? 'bg-[#FF2A5F]/12 border-[#FF2A5F]/55 text-[#FF2A5F] hover:bg-[#FF2A5F]/24'
+                          : 'bg-[#00FF9D]/14 border-[#00FF9D]/55 text-[#00FF9D] hover:brightness-110/24'
                       }`}
                     >
                       {dossier.student.isActive ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -557,7 +557,7 @@ export function MockOperatorXRayModal({
                           setConfirmReset(true);
                           setConfirmFinish(false);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/55 text-[#FF85A1] hover:bg-[#FF2A5F]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/55 text-[#FF2A5F] hover:bg-[#FF2A5F]/24 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Wipe to M01</span>
@@ -575,7 +575,7 @@ export function MockOperatorXRayModal({
                         <button
                           type="button"
                           onClick={() => setConfirmReset(false)}
-                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-slate-300"
+                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-[#F5F8FC]"
                         >
                           Cancel
                         </button>
@@ -586,8 +586,8 @@ export function MockOperatorXRayModal({
               </div>
 
               {/* Tactical Mock Macros Strip */}
-              <div className="chrono-glass-well rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border border-[#F59E0B]/25">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FCD34D] flex items-center gap-1.5">
+              <div className="chrono-glass-well rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 border border-[#FFB800]/25">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFB800] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Mock Tactical Macros</span>
                 </div>
@@ -596,7 +596,7 @@ export function MockOperatorXRayModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => runMockGodAction('CLEAR_WRONG_ATTEMPTS')}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00FF9D] hover:text-[#00FF9D] text-xs font-mono font-bold text-[#DCE6F4] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#00FF9D] hover:text-[#00FF9D] text-xs font-mono font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
                     <Eraser className="w-3.5 h-3.5 text-[#00FF9D]" />
                     <span>Clear Wrong Tries ({dossier.progress?.incorrectSubmissions ?? 0})</span>
@@ -606,9 +606,9 @@ export function MockOperatorXRayModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => runMockGodAction('UNLOCK_CUTSCENES')}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#F59E0B] hover:text-[#FCD34D] text-xs font-mono font-bold text-[#DCE6F4] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.14] hover:border-[#FFB800] hover:text-[#FFB800] text-xs font-mono font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
-                    <Film className="w-3.5 h-3.5 text-[#FCD34D]" />
+                    <Film className="w-3.5 h-3.5 text-[#FFB800]" />
                     <span>Unlock Intro (MCS01)</span>
                   </button>
 
@@ -620,9 +620,9 @@ export function MockOperatorXRayModal({
                         setConfirmFinish(true);
                         setConfirmReset(false);
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#C4B5FD]/14 border border-[#C4B5FD]/55 hover:bg-[#C4B5FD]/26 text-xs font-mono font-bold text-[#E6DCFF] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/55 hover:bg-[#35D9FF]/26 text-xs font-mono font-bold text-[#F5F8FC] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                     >
-                      <Award className="w-3.5 h-3.5 text-[#C4B5FD]" />
+                      <Award className="w-3.5 h-3.5 text-[#35D9FF]" />
                       <span>Instant {MOCK_TOTAL_CHALLENGES}/{MOCK_TOTAL_CHALLENGES} Finish</span>
                     </button>
                   ) : (
@@ -631,14 +631,14 @@ export function MockOperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runMockGodAction('INSTANT_FINISH')}
-                        className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] text-xs font-mono font-bold whitespace-nowrap disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020408] text-xs font-mono font-bold whitespace-nowrap disabled:opacity-50"
                       >
                         {busyAction === 'INSTANT_FINISH' ? 'Finalizing...' : `Confirm ${MOCK_TOTAL_CHALLENGES}/${MOCK_TOTAL_CHALLENGES} Finish`}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmFinish(false)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-slate-300"
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-xs font-mono text-[#F5F8FC]"
                       >
                         Cancel
                       </button>
@@ -650,11 +650,11 @@ export function MockOperatorXRayModal({
               {/* Direct Whisper to This Mock Student */}
               <form onSubmit={handleWhisper} className="chrono-glass-well rounded-xl p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <Radio className="w-4 h-4 text-[#FCD34D] shrink-0" />
+                  <Radio className="w-4 h-4 text-[#FFB800] shrink-0" />
                   <select
                     value={whisperSeverity}
                     onChange={(e) => setWhisperSeverity(e.target.value as 'INFO' | 'ALERT' | 'OVERRIDE' | 'ECHO_GLITCH')}
-                    className="px-2.5 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs font-mono text-white"
+                    className="px-2.5 py-2 rounded-lg bg-[#020408] border border-white/[0.12] text-xs font-mono text-white"
                   >
                     <option value="INFO">INFO · BRIEFING</option>
                     <option value="ALERT">ALERT · PRIORITY</option>
@@ -666,19 +666,19 @@ export function MockOperatorXRayModal({
                     onChange={(e) => setWhisperText(e.target.value)}
                     maxLength={280}
                     placeholder={`Direct live transmission to ${dossier.student.mockId}...`}
-                    className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#03050A] border border-white/[0.12] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#F59E0B]"
+                    className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#020408] border border-white/[0.12] text-xs text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#FFB800]"
                   />
                   <button
                     type="submit"
                     disabled={busyAction !== null || !whisperText.trim()}
-                    className="px-4 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#050810] text-xs font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5 disabled:opacity-50"
+                    className="px-4 py-2 rounded-lg bg-[#FFB800] hover:bg-[#FFB800] text-[#020408] text-xs font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Transmit</span>
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F829C] mr-1">Quick Presets:</span>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#B8C4D4] mr-1">Quick Presets:</span>
                   {[
                     { sev: 'INFO' as const, label: 'Invigilator Coming', text: 'Stay seated — an invigilator is coming over to assist your mock workstation.' },
                     { sev: 'ALERT' as const, label: 'Final 5 Min', text: 'Mock Arena Notice: Final stretch! Complete your remaining stations up to M20.' },
@@ -692,7 +692,7 @@ export function MockOperatorXRayModal({
                         setWhisperSeverity(preset.sev);
                         setWhisperText(preset.text);
                       }}
-                      className="px-2 py-1 rounded bg-white/[0.04] border border-white/[0.09] hover:border-[#F59E0B]/60 hover:text-[#FCD34D] font-mono text-[10px] text-[#A8B8CE] transition-colors"
+                      className="px-2 py-1 rounded bg-white/[0.04] border border-white/[0.09] hover:border-[#FFB800]/60 hover:text-[#FFB800] font-mono text-[10px] text-[#B8C4D4] transition-colors"
                     >
                       {preset.label}
                     </button>
@@ -701,17 +701,17 @@ export function MockOperatorXRayModal({
               </form>
 
               {/* 20-Station Interactive Bulk Matrix */}
-              <div className="chrono-glass-well rounded-xl p-4 space-y-3.5 border border-[#F59E0B]/25">
+              <div className="chrono-glass-well rounded-xl p-4 space-y-3.5 border border-[#FFB800]/25">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFFFFF]">
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5F8FC]">
                       {MOCK_TOTAL_CHALLENGES}-Station Mock Neural Matrix · Bulk Override
                     </div>
-                    <div className="text-[11px] text-[#8FA4BE] mt-0.5">
+                    <div className="text-[11px] text-[#B8C4D4] mt-0.5">
                       Click to toggle cells · Hold <kbd className="chrono-kbd">Shift</kbd> + Click for range · Mark selected Correct, Incorrect, or Pending in 1 shot.
                     </div>
                   </div>
-                  <div className="flex items-center gap-3.5 text-[11px] font-mono text-[#9FB0C8]">
+                  <div className="flex items-center gap-3.5 text-[11px] font-mono text-[#B8C4D4]">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#00FF9D]" /> Correct ({dossier.progress?.correctChallenges ?? 0})
                     </span>
@@ -737,8 +737,8 @@ export function MockOperatorXRayModal({
                           onClick={() => toggleChamberSelection(ch.num)}
                           className={`px-2.5 py-1 rounded-md border font-mono text-[10px] font-bold transition-all ${
                             allIn
-                              ? 'bg-[#F59E0B] text-[#050810] border-[#F59E0B]'
-                              : 'bg-white/[0.04] border-white/[0.1] text-[#C8D6E8] hover:border-[#F59E0B]/70 hover:text-[#FCD34D]'
+                              ? 'bg-[#FFB800] text-[#020408] border-[#FFB800]'
+                              : 'bg-white/[0.04] border-white/[0.1] text-[#35D9FF] hover:border-[#FFB800]/70 hover:text-[#FFB800]'
                           }`}
                         >
                           C{ch.num} ({ch.range})
@@ -760,7 +760,7 @@ export function MockOperatorXRayModal({
                         key={mode}
                         type="button"
                         onClick={() => selectByFilter(mode)}
-                        className="px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.09] hover:border-[#F59E0B]/60 hover:text-white font-mono text-[10px] text-[#9FB0C8] transition-colors"
+                        className="px-2 py-1 rounded-md bg-white/[0.03] border border-white/[0.09] hover:border-[#FFB800]/60 hover:text-white font-mono text-[10px] text-[#B8C4D4] transition-colors"
                       >
                         {label}
                       </button>
@@ -779,13 +779,13 @@ export function MockOperatorXRayModal({
                         }
                       }}
                       placeholder="Range: 1-5, 14"
-                      className="w-32 px-2.5 py-1 rounded-md bg-[#03050A] border border-white/[0.12] font-mono text-[11px] text-white placeholder:text-[#556377] focus:outline-none focus:border-[#F59E0B]"
+                      className="w-32 px-2.5 py-1 rounded-md bg-[#020408] border border-white/[0.12] font-mono text-[11px] text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#FFB800]"
                     />
                     <button
                       type="button"
                       onClick={applyRangeSpec}
                       disabled={!rangeSpec.trim()}
-                      className="px-2.5 py-1 rounded-md bg-[#F59E0B]/18 border border-[#F59E0B]/50 text-[#FCD34D] hover:bg-[#F59E0B] hover:text-[#050810] font-mono text-[10px] font-bold disabled:opacity-40 transition-colors"
+                      className="px-2.5 py-1 rounded-md bg-[#FFB800]/18 border border-[#FFB800]/50 text-[#FFB800] hover:bg-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold disabled:opacity-40 transition-colors"
                     >
                       Select
                     </button>
@@ -800,8 +800,8 @@ export function MockOperatorXRayModal({
                       cell.status === 'CORRECT'
                         ? 'bg-[#00FF9D]/20 border-[#00FF9D]/65 text-[#00FF9D]'
                         : cell.status === 'INCORRECT'
-                          ? 'bg-[#FF2A5F]/22 border-[#FF2A5F]/75 text-[#FF7A9C]'
-                          : 'bg-white/[0.03] border-white/[0.1] text-[#8B97AB] hover:border-[#F59E0B]/70 hover:text-[#FCD34D]';
+                          ? 'bg-[#FF2A5F]/22 border-[#FF2A5F]/75 text-[#FF2A5F]'
+                          : 'bg-white/[0.03] border-white/[0.1] text-[#B8C4D4] hover:border-[#FFB800]/70 hover:text-[#FFB800]';
                     return (
                       <button
                         key={cell.id}
@@ -810,14 +810,14 @@ export function MockOperatorXRayModal({
                         title={`${cell.id} (Src: ${cell.sourceId}): ${cell.title} [Chamber ${cell.chamber} · ${cell.status}]`}
                         className={`relative h-10 rounded-lg border font-mono text-xs font-bold transition-all flex flex-col items-center justify-center ${colorCls} ${
                           isSelected
-                            ? 'ring-2 ring-[#F59E0B] ring-offset-1 ring-offset-[#04070E] scale-105 z-10 brightness-125'
+                            ? 'ring-2 ring-[#FFB800] ring-offset-1 ring-offset-[#020408] scale-105 z-10 brightness-125'
                             : ''
                         }`}
                       >
                         <span>{cell.id}</span>
                         <span className="text-[9px] opacity-70 font-normal">C0{cell.chamber}</span>
                         {isSelected && (
-                          <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#F59E0B] shadow-[0_0_6px_#F59E0B]" />
+                          <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#FFB800] " />
                         )}
                       </button>
                     );
@@ -826,11 +826,11 @@ export function MockOperatorXRayModal({
 
                 {/* Bulk / Single Action Bar */}
                 {selectedIds.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-[#F59E0B]/25 bg-[#090704]/90 -mx-4 -mb-4 px-4 py-3.5 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-3 pt-3 border-t border-[#FFB800]/25 bg-[#020408]/90 -mx-4 -mb-4 px-4 py-3.5 rounded-b-xl flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       {singleSelectedStation ? (
                         <>
-                          <div className="font-mono text-xs text-[#FCD34D] font-bold">
+                          <div className="font-mono text-xs text-[#FFB800] font-bold">
                             {singleSelectedStation.id} (Src {singleSelectedStation.sourceId}) · Chamber 0
                             {singleSelectedStation.chamber} · {singleSelectedStation.category} ·{' '}
                             <span className="text-white">{singleSelectedStation.status}</span>
@@ -839,10 +839,10 @@ export function MockOperatorXRayModal({
                         </>
                       ) : (
                         <>
-                          <div className="font-mono text-xs text-[#FCD34D] font-bold uppercase tracking-wider">
+                          <div className="font-mono text-xs text-[#FFB800] font-bold uppercase tracking-wider">
                             {selectedIds.length} MOCK STATIONS SELECTED FOR BULK OVERRIDE
                           </div>
-                          <div className="font-mono text-[11px] text-[#9FB0C8] truncate max-w-md">
+                          <div className="font-mono text-[11px] text-[#B8C4D4] truncate max-w-md">
                             {selectedIds.join(', ')}
                           </div>
                         </>
@@ -854,7 +854,7 @@ export function MockOperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runBulkStations('CORRECT')}
-                        className="px-3.5 py-2 rounded-lg bg-[#00FF9D] text-[#020509] font-mono text-xs font-bold hover:bg-[#52FFC0] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_18px_rgba(0,255,157,0.28)]"
+                        className="px-3.5 py-2 rounded-lg bg-[#00FF9D] text-[#020408] font-mono text-xs font-bold hover:brightness-110 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_22px_rgba(0,240,255,0.22)]"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>
@@ -868,7 +868,7 @@ export function MockOperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runBulkStations('INCORRECT')}
-                        className="px-3.5 py-2 rounded-lg bg-[#FF2A5F] text-[#FFFFFF] font-mono text-xs font-bold hover:bg-[#FF517D] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_18px_rgba(255,42,95,0.3)]"
+                        className="px-3.5 py-2 rounded-lg bg-[#FF2A5F] text-[#F5F8FC] font-mono text-xs font-bold hover:bg-[#FF2A5F] inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-[0_0_24px_rgba(255,42,95,0.3)]"
                       >
                         <XCircle className="w-3.5 h-3.5" />
                         <span>Mark Incorrect ({selectedIds.length})</span>
@@ -878,7 +878,7 @@ export function MockOperatorXRayModal({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => runBulkStations('PENDING')}
-                        className="px-3 py-2 rounded-lg bg-white/[0.06] border border-white/[0.16] hover:border-[#F59E0B] text-[#DCE6F4] hover:text-[#FCD34D] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                        className="px-3 py-2 rounded-lg bg-white/[0.06] border border-white/[0.16] hover:border-[#FFB800] text-[#F5F8FC] hover:text-[#FFB800] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Reset Pending</span>
@@ -887,7 +887,7 @@ export function MockOperatorXRayModal({
                       <button
                         type="button"
                         onClick={() => setSelectedIds([])}
-                        className="p-2 rounded-lg text-[#8FA4BE] hover:text-white hover:bg-white/[0.08]"
+                        className="p-2 rounded-lg text-[#B8C4D4] hover:text-white hover:bg-white/[0.08]"
                         title="Clear selection"
                       >
                         <X className="w-4 h-4" />
@@ -899,23 +899,23 @@ export function MockOperatorXRayModal({
 
               {/* Recent Attempt Stream */}
               <div className="chrono-glass-well rounded-xl overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-white/[0.08] font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#9FB0C8]">
+                <div className="px-4 py-2.5 border-b border-white/[0.08] font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#B8C4D4]">
                   Recent Mock Attempt Telemetry ({dossier.recentAttempts.length})
                 </div>
                 {dossier.recentAttempts.length === 0 ? (
-                  <div className="p-4 text-xs font-mono text-slate-500">No mock submissions recorded yet.</div>
+                  <div className="p-4 text-xs font-mono text-[#B8C4D4]">No mock submissions recorded yet.</div>
                 ) : (
                   <div className="divide-y divide-white/[0.05] max-h-48 overflow-y-auto">
                     {dossier.recentAttempts.map((a) => (
                       <div key={a.id} className="px-4 py-2 flex items-center justify-between gap-3 text-xs font-mono">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={a.isCorrect ? 'text-[#00FF9D] font-bold' : 'text-[#FF5C85] font-bold'}>
+                          <span className={a.isCorrect ? 'text-[#00FF9D] font-bold' : 'text-[#FF2A5F] font-bold'}>
                             {a.isCorrect ? 'PASS' : 'FAIL'}
                           </span>
-                          <span className="text-[#FCD34D]">{a.challengeId}</span>
-                          <span className="text-[#D0DCEB] truncate">{a.title}</span>
+                          <span className="text-[#FFB800]">{a.challengeId}</span>
+                          <span className="text-[#35D9FF] truncate">{a.title}</span>
                         </div>
-                        <span className="text-[#6F7D92] shrink-0 tabular-nums">
+                        <span className="text-[#B8C4D4] shrink-0 tabular-nums">
                           {new Date(a.createdAt).toLocaleTimeString()}
                         </span>
                       </div>

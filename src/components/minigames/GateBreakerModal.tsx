@@ -141,7 +141,7 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between text-xs font-mono text-[#9FB0C8] tabular-nums">
+      <div className="flex items-center justify-between text-xs font-mono text-[#B8C4D4] tabular-nums">
         <span>
           Phase Lock <strong className="text-white">{round}/{totalRounds}</strong>
         </span>
@@ -154,7 +154,7 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
                 key={i}
                 className={`h-2.5 w-8 rounded-sm transition-colors ${
                   done
-                    ? 'bg-[#00FF9D] shadow-[0_0_10px_rgba(0,255,157,0.6)]'
+                    ? 'bg-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                     : active
                       ? 'bg-[#00F0FF]'
                       : 'bg-white/10'
@@ -167,11 +167,11 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
 
       {/* Containment Rail */}
       <div
-        className={`relative h-20 rounded-xl bg-[#050912] border transition-colors overflow-hidden select-none ${
+        className={`relative h-20 rounded-xl bg-[#020408] border transition-colors overflow-hidden select-none ${
           flash === 'HIT'
-            ? 'border-[#00FF9D] shadow-[0_0_28px_rgba(0,255,157,0.3)]'
+            ? 'border-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
             : flash === 'MISS'
-              ? 'border-[#FF2A5F] shadow-[0_0_28px_rgba(255,42,95,0.35)]'
+              ? 'border-[#FF2A5F] shadow-[0_0_24px_rgba(255,42,95,0.3)]'
               : 'border-white/15'
         }`}
       >
@@ -187,20 +187,20 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
 
         {/* Green Target Sweet-Spot */}
         <div
-          className="absolute inset-y-2 rounded-lg bg-[#00FF9D]/22 border-2 border-[#00FF9D] shadow-[0_0_22px_rgba(0,255,157,0.35)] flex items-center justify-center"
+          className="absolute inset-y-2 rounded-lg bg-[#00FF9D]/22 border-2 border-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)] flex items-center justify-center"
           style={{
             left: `${zone.start * 100}%`,
             width: `${zone.width * 100}%`,
           }}
         >
-          <span className="font-mono text-[10px] font-bold tracking-widest text-[#A7F3D0] uppercase">
+          <span className="font-mono text-[10px] font-bold tracking-widest text-[#00FF9D] uppercase">
             LOCK
           </span>
         </div>
 
         {/* Sweeping Plasma Needle */}
         <div
-          className="absolute top-1 bottom-1 w-2.5 -ml-1.25 rounded-full bg-white shadow-[0_0_18px_#00F0FF,0_0_6px_#FFFFFF]"
+          className="absolute top-1 bottom-1 w-2.5 -ml-1.25 rounded-sm bg-[#F5F8FC] border border-[#00F0FF]"
           style={{
             left: `${pos * 100}%`,
             willChange: 'left',
@@ -209,13 +209,13 @@ function ReactorStabilizerEngine({ gate, onSuccess, onFail }: EngineProps) {
       </div>
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <p className="text-sm text-[#B8C6D8]">
+        <p className="text-sm text-[#35D9FF]">
           Hit <kbd className="chrono-kbd text-xs mx-1">Space</kbd> or click when the white needle crosses the green zone.
         </p>
         <button
           type="button"
           onClick={handleLock}
-          className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#00F0FF] hover:bg-[#38F5FF] text-[#050810] font-display font-extrabold text-sm tracking-wide transition-transform active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+          className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#00F0FF] hover:bg-[#35D9FF] text-[#020408] font-display font-extrabold text-sm tracking-wide transition-transform active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
         >
           Lock Phase
         </button>
@@ -416,7 +416,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
       // Target sine wave (dashed cyan)
       ctx.save();
       ctx.setLineDash([7, 6]);
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.82)';
+      ctx.strokeStyle = 'rgba(0,240,255, 0.82)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       for (let x = 0; x <= w; x += 4) {
@@ -430,7 +430,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
 
       // Player sine wave
       const isAligned = match >= FREQ_ALIGN_THRESHOLD;
-      ctx.strokeStyle = isAligned ? '#00FF9D' : '#FFB800';
+      ctx.strokeStyle = isAligned ? "#00FF9D" : "#FFB800";
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let x = 0; x <= w; x += 4) {
@@ -471,9 +471,9 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
   if (stage === 'SWIPE') {
     return (
       <div className="space-y-5">
-        <div className="flex items-center justify-between text-xs font-mono text-[#9FB0C8]">
+        <div className="flex items-center justify-between text-xs font-mono text-[#B8C4D4]">
           <span>Step 1 of 2 · Security Keycard Reader</span>
-          <span className={swipeTone === 'OK' ? 'text-[#00FF9D]' : swipeTone === 'WARN' ? 'text-[#FFB800]' : 'text-[#00F0FF]'}>
+          <span className={swipeTone === 'OK' ? 'text-[#00FF9D]' : swipeTone === 'WARN' ? 'text-[#FFB800]' : 'text-[#35D9FF]'}>
             {swipeErrors > 0 ? `Attempts: ${swipeErrors}/4` : 'Reader Ready'}
           </span>
         </div>
@@ -484,20 +484,20 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={finishSwipe}
           onPointerCancel={finishSwipe}
-          className="relative h-28 rounded-xl bg-[#050912] border border-white/15 px-3 flex items-center select-none touch-none overflow-hidden"
+          className="relative h-28 rounded-xl bg-[#020408] border border-white/15 px-3 flex items-center select-none touch-none overflow-hidden"
         >
           {/* Reader Rail Groove */}
           <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-3 rounded-full bg-white/[0.06] border border-white/10" />
 
           {/* Right-side Scanner Light */}
           <div className="absolute right-4 top-3 flex items-center gap-2 font-mono text-[10px] tracking-wider">
-            <span className="text-[#9FB0C8]">SCANNER</span>
+            <span className="text-[#B8C4D4]">SCANNER</span>
             <span
               className={`w-2.5 h-2.5 rounded-full ${
                 swipeTone === 'OK'
-                  ? 'bg-[#00FF9D] shadow-[0_0_10px_#00FF9D]'
+                  ? 'bg-[#00FF9D] '
                   : swipeTone === 'WARN'
-                    ? 'bg-[#FF2A5F] shadow-[0_0_10px_#FF2A5F]'
+                    ? 'bg-[#FF2A5F] '
                     : 'bg-[#FFB800]'
               }`}
             />
@@ -528,15 +528,15 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
                 }, 400);
               }
             }}
-            className="relative z-10 w-28 h-16 rounded-lg bg-gradient-to-br from-[#1B2B44] via-[#101C30] to-[#0A1322] border border-[#00F0FF]/65 shadow-[0_6px_22px_rgba(0,0,0,0.65)] flex flex-col justify-between p-2.5 cursor-grab active:cursor-grabbing"
+            className="relative z-10 w-28 h-16 rounded-lg bg-gradient-to-br from-[#0E131E] via-[#070A11] to-[#070A11] border border-[#00F0FF]/65 shadow-[0_0_22px_rgba(0,240,255,0.22)] flex flex-col justify-between p-2.5 cursor-grab active:cursor-grabbing"
             style={{
               transform: `translateX(${cardProgress * Math.max(0, (trackRef.current?.clientWidth ?? 480) - 136)}px)`,
               willChange: 'transform',
             }}
           >
             <div className="flex items-center justify-between">
-              <CreditCard className="w-4 h-4 text-[#00F0FF]" />
-              <span className="font-mono text-[9px] font-bold text-[#9FB0C8]">MVA-01</span>
+              <CreditCard className="w-4 h-4 text-[#35D9FF]" />
+              <span className="font-mono text-[9px] font-bold text-[#B8C4D4]">MVA-01</span>
             </div>
             <div className="h-2.5 w-full rounded-sm bg-[#FFB800]/75" />
           </div>
@@ -544,7 +544,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
 
         <p
           className={`text-sm font-medium ${
-            swipeTone === 'OK' ? 'text-[#00FF9D]' : swipeTone === 'WARN' ? 'text-[#FFB800]' : 'text-[#C8D6E8]'
+            swipeTone === 'OK' ? 'text-[#00FF9D]' : swipeTone === 'WARN' ? 'text-[#FFB800]' : 'text-[#35D9FF]'
           }`}
         >
           {swipeStatus}
@@ -558,14 +558,14 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between text-xs font-mono text-[#9FB0C8] tabular-nums">
+      <div className="flex items-center justify-between text-xs font-mono text-[#B8C4D4] tabular-nums">
         <span>Step 2 of 2 · Match the Cyan Signal Wave</span>
         <span className={aligned ? 'text-[#00FF9D] font-bold' : 'text-[#FFB800]'}>
           Signal Lock: {syncPct}% {aligned ? `· Locking ${lockPct}%` : ''}
         </span>
       </div>
 
-      <div className="rounded-xl overflow-hidden bg-[#050912] border border-white/15 relative">
+      <div className="rounded-xl overflow-hidden bg-[#020408] border border-white/15 relative">
         <canvas ref={waveCanvasRef} width={560} height={150} className="w-full h-[150px] block" />
         {/* Smooth lock progress bar along the bottom of the oscilloscope */}
         <div className="h-1.5 w-full bg-white/[0.06]">
@@ -578,9 +578,9 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <label className="block space-y-2">
-          <div className="flex justify-between text-xs font-mono text-[#C8D6E8] tabular-nums">
+          <div className="flex justify-between text-xs font-mono text-[#35D9FF] tabular-nums">
             <span>Frequency</span>
-            <span className="text-[#00F0FF]">{userFreq.toFixed(1)} Hz</span>
+            <span className="text-[#35D9FF]">{userFreq.toFixed(1)} Hz</span>
           </div>
           <input
             type="range"
@@ -594,9 +594,9 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
         </label>
 
         <label className="block space-y-2">
-          <div className="flex justify-between text-xs font-mono text-[#C8D6E8] tabular-nums">
+          <div className="flex justify-between text-xs font-mono text-[#35D9FF] tabular-nums">
             <span>Amplitude</span>
-            <span className="text-[#00F0FF]">{Math.round(userAmp * 100)}%</span>
+            <span className="text-[#35D9FF]">{Math.round(userAmp * 100)}%</span>
           </div>
           <input
             type="range"
@@ -610,7 +610,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
         </label>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-xs text-[#9FB0C8]">
+      <div className="flex items-center justify-between gap-3 text-xs text-[#B8C4D4]">
         <span>
           Match both sliders until the wave turns <strong className="text-[#00FF9D]">green (90%+)</strong> and hold briefly.
         </span>
@@ -618,7 +618,7 @@ function KeycardFrequencyEngine({ onSuccess, onFail }: EngineProps) {
           <button
             type="button"
             onClick={triggerFreqSuccess}
-            className="px-4 py-1.5 rounded-lg bg-[#00FF9D] text-[#04100B] font-mono text-xs font-bold hover:bg-[#34FFB2] whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-4 py-1.5 rounded-lg bg-[#00FF9D] text-[#020408] font-mono text-xs font-bold hover:brightness-110 whitespace-nowrap shrink-0 cursor-pointer"
           >
             Confirm Lock
           </button>
@@ -784,7 +784,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
         soundEngine.playReject();
         for (let i = 0; i < 12; i++) {
           const a = (Math.PI * 2 * i) / 12;
-          sparks.push({ x: player.x, y: player.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, life: 0.4, color: '#FF2A5F' });
+          sparks.push({ x: player.x, y: player.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, life: 0.4, color: "#FF2A5F" });
         }
         if (currentHp <= 0) {
           finished = true;
@@ -813,7 +813,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
           soundEngine.playInteract();
           for (let s = 0; s < 6; s++) {
             const a = Math.random() * Math.PI * 2;
-            sparks.push({ x: o.x, y: o.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, life: 0.3, color: '#00F0FF' });
+            sparks.push({ x: o.x, y: o.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, life: 0.3, color: "#00F0FF" });
           }
           orbs.splice(i, 1);
         }
@@ -845,11 +845,11 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
       }
 
       // Render Arena
-      ctx.fillStyle = '#050912';
+      ctx.fillStyle = "#020408";
       ctx.fillRect(0, 0, W, H);
 
       // Subtle arena grid
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.07)';
+      ctx.strokeStyle = 'rgba(0,240,255, 0.07)';
       ctx.lineWidth = 1;
       for (let gx = 40; gx < W; gx += 40) {
         ctx.beginPath();
@@ -869,7 +869,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
         if (l.warn > 0) {
           ctx.save();
           ctx.setLineDash([8, 6]);
-          ctx.strokeStyle = 'rgba(255, 184, 0, 0.72)';
+          ctx.strokeStyle = 'rgba(255,184,0, 0.72)';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(0, l.y);
@@ -877,9 +877,9 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
           ctx.stroke();
           ctx.restore();
         } else {
-          ctx.fillStyle = 'rgba(255, 42, 95, 0.28)';
+          ctx.fillStyle = 'rgba(255,42,95, 0.28)';
           ctx.fillRect(0, l.y - l.h / 2, W, l.h);
-          ctx.fillStyle = '#FF2A5F';
+          ctx.fillStyle = "#FF2A5F";
           ctx.fillRect(0, l.y - 3, W, 6);
         }
       }
@@ -888,11 +888,11 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
       for (const o of orbs) {
         ctx.beginPath();
         ctx.arc(o.x, o.y, o.r + 4, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 42, 95, 0.22)';
+        ctx.fillStyle = 'rgba(255,42,95, 0.22)';
         ctx.fill();
         ctx.beginPath();
         ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-        ctx.fillStyle = '#FF4D79';
+        ctx.fillStyle = "#FF2A5F";
         ctx.fill();
       }
 
@@ -901,18 +901,18 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
       if (!blink) {
         ctx.beginPath();
         ctx.arc(player.x, player.y, player.r + 11, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+        ctx.strokeStyle = 'rgba(0,240,255, 0.45)';
         ctx.lineWidth = 2;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-        ctx.fillStyle = '#00F0FF';
+        ctx.fillStyle = "#00F0FF";
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(player.x, player.y, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#050912';
+        ctx.fillStyle = "#020408";
         ctx.fill();
       }
 
@@ -944,21 +944,21 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
-        <div className="flex items-center gap-3 text-[#C8D6E8]">
+        <div className="flex items-center gap-3 text-[#35D9FF]">
           <span>
             Shield: <strong className={hp <= 1 ? 'text-[#FF2A5F]' : 'text-[#00FF9D]'}>{hp}/3</strong>
           </span>
           <span className="text-white/25">·</span>
           <span>
-            Deflected: <strong className="text-[#00F0FF]">{deflected}</strong>
+            Deflected: <strong className="text-[#35D9FF]">{deflected}</strong>
           </span>
         </div>
-        <span className="text-[#00F0FF] font-bold">
+        <span className="text-[#35D9FF] font-bold">
           Survive: {timeLeft.toFixed(1)}s
         </span>
       </div>
 
-      <div className="rounded-xl overflow-hidden border border-white/15 bg-[#050912]">
+      <div className="rounded-xl overflow-hidden border border-white/15 bg-[#020408]">
         <canvas
           ref={canvasRef}
           width={560}
@@ -969,7 +969,7 @@ function LaserShieldDodgeEngine({ gate, onSuccess, onFail }: EngineProps) {
         />
       </div>
 
-      <p className="text-xs text-[#9FB0C8]">
+      <p className="text-xs text-[#B8C4D4]">
         Move with <strong className="text-white">Mouse</strong> or <strong className="text-white">WASD / Arrows</strong>. Dodge amber-to-red laser beams; graze red orbs with your outer cyan ring to deflect them.
       </p>
     </div>
@@ -1094,12 +1094,12 @@ function NeuralGridMemoryEngine({ gate, onSuccess, onFail }: EngineProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs font-mono">
-        <span className="text-[#9FB0C8]">
-          ROUND <strong className="text-[#FCD34D]">{round} / {totalRounds}</strong>
+        <span className="text-[#B8C4D4]">
+          ROUND <strong className="text-[#FFB800]">{round} / {totalRounds}</strong>
         </span>
         <span
           className={`font-bold ${
-            phase === 'SHOWING' ? 'text-[#FFB800]' : phase === 'INPUT' ? 'text-[#00FF9D]' : 'text-[#00F0FF]'
+            phase === 'SHOWING' ? 'text-[#FFB800]' : phase === 'INPUT' ? 'text-[#00FF9D]' : 'text-[#35D9FF]'
           }`}
         >
           {phase === 'SHOWING'
@@ -1110,7 +1110,7 @@ function NeuralGridMemoryEngine({ gate, onSuccess, onFail }: EngineProps) {
         </span>
       </div>
 
-      <div className="max-w-[300px] mx-auto grid grid-cols-3 gap-3 p-4 rounded-2xl bg-[#050914] border border-white/12">
+      <div className="max-w-[300px] mx-auto grid grid-cols-3 gap-3 p-4 rounded-2xl bg-[#020408] border border-white/12">
         {Array.from({ length: 9 }).map((_, idx) => {
           const isLit = activeTile === idx;
           const isFlashOk = flashTile?.idx === idx && flashTile.ok;
@@ -1123,12 +1123,12 @@ function NeuralGridMemoryEngine({ gate, onSuccess, onFail }: EngineProps) {
               onClick={() => handleTilePick(idx)}
               className={`aspect-square rounded-xl border-2 font-mono text-lg font-extrabold transition-all duration-150 flex flex-col items-center justify-center ${
                 isFlashBad
-                  ? 'bg-[#FF2A5F]/35 border-[#FF2A5F] text-white shadow-[0_0_24px_rgba(255,42,95,0.65)] scale-95'
+                  ? 'bg-[#FF2A5F]/35 border-[#FF2A5F] text-white shadow-[0_0_24px_rgba(255,42,95,0.3)] scale-95'
                   : isLit || isFlashOk
-                    ? 'bg-[#00F0FF]/35 border-[#00F0FF] text-white shadow-[0_0_24px_rgba(0,240,255,0.65)] scale-105'
+                    ? 'bg-[#00F0FF]/35 border-[#00F0FF] text-white shadow-[0_0_22px_rgba(0,240,255,0.22)] scale-105'
                     : phase === 'INPUT'
-                      ? 'bg-[#0C1628] border-white/15 text-[#9FB0C8] hover:border-[#00F0FF]/65 hover:bg-[#10203A] hover:text-white cursor-pointer active:scale-95'
-                      : 'bg-[#08101E] border-white/10 text-[#607089] cursor-default'
+                      ? 'bg-[#070A11] border-white/15 text-[#B8C4D4] hover:border-[#00F0FF]/65 hover:bg-[#0E131E] hover:text-white cursor-pointer active:scale-95'
+                      : 'bg-[#070A11] border-white/10 text-[#B8C4D4] cursor-default'
               }`}
               aria-label={`Neural tile ${idx + 1}`}
             >
@@ -1138,7 +1138,7 @@ function NeuralGridMemoryEngine({ gate, onSuccess, onFail }: EngineProps) {
         })}
       </div>
 
-      <p className="text-xs text-[#9FB0C8] text-center">
+      <p className="text-xs text-[#B8C4D4] text-center">
         Watch the glowing cyan tiles, then click or press keys <strong className="text-white">1–9</strong> in the exact same order.
       </p>
     </div>
@@ -1238,8 +1238,8 @@ function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs font-mono">
-        <span className="text-[#9FB0C8]">
-          ACTIVE RING <strong className="text-[#FCD34D]">{Math.min(activeRing + 1, totalRings)} / {totalRings}</strong>
+        <span className="text-[#B8C4D4]">
+          ACTIVE RING <strong className="text-[#FFB800]">{Math.min(activeRing + 1, totalRings)} / {totalRings}</strong>
         </span>
         <span className="text-[#00FF9D] font-bold">TARGET: 12 O&apos;CLOCK GREEN NOTCH</span>
       </div>
@@ -1247,7 +1247,7 @@ function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
       <div className="flex justify-center py-2">
         <svg
           viewBox="0 0 240 240"
-          className="w-[230px] h-[230px] rounded-full bg-[#050A14] border border-white/12 shadow-[inset_0_0_32px_rgba(0,240,255,0.12)]"
+          className="w-[230px] h-[230px] rounded-full bg-[#020408] border border-white/12 shadow-[inset_0_0_32px_rgba(0,240,255,0.12)]"
         >
           {/* Top green target wedge */}
           <path
@@ -1256,7 +1256,7 @@ function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
             stroke="rgba(0,255,157,0.55)"
             strokeWidth="1.5"
           />
-          <line x1="120" y1="8" x2="120" y2="28" stroke="#00FF9D" strokeWidth="3" strokeLinecap="round" />
+          <line x1="120" y1="8" x2="120" y2="28" stroke={"#00FF9D"} strokeWidth="3" strokeLinecap="round" />
 
           {ringRadii.map((r, i) => {
             const isLocked = lockedAngles[i] !== null;
@@ -1273,7 +1273,7 @@ function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
                   cy="120"
                   r={r}
                   fill="none"
-                  stroke={isLocked ? '#00FF9D' : isActive ? '#00F0FF' : 'rgba(148,163,184,0.28)'}
+                  stroke={isLocked ? "#00FF9D" : isActive ? "#00F0FF" : 'rgba(148,163,184,0.28)'}
                   strokeWidth={isActive ? 5 : 3.5}
                   strokeDasharray={isLocked ? undefined : '10 6'}
                 />
@@ -1281,15 +1281,15 @@ function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
                   cx={px}
                   cy={py}
                   r={isActive ? 9 : 7}
-                  fill={isLocked ? '#00FF9D' : isActive ? '#FCD34D' : '#64748B'}
-                  stroke="#040812"
+                  fill={isLocked ? "#00FF9D" : isActive ? "#FFB800" : "#B8C4D4"}
+                  stroke={"#020408"}
                   strokeWidth="2"
                 />
               </g>
             );
           })}
 
-          <circle cx="120" cy="120" r="14" fill="#0B1628" stroke="#00F0FF" strokeWidth="2" />
+          <circle cx="120" cy="120" r="14" fill={"#070A11"} stroke={"#00F0FF"} strokeWidth="2" />
         </svg>
       </div>
 
@@ -1297,7 +1297,7 @@ function QuantumRingAlignEngine({ gate, onSuccess, onFail }: EngineProps) {
         <button
           type="button"
           onClick={lockActiveRing}
-          className="px-7 py-2.5 rounded-xl bg-[#00F0FF] hover:bg-[#38F5FF] text-[#040914] font-display font-extrabold text-sm tracking-wide cursor-pointer shadow-[0_0_24px_rgba(0,240,255,0.3)]"
+          className="px-7 py-2.5 rounded-xl bg-[#00F0FF] hover:bg-[#35D9FF] text-[#020408] font-display font-extrabold text-sm tracking-wide cursor-pointer shadow-[0_0_22px_rgba(0,240,255,0.22)]"
         >
           Lock Ring {Math.min(activeRing + 1, totalRings)} (Space)
         </button>
@@ -1452,7 +1452,7 @@ function EmpCoreInterceptorEngine({ gate, onSuccess, onFail }: EngineProps) {
         .filter((b) => b.ttl > 0);
 
       // Draw radar arena
-      ctx.fillStyle = '#050A14';
+      ctx.fillStyle = "#020408";
       ctx.fillRect(0, 0, W, H);
 
       // Concentric radar rings
@@ -1493,11 +1493,11 @@ function EmpCoreInterceptorEngine({ gate, onSuccess, onFail }: EngineProps) {
       ctx.beginPath();
       ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = s.hp >= 2 ? '#00F0FF' : '#FFB800';
+      ctx.strokeStyle = s.hp >= 2 ? "#00F0FF" : "#FFB800";
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = "#F5F8FC";
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1510,16 +1510,16 @@ function EmpCoreInterceptorEngine({ gate, onSuccess, onFail }: EngineProps) {
         ctx.arc(d.x, d.y, d.r + 4, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#FF2A5F';
+        ctx.fillStyle = "#FF2A5F";
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = '#FFD1DC';
+        ctx.strokeStyle = "#F5F8FC";
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = "#F5F8FC";
         ctx.font = 'bold 9px monospace';
         ctx.fillText('EMP', d.x, d.y);
       }
@@ -1566,14 +1566,14 @@ function EmpCoreInterceptorEngine({ gate, onSuccess, onFail }: EngineProps) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs font-mono">
-        <span className="text-[#9FB0C8]">
-          SHIELD INTEGRITY <strong className={shieldHp > 1 ? 'text-[#00FF9D]' : 'text-[#FF5C85]'}>{shieldHp} / 3</strong>
+        <span className="text-[#B8C4D4]">
+          SHIELD INTEGRITY <strong className={shieldHp > 1 ? 'text-[#00FF9D]' : 'text-[#FF2A5F]'}>{shieldHp} / 3</strong>
         </span>
-        <span className="text-[#00F0FF] font-bold">NEUTRALIZED: {zappedCount}</span>
-        <span className="text-[#FCD34D] font-bold">TIME LEFT: {timeLeft}s</span>
+        <span className="text-[#35D9FF] font-bold">NEUTRALIZED: {zappedCount}</span>
+        <span className="text-[#FFB800] font-bold">TIME LEFT: {timeLeft}s</span>
       </div>
 
-      <div className="rounded-xl overflow-hidden border border-white/15 bg-[#050A14]">
+      <div className="rounded-xl overflow-hidden border border-white/15 bg-[#020408]">
         <canvas
           ref={canvasRef}
           width={560}
@@ -1583,8 +1583,8 @@ function EmpCoreInterceptorEngine({ gate, onSuccess, onFail }: EngineProps) {
         />
       </div>
 
-      <p className="text-xs text-[#9FB0C8]">
-        Click or tap incoming <strong className="text-[#FF6B8E]">red EMP drones</strong> to zap them before they strike the central Core.
+      <p className="text-xs text-[#B8C4D4]">
+        Click or tap incoming <strong className="text-[#FF2A5F]">red EMP drones</strong> to zap them before they strike the central Core.
       </p>
     </div>
   );
@@ -1716,7 +1716,7 @@ export function GateBreakerModal() {
           type="button"
           disabled={submitting}
           onClick={() => setConfirmMarkIncorrect(true)}
-          className="px-3.5 py-2 rounded-xl bg-[#FFB800]/[0.08] border border-[#FFB800]/45 text-[#FDE68A] hover:bg-[#FFB800]/[0.16] hover:border-[#FFB800]/80 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          className="px-3.5 py-2 rounded-xl bg-[#FFB800]/[0.08] border border-[#FFB800]/45 text-[#FFB800] hover:bg-[#FFB800]/[0.16] hover:border-[#FFB800]/80 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
           Mark Incorrect &amp; Unlock Gate (0 Bonus Pts)
         </button>
@@ -1726,7 +1726,7 @@ export function GateBreakerModal() {
             type="button"
             disabled={submitting}
             onClick={handleMarkIncorrect}
-            className="px-3.5 py-2 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-[#05080F] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-[#FFB800] hover:bg-[#FFB800] text-[#020408] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Logging...' : 'Confirm Incorrect & Unlock'}
           </button>
@@ -1734,7 +1734,7 @@ export function GateBreakerModal() {
             type="button"
             disabled={submitting}
             onClick={() => setConfirmMarkIncorrect(false)}
-            className="px-3 py-2 rounded-xl border border-white/15 text-[#C8D6E8] hover:text-white hover:bg-white/[0.06] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3 py-2 rounded-xl border border-white/15 text-[#35D9FF] hover:text-white hover:bg-white/[0.06] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -1745,12 +1745,12 @@ export function GateBreakerModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#02050B]/88 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={gate.title}
     >
-      <div className="relative w-full max-w-2xl chrono-glass rounded-2xl border border-white/[0.14] shadow-[0_32px_90px_rgba(0,0,0,0.92)] overflow-hidden">
+      <div className="relative w-full max-w-2xl chrono-glass rounded-2xl border border-white/[0.14] shadow-[0_0_22px_rgba(0,240,255,0.22)] overflow-hidden">
         {/* Top Accent Line */}
         <div
           className={`h-1 w-full ${
@@ -1767,20 +1767,20 @@ export function GateBreakerModal() {
         />
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#04070E]/90 flex items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-white/[0.08] bg-[#020408]/90 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
                 isMock
-                  ? 'bg-[#FFB800]/12 border-[#FFB800]/45 text-[#FCD34D]'
-                  : 'bg-[#00F0FF]/12 border-[#00F0FF]/45 text-[#00F0FF]'
+                  ? 'bg-[#FFB800]/12 border-[#FFB800]/45 text-[#FFB800]'
+                  : 'bg-[#00F0FF]/12 border-[#00F0FF]/45 text-[#35D9FF]'
               }`}
             >
               <MinigameIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#9FB0C8]">
-                <span className={isMock ? 'text-[#FCD34D] font-bold' : 'text-[#00F0FF] font-bold'}>
+              <div className="flex items-center gap-2 text-xs font-mono text-[#B8C4D4]">
+                <span className={isMock ? 'text-[#FFB800] font-bold' : 'text-[#35D9FF] font-bold'}>
                   Gate-Breaker
                 </span>
                 <span aria-hidden="true">·</span>
@@ -1796,7 +1796,7 @@ export function GateBreakerModal() {
             <button
               type="button"
               onClick={closeGateMinigame}
-              className="p-2 rounded-xl text-[#9FB0C8] hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer"
+              className="p-2 rounded-xl text-[#B8C4D4] hover:text-white hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer"
               aria-label="Close gate minigame"
             >
               <X className="w-5 h-5" />
@@ -1808,26 +1808,26 @@ export function GateBreakerModal() {
         <div className="p-6 space-y-5">
           {phase === 'BRIEFING' && (
             <div className="space-y-5">
-              <p className="text-base text-[#E6EEF8] leading-relaxed font-medium">
+              <p className="text-base text-[#F5F8FC] leading-relaxed font-medium">
                 {gate.briefing}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-[#070D19] border border-white/10 p-4 space-y-1">
+                <div className="rounded-xl bg-[#020408] border border-white/10 p-4 space-y-1">
                   <div className="flex items-center gap-2 text-[#00FF9D] font-mono text-xs font-bold">
                     <Sparkles className="w-4 h-4" />
                     <span>Clean Clear Reward</span>
                   </div>
-                  <p className="text-[#DCE7F7] font-mono tabular-nums">
+                  <p className="text-[#F5F8FC] font-mono tabular-nums">
                     +{GATE_REWARD_CONFIG.CLEAN_FIRST_TRY_POINTS} Bonus Pts · +{GATE_REWARD_CONFIG.CLEAN_FIRST_TRY_BATTERY_PCT}% Battery
                   </p>
                 </div>
-                <div className="rounded-xl bg-[#070D19] border border-white/10 p-4 space-y-1">
-                  <div className="flex items-center gap-2 text-[#00F0FF] font-mono text-xs font-bold">
+                <div className="rounded-xl bg-[#020408] border border-white/10 p-4 space-y-1">
+                  <div className="flex items-center gap-2 text-[#35D9FF] font-mono text-xs font-bold">
                     <BatteryCharging className="w-4 h-4" />
                     <span>Controls</span>
                   </div>
-                  <p className="text-[#C8D6E8] text-xs leading-relaxed">
+                  <p className="text-[#35D9FF] text-xs leading-relaxed">
                     {gate.controlsHint}
                   </p>
                 </div>
@@ -1840,7 +1840,7 @@ export function GateBreakerModal() {
                     soundEngine.playInteract();
                     setPhase('PLAYING');
                   }}
-                  className="px-7 py-3 rounded-xl bg-[#00F0FF] hover:bg-[#38F5FF] text-[#050810] font-display font-extrabold text-sm tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-7 py-3 rounded-xl bg-[#00F0FF] hover:bg-[#35D9FF] text-[#020408] font-display font-extrabold text-sm tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Start Breach
                 </button>
@@ -1896,7 +1896,7 @@ export function GateBreakerModal() {
               </div>
 
               <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-[#8E9EB5]">
+                <span className="text-xs text-[#B8C4D4]">
                   Unable to finish? Log as Incorrect to unlock the gate with 0 bonus points.
                 </span>
                 {renderMarkIncorrectControl()}
@@ -1907,14 +1907,14 @@ export function GateBreakerModal() {
           {phase === 'FAILED' && (
             <div className="space-y-5">
               <div className="rounded-xl bg-[#FF2A5F]/12 border border-[#FF2A5F]/50 p-4 flex items-start gap-3">
-                <XCircle className="w-5 h-5 text-[#FF5C85] shrink-0 mt-0.5" />
+                <XCircle className="w-5 h-5 text-[#FF2A5F] shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-white">Gate Breach Interrupted</p>
-                  <p className="text-sm text-[#FFD5E0]">{failReason}</p>
+                  <p className="text-sm text-[#F5F8FC]">{failReason}</p>
                 </div>
               </div>
 
-              <p className="text-xs font-mono text-[#9FB0C8]">
+              <p className="text-xs font-mono text-[#B8C4D4]">
                 Retry clear awards +{GATE_REWARD_CONFIG.RETRY_CLEAR_POINTS} Bonus Pts &amp; +{GATE_REWARD_CONFIG.RETRY_CLEAR_BATTERY_PCT}% Battery, or log as Incorrect to open the gate with 0 Bonus Pts (+{GATE_REWARD_CONFIG.OVERRIDE_BATTERY_PCT}% Battery).
               </p>
 
@@ -1925,7 +1925,7 @@ export function GateBreakerModal() {
                   type="button"
                   disabled={submitting}
                   onClick={handleRetry}
-                  className="px-6 py-2.5 rounded-xl bg-[#00F0FF] hover:bg-[#38F5FF] text-[#050810] font-display font-extrabold text-sm inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#00F0FF] hover:bg-[#35D9FF] text-[#020408] font-display font-extrabold text-sm inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Retry</span>
@@ -1945,7 +1945,7 @@ export function GateBreakerModal() {
               >
                 <CheckCircle2
                   className={`w-6 h-6 shrink-0 mt-0.5 ${
-                    markedIncorrect ? 'text-[#FCD34D]' : 'text-[#00FF9D]'
+                    markedIncorrect ? 'text-[#FFB800]' : 'text-[#00FF9D]'
                   }`}
                 />
                 <div className="space-y-1.5">
@@ -1954,7 +1954,7 @@ export function GateBreakerModal() {
                   </p>
                   <p
                     className={`text-sm font-mono tabular-nums ${
-                      markedIncorrect ? 'text-[#FEF3C7]' : 'text-[#D8FFF0]'
+                      markedIncorrect ? 'text-[#FFB800]' : 'text-[#F5F8FC]'
                     }`}
                   >
                     {reward && reward.bonusPoints > 0
@@ -1968,7 +1968,7 @@ export function GateBreakerModal() {
                 <button
                   type="button"
                   onClick={handleProceedAfterClear}
-                  className="px-7 py-3 rounded-xl bg-[#00FF9D] hover:bg-[#34FFB2] text-[#04100B] font-display font-extrabold text-sm tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-7 py-3 rounded-xl bg-[#00FF9D] hover:brightness-110 text-[#020408] font-display font-extrabold text-sm tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Continue
                 </button>

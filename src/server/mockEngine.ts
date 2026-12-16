@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import { db } from '../db/index.ts';
+import { db, isTransientDbError, withDbRetry } from '../db/index.ts';
 import {
   mockBatches,
   mockChallengeCompletions,
@@ -13,7 +13,7 @@ import {
   mockStudents,
 } from '../db/schema.ts';
 import { hashToken } from './auth.ts';
-import { getActiveGameModeStrict } from './systemMode.ts';
+import { getActiveGameModeStrict, SystemModeUnavailableError } from './systemMode.ts';
 import { MOCK_CUTSCENE_SEQUENCE } from '../shared/cutscenes.ts';
 import {
   MOCK_OBSTACLES_COUNT,
@@ -78,27 +78,29 @@ export async function resolveMockStudentSession(req: Request): Promise<
   const tokenHash = hashToken(rawToken);
   const now = new Date();
 
-  const rows = await db
-    .select({
-      sessionId: mockSessions.id,
-      sessionStatus: mockSessions.status,
-      sessionConnected: mockSessions.connected,
-      lastHeartbeatAt: mockSessions.lastHeartbeatAt,
-      sessionExpiresAt: mockSessions.expiresAt,
-      studentId: mockStudents.id,
-      mockId: mockStudents.mockId,
-      fullName: mockStudents.fullName,
-      className: mockStudents.className,
-      section: mockStudents.section,
-      isActive: mockStudents.isActive,
-      batchId: mockBatches.id,
-      batchStatus: mockBatches.status,
-    })
-    .from(mockSessions)
-    .innerJoin(mockStudents, eq(mockSessions.studentId, mockStudents.id))
-    .innerJoin(mockBatches, eq(mockSessions.batchId, mockBatches.id))
-    .where(and(eq(mockSessions.tokenHash, tokenHash), gt(mockSessions.expiresAt, now)))
-    .limit(1);
+  const rows = await withDbRetry(() =>
+    db
+      .select({
+        sessionId: mockSessions.id,
+        sessionStatus: mockSessions.status,
+        sessionConnected: mockSessions.connected,
+        lastHeartbeatAt: mockSessions.lastHeartbeatAt,
+        sessionExpiresAt: mockSessions.expiresAt,
+        studentId: mockStudents.id,
+        mockId: mockStudents.mockId,
+        fullName: mockStudents.fullName,
+        className: mockStudents.className,
+        section: mockStudents.section,
+        isActive: mockStudents.isActive,
+        batchId: mockBatches.id,
+        batchStatus: mockBatches.status,
+      })
+      .from(mockSessions)
+      .innerJoin(mockStudents, eq(mockSessions.studentId, mockStudents.id))
+      .innerJoin(mockBatches, eq(mockSessions.batchId, mockBatches.id))
+      .where(and(eq(mockSessions.tokenHash, tokenHash), gt(mockSessions.expiresAt, now)))
+      .limit(1)
+  );
 
   if (!rows.length) {
     return { ok: false, reason: 'EXPIRED', message: 'Mock session expired or signed out.' };
@@ -158,44 +160,49 @@ export async function requireMockStudent(
     req.mockSession = resolved.mockSession;
     return next();
   } catch (err) {
+    if (err instanceof SystemModeUnavailableError || isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock auth middleware error:', err);
     return res.status(500).json({ error: 'Mock authentication error.' });
   }
 }
 
 export async function getOrCreateMockProgress(studentId: number, batchId: number) {
-  const existing = await db
-    .select()
-    .from(mockPlayerProgress)
-    .where(eq(mockPlayerProgress.studentId, studentId))
-    .limit(1);
+  return withDbRetry(async () => {
+    const existing = await db
+      .select()
+      .from(mockPlayerProgress)
+      .where(eq(mockPlayerProgress.studentId, studentId))
+      .limit(1);
 
-  if (existing.length) return existing[0];
+    if (existing.length) return existing[0];
 
-  const inserted = await db
-    .insert(mockPlayerProgress)
-    .values({
-      studentId,
-      batchId,
-      currentChapter: 1,
-      currentObstacle: 1,
-      currentSector: 'MOCK_TRAINING_SECTOR',
-      posX: 170,
-      posY: 310,
-      discoveredRooms: ['mock_orientation_bay'],
-      repairedMachinery: [],
-      unlockedPathways: [],
-    })
-    .onConflictDoNothing()
-    .returning();
+    const inserted = await db
+      .insert(mockPlayerProgress)
+      .values({
+        studentId,
+        batchId,
+        currentChapter: 1,
+        currentObstacle: 1,
+        currentSector: 'MOCK_TRAINING_SECTOR',
+        posX: 170,
+        posY: 310,
+        discoveredRooms: ['mock_orientation_bay'],
+        repairedMachinery: [],
+        unlockedPathways: [],
+      })
+      .onConflictDoNothing()
+      .returning();
 
-  if (inserted.length) return inserted[0];
-  const refetched = await db
-    .select()
-    .from(mockPlayerProgress)
-    .where(eq(mockPlayerProgress.studentId, studentId))
-    .limit(1);
-  return refetched[0];
+    if (inserted.length) return inserted[0];
+    const refetched = await db
+      .select()
+      .from(mockPlayerProgress)
+      .where(eq(mockPlayerProgress.studentId, studentId))
+      .limit(1);
+    return refetched[0];
+  });
 }
 
 export async function buildMockProgressSnapshot(
@@ -204,16 +211,18 @@ export async function buildMockProgressSnapshot(
 ): Promise<StudentProgressSnapshot> {
   const prog = await getOrCreateMockProgress(studentId, batchId);
 
-  const [cRows, oRows, csRows, evRows] = await Promise.all([
-    db.select().from(mockChallengeCompletions).where(eq(mockChallengeCompletions.studentId, studentId)),
-    db.select().from(mockObstacleCompletions).where(eq(mockObstacleCompletions.studentId, studentId)),
-    db.select().from(mockCutsceneCheckpoints).where(eq(mockCutsceneCheckpoints.studentId, studentId)),
-    db
-      .select()
-      .from(mockEvidenceInventory)
-      .where(eq(mockEvidenceInventory.studentId, studentId))
-      .orderBy(asc(mockEvidenceInventory.collectedAt)),
-  ]);
+  const [cRows, oRows, csRows, evRows] = await withDbRetry(() =>
+    Promise.all([
+      db.select().from(mockChallengeCompletions).where(eq(mockChallengeCompletions.studentId, studentId)),
+      db.select().from(mockObstacleCompletions).where(eq(mockObstacleCompletions.studentId, studentId)),
+      db.select().from(mockCutsceneCheckpoints).where(eq(mockCutsceneCheckpoints.studentId, studentId)),
+      db
+        .select()
+        .from(mockEvidenceInventory)
+        .where(eq(mockEvidenceInventory.studentId, studentId))
+        .orderBy(asc(mockEvidenceInventory.collectedAt)),
+    ]),
+  );
 
   const completedCutscenes = csRows.filter((r) => r.status === 'COMPLETED').map((r) => r.cutsceneId);
   const startedCutscene = csRows.find((r) => r.status === 'STARTED') || null;
@@ -293,22 +302,26 @@ export async function startMockStopwatch(
 ): Promise<void> {
   const prog = await getOrCreateMockProgress(studentId, batchId);
   if (prog.completedGameAt || prog.activeTimerStartedAt) return;
-  await db
-    .update(mockPlayerProgress)
-    .set({
-      startedPlayingAt: prog.startedPlayingAt || now,
-      activeTimerStartedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(mockPlayerProgress.studentId, studentId));
+  await withDbRetry(() =>
+    db
+      .update(mockPlayerProgress)
+      .set({
+        startedPlayingAt: prog.startedPlayingAt || now,
+        activeTimerStartedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(mockPlayerProgress.studentId, studentId)),
+  );
 }
 
 export async function pauseMockStopwatch(studentId: number, now: Date = new Date()): Promise<number> {
-  const rows = await db
-    .select()
-    .from(mockPlayerProgress)
-    .where(eq(mockPlayerProgress.studentId, studentId))
-    .limit(1);
+  const rows = await withDbRetry(() =>
+    db
+      .select()
+      .from(mockPlayerProgress)
+      .where(eq(mockPlayerProgress.studentId, studentId))
+      .limit(1),
+  );
   if (!rows.length) return 0;
   const prog = rows[0];
   const base = Math.max(0, prog.accumulatedElapsedMs ?? 0);
@@ -319,14 +332,16 @@ export async function pauseMockStopwatch(studentId: number, now: Date = new Date
     : Math.max(0, now.getTime() - prog.activeTimerStartedAt.getTime());
   const nextAccumulated = base + delta;
 
-  await db
-    .update(mockPlayerProgress)
-    .set({
-      accumulatedElapsedMs: nextAccumulated,
-      activeTimerStartedAt: null,
-      updatedAt: now,
-    })
-    .where(eq(mockPlayerProgress.studentId, studentId));
+  await withDbRetry(() =>
+    db
+      .update(mockPlayerProgress)
+      .set({
+        accumulatedElapsedMs: nextAccumulated,
+        activeTimerStartedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(mockPlayerProgress.studentId, studentId)),
+  );
 
   return nextAccumulated;
 }

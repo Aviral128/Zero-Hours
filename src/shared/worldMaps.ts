@@ -8,6 +8,61 @@ export const SECTOR_BY_CHAPTER: Record<number, SectorId> = {
   5: 'SECTOR_5_CHRONOSPHERE',
 };
 
+/**
+ * Optional 2.5D extrusion height metadata (in world pixels).
+ * Maps or individual walls/props may optionally specify a numeric `height` field;
+ * when omitted, these sensible defaults ensure full backwards compatibility.
+ */
+export const DEFAULT_WALL_HEIGHT = 44;
+export const DEFAULT_GLASS_WALL_HEIGHT = 40;
+export const DEFAULT_DOOR_HEIGHT = 42;
+
+export const PROP_DEFAULT_HEIGHTS = {
+  DESK: 16,
+  CRATE: 18,
+  HOLO_TABLE: 22,
+  RING_BASE: 24,
+  SERVER: 38,
+  TANK: 40,
+  PILLAR: 48,
+} as const;
+
+export type WorldPropKind = keyof typeof PROP_DEFAULT_HEIGHTS;
+
+export const STATION_DEFAULT_HEIGHTS = {
+  DESK: 16,
+  WIRING_BOX: 20,
+  CONSOLE: 22,
+  TERMINAL: 26,
+  DOOR_PANEL: 28,
+  CHRONOSPHERE_RING: 28,
+  CABINET: 34,
+  REACTOR: 36,
+} as const;
+
+export type WorldStationKind = keyof typeof STATION_DEFAULT_HEIGHTS;
+
+export function getWallHeight(wall: { glass?: boolean; height?: number }): number {
+  if (typeof wall.height === 'number' && Number.isFinite(wall.height) && wall.height > 0) {
+    return wall.height;
+  }
+  return wall.glass ? DEFAULT_GLASS_WALL_HEIGHT : DEFAULT_WALL_HEIGHT;
+}
+
+export function getPropHeight(prop: { kind: WorldPropKind; height?: number }): number {
+  if (typeof prop.height === 'number' && Number.isFinite(prop.height) && prop.height > 0) {
+    return prop.height;
+  }
+  return PROP_DEFAULT_HEIGHTS[prop.kind] ?? 24;
+}
+
+export function getStationHeight(station: { kind: WorldStationKind; height?: number }): number {
+  if (typeof station.height === 'number' && Number.isFinite(station.height) && station.height > 0) {
+    return station.height;
+  }
+  return STATION_DEFAULT_HEIGHTS[station.kind] ?? 22;
+}
+
 function buildFourRoomSector(params: {
   sectorId: SectorId;
   chapterNumber: number;

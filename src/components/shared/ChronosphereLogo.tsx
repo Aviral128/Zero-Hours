@@ -16,15 +16,15 @@ export function ChronosphereLogo({
 }: ChronosphereLogoProps) {
   const topFilter =
     glowIntensity === 'hero'
-      ? 'brightness-[1.35] contrast-115 saturate-125 drop-shadow-[0_0_28px_rgba(0,240,255,0.52)]'
+      ? 'brightness-[1.35] contrast-115 saturate-125 drop-shadow-[0_0_26px_rgba(0,240,255,0.45)]'
       : glowIntensity === 'compact'
-        ? 'brightness-[1.3] contrast-115 saturate-120 drop-shadow-[0_0_12px_rgba(0,240,255,0.42)]'
-        : 'brightness-[1.32] contrast-115 saturate-125 drop-shadow-[0_0_18px_rgba(0,240,255,0.45)]';
+        ? 'brightness-[1.3] contrast-115 saturate-120 drop-shadow-[0_0_12px_rgba(0,240,255,0.35)]'
+        : 'brightness-[1.32] contrast-115 saturate-125 drop-shadow-[0_0_18px_rgba(0,240,255,0.38)]';
 
   const taglineFilter =
     glowIntensity === 'hero'
-      ? 'invert brightness-[1.85] contrast-125 drop-shadow-[0_0_10px_rgba(0,240,255,0.92)]'
-      : 'invert brightness-[1.8] contrast-125 drop-shadow-[0_0_6px_rgba(0,240,255,0.85)]';
+      ? 'invert brightness-[1.85] contrast-125 drop-shadow-[0_0_14px_rgba(0,240,255,0.6)]'
+      : 'invert brightness-[1.8] contrast-125 drop-shadow-[0_0_10px_rgba(0,240,255,0.45)]';
 
   return (
     <span className={`relative inline-block select-none pointer-events-none ${className}`}>

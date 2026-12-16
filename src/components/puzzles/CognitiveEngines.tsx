@@ -48,7 +48,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
   if (mode === 'TEXT_INPUT') {
     return (
       <div className="space-y-4 max-w-md">
-        <label className="block text-xs font-medium text-slate-300">
+        <label className="block text-xs font-medium text-[#F5F8FC]">
           {String(cfg.inputLabel || 'Enter Value')}
         </label>
         <input
@@ -56,14 +56,14 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
           value={textVal}
           onChange={(e) => setTextVal(e.target.value)}
           placeholder={String(cfg.placeholder || '')}
-          className="w-full px-4 py-3 rounded-md bg-[#070A12] border border-slate-700 font-mono text-lg text-[#E5F1FF] focus:outline-none focus:border-[#35D9FF]"
+          className="w-full px-4 py-3 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-lg text-[#F5F8FC] focus:outline-none focus:border-[#00F0FF]"
         />
         <button
           type="button"
           data-challenge-submit="true"
           disabled={disabled || submitting || !textVal.trim()}
           onClick={handleSubmit}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Log Finding'}
         </button>
@@ -74,25 +74,25 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
   if (mode === 'ORDER_ITEMS') {
     return (
       <div className="space-y-4">
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-[#B8C4D4]">
           Arrange the records from earliest (top) to latest (bottom).
         </div>
         <div className="space-y-2">
           {ordered.map((item, idx) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-3 bg-[#070A12] border border-slate-800 rounded-md px-4 py-3"
+              className="flex items-center justify-between gap-3 bg-[#020408] border border-[#212B3B] rounded-md px-4 py-3"
             >
               <div className="flex items-center gap-3">
                 <span className="font-mono text-xs text-[#35D9FF] w-6">{idx + 1}.</span>
-                <span className="text-sm text-[#E5F1FF]">{item.label}</span>
+                <span className="text-sm text-[#F5F8FC]">{item.label}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   disabled={idx === 0}
                   onClick={() => moveItem(idx, -1)}
-                  className="p-1.5 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] disabled:opacity-30"
+                  className="p-1.5 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] disabled:opacity-30"
                   aria-label={`Move ${item.label} up`}
                 >
                   <ArrowUp className="w-4 h-4" />
@@ -101,7 +101,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
                   type="button"
                   disabled={idx === ordered.length - 1}
                   onClick={() => moveItem(idx, 1)}
-                  className="p-1.5 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] disabled:opacity-30"
+                  className="p-1.5 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] disabled:opacity-30"
                   aria-label={`Move ${item.label} down`}
                 >
                   <ArrowDown className="w-4 h-4" />
@@ -116,7 +116,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
             data-challenge-submit="true"
             disabled={disabled || submitting}
             onClick={handleSubmit}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Confirm Chronology'}
           </button>
@@ -129,7 +129,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
   const options = (cfg.options as Array<{ id: string; label: string }>) || [];
   return (
     <div className="space-y-4">
-      {Boolean(cfg.question) && <div className="text-sm font-medium text-[#E5F1FF]">{String(cfg.question)}</div>}
+      {Boolean(cfg.question) && <div className="text-sm font-medium text-[#F5F8FC]">{String(cfg.question)}</div>}
       <div className="space-y-2.5">
         {options.map((opt) => {
           const active = selectedChoice === opt.id;
@@ -143,8 +143,8 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
               }}
               className={`w-full text-left p-3.5 rounded-lg border text-sm transition-colors ${
                 active
-                  ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#E5F1FF]'
-                  : 'bg-[#070A12] border-slate-800 text-slate-300 hover:border-slate-600'
+                  ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#F5F8FC]'
+                  : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
               }`}
             >
               {opt.label}
@@ -158,7 +158,7 @@ export function DetectiveEngine({ challenge, onSubmit, disabled }: EngineProps) 
           data-challenge-submit="true"
           disabled={disabled || submitting || !selectedChoice}
           onClick={handleSubmit}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Submit Conclusion'}
         </button>
@@ -181,14 +181,14 @@ export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: Engi
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#070A12] border border-slate-800 rounded-lg divide-y divide-slate-800/80">
+      <div className="bg-[#020408] border border-[#212B3B] rounded-lg divide-y divide-[#212B3B]/80">
         {cfg.telemetry.map((t, idx) => (
           <div key={idx} className="px-4 py-3 flex items-center justify-between gap-4">
-            <span className="text-sm text-slate-300">{t.label}</span>
+            <span className="text-sm text-[#F5F8FC]">{t.label}</span>
             <div className="flex items-center gap-3 font-mono text-sm">
-              <span className="text-[#E5F1FF] font-semibold">{t.value}</span>
-              <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#35D9FF]/80" />
+              <span className="text-[#F5F8FC] font-semibold">{t.value}</span>
+              <span className="text-[11px] text-[#B8C4D4] flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00F0FF]/80" />
                 LIVE
               </span>
             </div>
@@ -197,7 +197,7 @@ export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: Engi
       </div>
 
       <div>
-        <div className="text-xs text-slate-400 mb-2.5">Select the faulty subsystem module:</div>
+        <div className="text-xs text-[#B8C4D4] mb-2.5">Select the faulty subsystem module:</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {cfg.modules.map((m) => {
             const active = selectedModule === m.id;
@@ -211,8 +211,8 @@ export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: Engi
                 }}
                 className={`p-3.5 rounded-lg border text-left text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#E5F1FF]'
-                    : 'bg-[#070A12] border-slate-800 text-slate-300 hover:border-slate-600'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#F5F8FC]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                 }`}
               >
                 {m.label}
@@ -232,7 +232,7 @@ export function TechnicalDiagnosisEngine({ challenge, onSubmit, disabled }: Engi
             await onSubmit({ answer: selectedModule });
             setSubmitting(false);
           }}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Diagnosing...' : 'Isolate Faulty Module'}
         </button>
@@ -266,7 +266,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
     return (
       <div className="space-y-5">
         {Boolean(cfg.ruleDescription) && (
-          <div className="text-sm text-slate-300 bg-[#070A12] border border-slate-800 rounded-lg p-3.5">
+          <div className="text-sm text-[#F5F8FC] bg-[#020408] border border-[#212B3B] rounded-lg p-3.5">
             {String(cfg.ruleDescription)}
           </div>
         )}
@@ -283,12 +283,12 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
                 }}
                 className={`p-5 rounded-lg border flex flex-col items-center gap-3 transition-colors ${
                   on
-                    ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#E5F1FF]'
-                    : 'bg-[#070A12] border-slate-800 text-slate-400 hover:border-slate-600'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#F5F8FC]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4] hover:border-[#B8C4D4]'
                 }`}
               >
                 <span className="text-sm font-semibold">{sw.label}</span>
-                <span className={`font-mono text-xs font-bold px-3 py-1 rounded ${on ? 'bg-[#35D9FF] text-[#070A12]' : 'bg-slate-800 text-slate-400'}`}>
+                <span className={`font-mono text-xs font-bold px-3 py-1 rounded ${on ? 'bg-[#00F0FF] text-[#020408]' : 'bg-[#0E131E] text-[#B8C4D4]'}`}>
                   {on ? 'ON (1)' : 'OFF (0)'}
                 </span>
               </button>
@@ -305,7 +305,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
               await onSubmit({ switches });
               setSubmitting(false);
             }}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Apply Switch State'}
           </button>
@@ -329,9 +329,9 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
 
     return (
       <div className="space-y-5">
-        <div className="bg-[#070A12] border border-slate-800 rounded-lg p-5">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-5">
           <div className="flex items-center justify-center mb-4">
-            <div className="flex items-center gap-4 text-xs font-mono text-slate-300">
+            <div className="flex items-center gap-4 text-xs font-mono text-[#F5F8FC]">
               <span>LEFT: {leftSum} units</span>
               <Scale className="w-5 h-5 text-[#35D9FF]" />
               <span>RIGHT: {rightSum} units</span>
@@ -339,7 +339,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
           </div>
 
           <div
-            className="h-2 w-64 mx-auto bg-slate-600 rounded-full transition-transform duration-200 mb-6"
+            className="h-2 w-64 mx-auto bg-[#B8C4D4] rounded-full transition-transform duration-200 mb-6"
             style={{ transform: `rotate(${tiltDeg}deg)` }}
           />
 
@@ -347,8 +347,8 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
             {weights.map((w) => {
               const loc = scalePlacement[w];
               return (
-                <div key={w} className="bg-[#101827] border border-slate-800 rounded-lg p-3 text-center space-y-2.5">
-                  <div className="font-mono text-lg font-bold text-[#E5F1FF]">{w} Units</div>
+                <div key={w} className="bg-[#070A11] border border-[#212B3B] rounded-lg p-3 text-center space-y-2.5">
+                  <div className="font-mono text-lg font-bold text-[#F5F8FC]">{w} Units</div>
                   <div className="flex justify-center gap-1">
                     {(['LEFT', 'POOL', 'RIGHT'] as const).map((side) => (
                       <button
@@ -357,8 +357,8 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
                         onClick={() => cycle(w, side)}
                         className={`px-2 py-1 rounded text-[11px] font-mono transition-colors ${
                           loc === side
-                            ? 'bg-[#35D9FF] text-[#070A12] font-semibold'
-                            : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                            ? 'bg-[#00F0FF] text-[#020408] font-semibold'
+                            : 'bg-[#0E131E] text-[#B8C4D4] hover:text-[#F5F8FC]'
                         }`}
                       >
                         {side === 'POOL' ? 'OFF' : side}
@@ -381,7 +381,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
               await onSubmit({ left, right });
               setSubmitting(false);
             }}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Lock Equilibrium'}
           </button>
@@ -408,18 +408,18 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
         {ordered.map((item, idx) => (
           <div
             key={item.id}
-            className="flex items-center justify-between gap-3 bg-[#070A12] border border-slate-800 rounded-md px-4 py-3"
+            className="flex items-center justify-between gap-3 bg-[#020408] border border-[#212B3B] rounded-md px-4 py-3"
           >
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs text-[#35D9FF] min-w-[72px]">{slotLabels[idx]}</span>
-              <span className="text-sm font-medium text-[#E5F1FF]">{item.label}</span>
+              <span className="text-sm font-medium text-[#F5F8FC]">{item.label}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={idx === 0}
                 onClick={() => move(idx, -1)}
-                className="p-1.5 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] disabled:opacity-30"
+                className="p-1.5 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] disabled:opacity-30"
               >
                 <ArrowUp className="w-4 h-4" />
               </button>
@@ -427,7 +427,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
                 type="button"
                 disabled={idx === ordered.length - 1}
                 onClick={() => move(idx, 1)}
-                className="p-1.5 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] disabled:opacity-30"
+                className="p-1.5 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] disabled:opacity-30"
               >
                 <ArrowDown className="w-4 h-4" />
               </button>
@@ -445,7 +445,7 @@ export function LogicEngine({ challenge, onSubmit, disabled }: EngineProps) {
             await onSubmit({ sequence: ordered.map((x) => x.id) });
             setSubmitting(false);
           }}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Confirm Arrangement'}
         </button>
@@ -464,9 +464,9 @@ function MemoryGlyph({ id }: { id: string }) {
     case 'STAR':
       return <Star className="w-6 h-6 text-amber-400" />;
     case 'SQUARE':
-      return <Square className="w-6 h-6 text-[#8B5CF6]" />;
+      return <Square className="w-6 h-6 text-[#35D9FF]" />;
     case 'TRIANGLE':
-      return <Triangle className="w-6 h-6 text-[#FF4267]" />;
+      return <Triangle className="w-6 h-6 text-[#FF2A5F]" />;
     default:
       return null;
   }
@@ -511,15 +511,15 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
   return (
     <div className="space-y-5">
       {phase === 'READY' && (
-        <div className="bg-[#070A12] border border-slate-800 rounded-lg p-8 text-center space-y-4">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-8 text-center space-y-4">
           <Eye className="w-9 h-9 text-[#35D9FF] mx-auto" />
-          <div className="text-sm text-slate-300">
+          <div className="text-sm text-[#F5F8FC]">
             The {cfg.sequenceLength}-symbol sequence will display for exactly {cfg.displayDurationSec} seconds, then clear.
           </div>
           <button
             type="button"
             onClick={startPreview}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] transition-colors"
           >
             Display Sequence
           </button>
@@ -527,7 +527,7 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
       )}
 
       {phase === 'SHOWING' && (
-        <div className="bg-[#070A12] border border-[#35D9FF]/50 rounded-lg p-6 space-y-4 text-center">
+        <div className="bg-[#020408] border border-[#00F0FF]/50 rounded-lg p-6 space-y-4 text-center">
           <div className="font-mono text-xs text-[#35D9FF]">
             OBSERVING SEQUENCE — CLEARING IN {remaining}s
           </div>
@@ -535,10 +535,10 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
             {cfg.previewSequence.map((sym, idx) => (
               <div
                 key={idx}
-                className="w-20 h-20 rounded-lg bg-[#101827] border border-slate-700 flex flex-col items-center justify-center gap-1.5"
+                className="w-20 h-20 rounded-lg bg-[#070A11] border border-[#212B3B] flex flex-col items-center justify-center gap-1.5"
               >
                 <MemoryGlyph id={sym} />
-                <span className="text-[11px] font-mono text-slate-300">{sym}</span>
+                <span className="text-[11px] font-mono text-[#F5F8FC]">{sym}</span>
               </div>
             ))}
           </div>
@@ -547,8 +547,8 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
 
       {phase === 'INPUT' && (
         <div className="space-y-4">
-          <div className="bg-[#070A12] border border-slate-800 rounded-lg p-4">
-            <div className="text-xs font-mono text-slate-400 mb-3">
+          <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-4">
+            <div className="text-xs font-mono text-[#B8C4D4] mb-3">
               ENTERED SEQUENCE ({entered.length} / {cfg.sequenceLength})
             </div>
             <div className="flex flex-wrap gap-2 min-h-[68px]">
@@ -558,16 +558,16 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
                   <div
                     key={idx}
                     className={`w-16 h-16 rounded-md border flex flex-col items-center justify-center gap-1 ${
-                      val ? 'bg-[#101827] border-[#35D9FF]/60' : 'bg-[#0b101d] border-slate-800'
+                      val ? 'bg-[#070A11] border-[#00F0FF]/60' : 'bg-[#070A11] border-[#212B3B]'
                     }`}
                   >
                     {val ? (
                       <>
                         <MemoryGlyph id={val} />
-                        <span className="text-[10px] font-mono text-slate-300">{val}</span>
+                        <span className="text-[10px] font-mono text-[#F5F8FC]">{val}</span>
                       </>
                     ) : (
-                      <span className="text-xs font-mono text-slate-600">{idx + 1}</span>
+                      <span className="text-xs font-mono text-[#B8C4D4]">{idx + 1}</span>
                     )}
                   </div>
                 );
@@ -581,10 +581,10 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
                 key={item.id}
                 type="button"
                 onClick={() => pushSymbol(item.id)}
-                className="p-3.5 rounded-lg bg-[#101827] border border-slate-700 hover:border-[#35D9FF] flex flex-col items-center gap-2 transition-colors"
+                className="p-3.5 rounded-lg bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] flex flex-col items-center gap-2 transition-colors"
               >
                 <MemoryGlyph id={item.id} />
-                <span className="text-xs font-medium text-[#E5F1FF]">{item.label}</span>
+                <span className="text-xs font-medium text-[#F5F8FC]">{item.label}</span>
               </button>
             ))}
           </div>
@@ -594,14 +594,14 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
               <button
                 type="button"
                 onClick={() => setEntered((e) => e.slice(0, -1))}
-                className="px-3.5 py-2 text-xs text-slate-300 border border-slate-700 rounded-md hover:border-slate-500"
+                className="px-3.5 py-2 text-xs text-[#F5F8FC] border border-[#212B3B] rounded-md hover:border-[#B8C4D4]"
               >
                 Undo
               </button>
               <button
                 type="button"
                 onClick={startPreview}
-                className="px-3.5 py-2 text-xs text-slate-300 border border-slate-700 rounded-md hover:border-slate-500"
+                className="px-3.5 py-2 text-xs text-[#F5F8FC] border border-[#212B3B] rounded-md hover:border-[#B8C4D4]"
               >
                 Replay Pattern
               </button>
@@ -615,7 +615,7 @@ export function MemoryEngine({ challenge, onSubmit, disabled }: EngineProps) {
                 await onSubmit({ sequence: entered });
                 setSubmitting(false);
               }}
-              className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+              className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
             >
               {submitting ? 'Verifying...' : 'Confirm Memory Sequence'}
             </button>

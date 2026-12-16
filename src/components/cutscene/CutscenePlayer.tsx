@@ -4,7 +4,7 @@ import type { CutsceneBeat, CutsceneDef } from '../../shared/types.ts';
 import { useGameStore } from '../../store/gameStore.ts';
 import { soundEngine } from '../../audio/soundEngine.ts';
 import { TEMI_EXPRESSIONS, inferTemiCutsceneMood } from '../../shared/temiExpressions.ts';
-import { EchoLiveAvatar, TemiLiveAvatar } from '../student/TemiLiveAvatar.tsx';
+import { EchoLiveAvatar, MiraLiveAvatar, TemiLiveAvatar } from '../student/TemiLiveAvatar.tsx';
 import {
   SystemBatteryIndicator,
   computePersonalTimerTelemetry,
@@ -21,7 +21,6 @@ const ART = {
   ARCHIVES: IMAGE_ASSETS.cutsceneResearchArchives,
   TEMPORAL: IMAGE_ASSETS.temporalSectorChamber,
   CHAMBER: IMAGE_ASSETS.centralChronosphereChamber,
-  MIRA: IMAGE_ASSETS.drMiraSenPortrait,
 };
 
 interface Props {
@@ -91,7 +90,7 @@ function CutsceneMotionCanvas({
       r: 1.2 + (i % 4) * 0.9,
       speed: 0.04 + (i % 5) * 0.025,
       drift: ((i % 7) - 3) * 0.012,
-      hue: i % 3 === 0 ? '#A78BFA' : '#3CE0FF',
+      hue: i % 3 === 0 ? '#00F0FF' : i % 3 === 1 ? '#00FF9D' : '#A78BFA',
     }));
 
     const resize = () => {
@@ -116,11 +115,11 @@ function CutsceneMotionCanvas({
       // 1. BLACK_HUM — Waking optical shutter aperture + blue heartbeat pulse line
       if (cue === 'BLACK_HUM') {
         const openAmt = reducedMotion ? 0.5 : Math.min(1, cueAge * 0.35);
-        ctx.fillStyle = '#03050c';
+        ctx.fillStyle = '#020408';
         ctx.fillRect(0, 0, w, h * (0.48 - openAmt * 0.14));
         ctx.fillRect(0, h * (0.52 + openAmt * 0.14), w, h);
 
-        ctx.strokeStyle = 'rgba(60, 224, 255, 0.45)';
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.5)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let x = 0; x <= w; x += 8) {
@@ -144,8 +143,8 @@ function CutsceneMotionCanvas({
           const ang = Math.PI * 0.5 + Math.sin(t * 2.4 + side) * 0.62;
           const beamLen = h * 1.1;
           const grad = ctx.createLinearGradient(sx, sy, sx + Math.cos(ang) * beamLen, sy + Math.sin(ang) * beamLen);
-          grad.addColorStop(0, 'rgba(255, 66, 103, 0.36)');
-          grad.addColorStop(1, 'rgba(255, 66, 103, 0)');
+          grad.addColorStop(0, 'rgba(255, 42, 95, 0.36)');
+          grad.addColorStop(1, 'rgba(255, 42, 95, 0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
@@ -156,10 +155,10 @@ function CutsceneMotionCanvas({
         }
 
         // Sliding armored steel blast doors framing left & right
-        ctx.fillStyle = 'rgba(9, 16, 30, 0.88)';
+        ctx.fillStyle = 'rgba(7, 10, 17, 0.9)';
         ctx.fillRect(0, 0, doorW, h);
         ctx.fillRect(w - doorW, 0, doorW, h);
-        ctx.strokeStyle = 'rgba(255, 77, 115, 0.75)';
+        ctx.strokeStyle = 'rgba(255, 42, 95, 0.78)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(doorW, 0);
@@ -176,22 +175,22 @@ function CutsceneMotionCanvas({
         for (const rx of [0.16, 0.84]) {
           const gx = w * rx;
           const lg = ctx.createLinearGradient(gx - 24, 0, gx + 24, 0);
-          lg.addColorStop(0, 'rgba(60,224,255,0)');
-          lg.addColorStop(0.5, 'rgba(60,224,255,0.45)');
-          lg.addColorStop(1, 'rgba(60,224,255,0)');
+          lg.addColorStop(0, 'rgba(0, 240, 255, 0)');
+          lg.addColorStop(0.5, 'rgba(0, 240, 255, 0.48)');
+          lg.addColorStop(1, 'rgba(0, 240, 255, 0)');
           ctx.fillStyle = lg;
           ctx.fillRect(gx - 24, 0, 48, h);
         }
         // Horizontal structural shaft decks rushing upward past the glass cabin
         for (let i = 0; i < 8; i++) {
           const y = h - (((t * speed + i * (h / 7)) % (h + 120)) - 60);
-          ctx.strokeStyle = 'rgba(60, 224, 255, 0.24)';
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.26)';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(w * 0.12, y);
           ctx.lineTo(w * 0.88, y);
           ctx.stroke();
-          ctx.fillStyle = 'rgba(60, 224, 255, 0.55)';
+          ctx.fillStyle = 'rgba(0, 240, 255, 0.6)';
           ctx.fillRect(w * 0.16 - 3, y - 16, 6, 32);
           ctx.fillRect(w * 0.84 - 3, y - 16, 6, 32);
         }
@@ -232,7 +231,7 @@ function CutsceneMotionCanvas({
         const cy = h * 0.45;
         for (let i = 0; i < 3; i++) {
           const prog = (t * 0.65 + i * 0.33) % 1;
-          ctx.strokeStyle = `rgba(255, 77, 115, ${(1 - prog) * 0.5})`;
+          ctx.strokeStyle = `rgba(255, 42, 95, ${(1 - prog) * 0.52})`;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(cx, cy, 40 + prog * Math.min(w, h) * 0.55, 0, Math.PI * 2);
@@ -244,7 +243,7 @@ function CutsceneMotionCanvas({
             const sy = ((Math.sin(t * 17 + s * 3.1) * 0.5 + 0.5) * h);
             const sw = w * (0.2 + ((s * 17) % 5) * 0.12);
             const sx = ((Math.cos(t * 13 + s * 2.2) * 0.5 + 0.5) * (w - sw));
-            ctx.fillStyle = s % 2 === 0 ? 'rgba(255, 77, 115, 0.18)' : 'rgba(60, 224, 255, 0.16)';
+            ctx.fillStyle = s % 2 === 0 ? 'rgba(255, 42, 95, 0.2)' : 'rgba(0, 240, 255, 0.18)';
             ctx.fillRect(sx, sy, sw, 2 + (s % 3));
           }
         }
@@ -256,7 +255,7 @@ function CutsceneMotionCanvas({
         const midX = w * 0.5 + Math.sin(t * 4.5) * 26;
 
         // Left cyan beam (TEMI)
-        ctx.strokeStyle = 'rgba(60, 224, 255, 0.72)';
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.78)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         for (let x = 0; x <= midX; x += 14) {
@@ -267,7 +266,7 @@ function CutsceneMotionCanvas({
         ctx.stroke();
 
         // Right crimson beam (ECHO)
-        ctx.strokeStyle = 'rgba(255, 77, 115, 0.78)';
+        ctx.strokeStyle = 'rgba(255, 42, 95, 0.8)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         for (let x = w; x >= midX; x -= 14) {
@@ -279,8 +278,8 @@ function CutsceneMotionCanvas({
 
         // Center clash energy core flare
         const flare = ctx.createRadialGradient(midX, cy, 4, midX, cy, 78);
-        flare.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-        flare.addColorStop(0.35, 'rgba(167, 139, 250, 0.45)');
+        flare.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+        flare.addColorStop(0.35, 'rgba(0, 240, 255, 0.48)');
         flare.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = flare;
         ctx.beginPath();
@@ -313,10 +312,10 @@ function CutsceneMotionCanvas({
           const ry = rx * (0.42 + 0.22 * Math.sin(t * 0.7 + ring));
           ctx.strokeStyle =
             ring === 0
-              ? 'rgba(60, 224, 255, 0.55)'
+              ? 'rgba(0, 240, 255, 0.58)'
               : ring === 1
                 ? 'rgba(167, 139, 250, 0.55)'
-                : 'rgba(103, 232, 249, 0.42)';
+                : 'rgba(0, 255, 157, 0.45)';
           ctx.lineWidth = ring === 0 ? 3 : 2;
           ctx.beginPath();
           ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
@@ -326,7 +325,7 @@ function CutsceneMotionCanvas({
           const nodeA = t * speedMul * (ring + 1.2);
           const nx = Math.cos(nodeA) * rx;
           const ny = Math.sin(nodeA) * ry;
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = '#F5F8FC';
           ctx.beginPath();
           ctx.arc(nx, ny, 4, 0, Math.PI * 2);
           ctx.fill();
@@ -336,9 +335,9 @@ function CutsceneMotionCanvas({
         if (cue === 'RING_ACTIVATE') {
           const pulse = 0.7 + 0.3 * Math.sin(t * 6);
           const core = ctx.createRadialGradient(0, 0, 6, 0, 0, baseR * 0.75 * pulse);
-          core.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
-          core.addColorStop(0.35, 'rgba(60, 224, 255, 0.42)');
-          core.addColorStop(1, 'rgba(60, 224, 255, 0)');
+          core.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+          core.addColorStop(0.35, 'rgba(0, 240, 255, 0.45)');
+          core.addColorStop(1, 'rgba(0, 240, 255, 0)');
           ctx.fillStyle = core;
           ctx.beginPath();
           ctx.arc(0, 0, baseR * 0.75 * pulse, 0, Math.PI * 2);
@@ -353,7 +352,14 @@ function CutsceneMotionCanvas({
           const px = ((p.x + t * p.drift + 10) % 1) * w;
           const py = ((p.y - t * p.speed + 10) % 1) * h;
           const alpha = 0.25 + 0.3 * Math.sin(t * 2.2 + p.x * 12);
-          ctx.fillStyle = spk === 'ECHO' ? `rgba(255, 92, 124, ${alpha})` : p.hue === '#A78BFA' ? `rgba(167, 139, 250, ${alpha})` : `rgba(60, 224, 255, ${alpha})`;
+          ctx.fillStyle =
+            spk === 'ECHO'
+              ? `rgba(255, 42, 95, ${alpha})`
+              : p.hue === '#00FF9D'
+                ? `rgba(0, 255, 157, ${alpha})`
+                : p.hue === '#A78BFA'
+                  ? `rgba(167, 139, 250, ${alpha})`
+                  : `rgba(0, 240, 255, ${alpha})`;
           ctx.beginPath();
           ctx.arc(px, py, p.r, 0, Math.PI * 2);
           ctx.fill();
@@ -376,7 +382,7 @@ function CutsceneMotionCanvas({
 }
 
 export function CutscenePlayer({ cutsceneId }: Props) {
-  const def = CUTSCENES[cutsceneId];
+  const def = CUTSCENES[cutsceneId] ?? CUTSCENES.CS01;
   const bootstrap = useGameStore((s) => s.bootstrap);
   const startCutscene = useGameStore((s) => s.startCutscene);
   const completeCutscene = useGameStore((s) => s.completeCutscene);
@@ -397,6 +403,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
   const beatStartRef = useRef<number>(performance.now());
   const finalizingRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
   const retryTimerRef = useRef<number | null>(null);
   const backdropImgRef = useRef<HTMLImageElement | null>(null);
 
@@ -407,6 +414,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
   // Register cutscene start with server & start chapter ambient score
   useEffect(() => {
+    isMountedRef.current = true;
     setCurrentBeatIdx(0);
     setBeatElapsedSec(0);
     setSceneLoaded(false);
@@ -422,6 +430,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     startCutscene(cutsceneId);
 
     return () => {
+      isMountedRef.current = false;
       soundEngine.stopSpeech();
       if (retryTimerRef.current !== null) {
         window.clearTimeout(retryTimerRef.current);
@@ -597,10 +606,13 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
     const finish = () => {
       completeCutscene(cutsceneId).then((result) => {
+        if (!isMountedRef.current) return;
         if (!result.ok && !result.fatal) {
           retryTimerRef.current = window.setTimeout(() => {
             retryTimerRef.current = null;
+            if (!isMountedRef.current) return;
             completeCutscene(cutsceneId).then((retryRes) => {
+              if (!isMountedRef.current) return;
               if (!retryRes.ok && !retryRes.fatal) {
                 finalizingRef.current = false;
                 setFinalizing(false);
@@ -655,14 +667,14 @@ export function CutscenePlayer({ cutsceneId }: Props) {
     ECHO: {
       label: 'ECHO',
       role: 'ROGUE SHADOW INTELLIGENCE · OVERRIDE',
-      accent: 'text-[#FF4D79]',
+      accent: 'text-[#FF4267]',
       border: 'border-[#FF2A5F]/85',
     },
     MIRA: {
       label: 'DR. MIRA SEN',
       role: 'CHIEF TEMPORAL ARCHITECT · ARCHIVED FEED',
-      accent: 'text-[#C4B5FD]',
-      border: 'border-[#A78BFA]/85',
+      accent: 'text-[#A78BFA]',
+      border: 'border-[#A78BFA]/80',
     },
   };
 
@@ -681,13 +693,13 @@ export function CutscenePlayer({ cutsceneId }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000] flex flex-col justify-between select-none overflow-hidden"
+      className="fixed inset-0 z-50 bg-[#020408] flex flex-col justify-between select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={`Story Sequence ${def.title}`}
     >
       {/* Layer 1: Continuously Moving Ken Burns Widescreen Scene Backdrop */}
-      <div className="absolute inset-0 overflow-hidden bg-[#000000]">
+      <div className="absolute inset-0 overflow-hidden bg-[#020408]">
         {beat.visualCue !== 'BLACK_HUM' && (
           <img
             ref={backdropImgRef}
@@ -699,12 +711,12 @@ export function CutscenePlayer({ cutsceneId }: Props) {
             onError={() => setSceneLoaded(true)}
             className={`w-full h-full object-cover transition-opacity duration-700 ${cameraMotionClass} ${
               beat.visualCue === 'EMERGENCY_LIGHTS'
-                ? 'opacity-58'
+                ? 'opacity-55'
                 : isGlitchBeat
-                  ? 'opacity-46 contrast-150 saturate-150'
+                  ? 'opacity-48 contrast-150 saturate-150'
                   : beat.visualCue === 'RING_ACTIVATE' || beat.visualCue === 'TEMPORAL_RING_CHAMBER'
-                    ? 'opacity-76'
-                    : 'opacity-58'
+                    ? 'opacity-72'
+                    : 'opacity-56'
             }`}
           />
         )}
@@ -713,10 +725,10 @@ export function CutscenePlayer({ cutsceneId }: Props) {
         <div
           className={`absolute inset-0 transition-colors duration-700 ${
             beat.visualCue === 'EMERGENCY_LIGHTS'
-              ? 'bg-gradient-to-b from-[#FF2A5F]/24 via-[#000000]/55 to-[#000000]/96'
+              ? 'bg-gradient-to-b from-[#FF2A5F]/24 via-[#020408]/55 to-[#020408]/96'
               : isGlitchBeat || beat.speaker === 'ECHO'
-                ? 'bg-gradient-to-b from-[#FF2A5F]/18 via-[#0A0306]/58 to-[#000000]/96'
-                : 'bg-gradient-to-b from-[#000000]/75 via-[#000000]/42 to-[#000000]/96'
+                ? 'bg-gradient-to-b from-[#FF2A5F]/18 via-[#020408]/58 to-[#020408]/96'
+                : 'bg-gradient-to-b from-[#020408]/75 via-[#020408]/42 to-[#020408]/96'
           }`}
         />
 
@@ -734,24 +746,24 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       </div>
 
       {/* Top Cinema Letterbox Header with Live Mission Stopwatch */}
-      <div className="relative z-10 px-6 sm:px-8 py-3.5 flex items-center justify-between border-b border-white/[0.08] bg-[#020408]/88 backdrop-blur-xl">
-        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-mono text-[#D0DFF2] min-w-0">
-          <span className="text-[#00F0FF] font-bold shrink-0">{def.id}</span>
+      <div className="relative z-10 px-6 sm:px-8 py-3.5 flex items-center justify-between border-b border-white/[0.08] bg-[#020408]/85 backdrop-blur-md">
+        <div className="flex items-center gap-2.5 text-xs sm:text-sm font-mono text-[#F5F8FC] min-w-0">
+          <span className="text-[#35D9FF] font-bold shrink-0">{def.id}</span>
           <span className="text-white/25" aria-hidden="true">·</span>
-          <span className="text-[#FFFFFF] font-semibold truncate">{def.title}</span>
+          <span className="text-[#F5F8FC] font-semibold truncate">{def.title}</span>
           <span className="hidden sm:inline text-white/25" aria-hidden="true">·</span>
-          <span className="hidden sm:inline text-[#9FB0C8] truncate">{def.subtitle}</span>
+          <span className="hidden sm:inline text-[#B8C4D4] truncate">{def.subtitle}</span>
         </div>
         <div className="flex items-center gap-3 sm:gap-4 font-mono text-xs sm:text-sm font-semibold tabular-nums shrink-0">
-          <span className="text-[#00F0FF] whitespace-nowrap">
-            STOPWATCH · <strong className="text-[#FFFFFF]">{formatStopwatch(timerTelemetry.elapsedMs)}</strong>
+          <span className="text-[#35D9FF] whitespace-nowrap">
+            STOPWATCH · <strong className="text-[#F5F8FC]">{formatStopwatch(timerTelemetry.elapsedMs)}</strong>
           </span>
           <span className="hidden md:inline text-white/20">|</span>
           <span className="hidden md:inline-flex">
             <SystemBatteryIndicator telemetry={timerTelemetry} compact />
           </span>
           <span className="text-white/20">|</span>
-          <span className="text-[#B8C6D8] whitespace-nowrap">
+          <span className="text-[#35D9FF] whitespace-nowrap">
             {finalizing ? 'SYNCHRONIZING…' : `BEAT ${currentBeatIdx + 1} / ${totalBeats}`}
           </span>
         </div>
@@ -763,16 +775,16 @@ export function CutscenePlayer({ cutsceneId }: Props) {
           <div key={currentBeatIdx} className="text-center space-y-5 cutscene-enter">
             <div className="flex items-center justify-center gap-3.5">
               <span className="h-px w-10 sm:w-16 bg-gradient-to-r from-transparent to-[#00F0FF]/70" />
-              <span className="font-mono text-xs sm:text-sm font-bold tracking-[0.34em] text-[#00F0FF]">
+              <span className="font-mono text-xs sm:text-sm font-bold tracking-[0.34em] text-[#35D9FF]">
                 MVA CHRONOSPHERE · PROJECT ZERO
               </span>
               <span className="h-px w-10 sm:w-16 bg-gradient-to-l from-transparent to-[#00F0FF]/70" />
             </div>
-            <h1 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight chrono-title-glow">
+            <h1 className="font-display text-4xl sm:text-6xl font-bold tracking-wide text-[#F5F8FC] chrono-title-glow">
               {beat.text}
             </h1>
             {beat.subtext && (
-              <p className="font-mono text-sm sm:text-lg font-semibold tracking-[0.2em] text-[#C4B5FD] max-w-2xl mx-auto">
+              <p className="font-sans text-lg sm:text-xl text-[#B8C4D4] max-w-2xl mx-auto">
                 {beat.subtext}
               </p>
             )}
@@ -789,8 +801,8 @@ export function CutscenePlayer({ cutsceneId }: Props) {
               </div>
 
               <div className="hidden sm:flex flex-col items-center gap-2 text-center px-3">
-                <div className="font-mono text-xs font-bold tracking-[0.28em] text-[#E2EEFF]">SIGNAL CLASH</div>
-                <div className="w-28 h-0.5 bg-gradient-to-r from-[#00F0FF] via-[#FFFFFF] to-[#FF2A5F]" />
+                <div className="font-mono text-xs font-bold tracking-[0.28em] text-[#F5F8FC]">SIGNAL CLASH</div>
+                <div className="w-28 h-0.5 bg-gradient-to-r from-[#00F0FF] via-white to-[#FF2A5F]" />
               </div>
 
               <div
@@ -805,8 +817,8 @@ export function CutscenePlayer({ cutsceneId }: Props) {
             <div
               className={`relative chrono-glass rounded-2xl p-6 text-center space-y-2 overflow-hidden ${
                 beat.speaker === 'ECHO'
-                  ? 'border-[#FF2A5F]/45 shadow-[0_24px_80px_rgba(255,42,95,0.18)]'
-                  : 'border-[#00F0FF]/35 shadow-[0_24px_80px_rgba(0,240,255,0.14)]'
+                  ? 'border-[#FF2A5F]/50 shadow-[0_0_28px_rgba(255,42,95,0.28)]'
+                  : 'border-[#00F0FF]/40 shadow-[0_0_28px_rgba(0,240,255,0.22)]'
               }`}
             >
               <div
@@ -822,7 +834,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                   {speakerMeta[beat.speaker].label} · {speakerMeta[beat.speaker].role}
                 </div>
               )}
-              <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#FFFFFF]">
+              <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#F5F8FC]">
                 &ldquo;{displayedText}&rdquo;
               </p>
             </div>
@@ -832,35 +844,23 @@ export function CutscenePlayer({ cutsceneId }: Props) {
             key={`beat-${currentBeatIdx}`}
             className="w-full max-w-4xl flex flex-col md:flex-row items-center gap-7 cutscene-enter"
           >
-            {/* Animated Realistic Character Portrait */}
+            {/* Photorealistic Character Portrait */}
             {beat.speaker === 'TEMI' ? (
               <TemiLiveAvatar mood={temiMood} size="lg" speaking={!canProceed} />
             ) : beat.speaker === 'ECHO' ? (
-              <EchoLiveAvatar size="lg" speaking={!canProceed} glitch={isGlitchBeat || true} />
+              <EchoLiveAvatar size="lg" speaking={!canProceed} glitch />
             ) : (
-              <div className="relative w-56 h-72 sm:w-64 sm:h-80 shrink-0 rounded-2xl overflow-hidden border border-[#A78BFA]/70 shadow-[0_0_44px_rgba(167,139,250,0.28)] bg-[#05060C] temi-anim-calm">
-                <img
-                  src={ART.MIRA}
-                  alt="Dr. Mira Sen hologram"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-top"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#020408] via-transparent to-transparent" />
-                <div className="absolute bottom-3 inset-x-3.5 flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold tracking-[0.18em] text-[#C4B5FD]">DR. MIRA SEN</span>
-                  <span className="font-mono text-[11px] font-semibold text-[#D6E2F0]">ARCHIVE</span>
-                </div>
-              </div>
+              <MiraLiveAvatar size="lg" speaking={!canProceed} />
             )}
 
             {/* Cinema Dialogue Card — speaker-tinted obsidian glass */}
             <div
               className={`relative flex-1 chrono-glass rounded-2xl p-6 sm:p-7 text-left space-y-3 overflow-hidden ${
                 beat.speaker === 'ECHO'
-                  ? 'border-[#FF2A5F]/40 shadow-[0_26px_80px_rgba(255,42,95,0.16)]'
+                  ? 'border-[#FF2A5F]/45 shadow-[0_0_30px_rgba(255,42,95,0.26)]'
                   : beat.speaker === 'MIRA'
-                    ? 'border-[#A78BFA]/40 shadow-[0_26px_80px_rgba(167,139,250,0.16)]'
-                    : 'border-[#00F0FF]/30 shadow-[0_26px_80px_rgba(0,0,0,0.88)]'
+                    ? 'border-[#A78BFA]/45 shadow-[0_0_30px_rgba(167,139,250,0.24)]'
+                    : 'border-[#00F0FF]/35 shadow-[0_0_28px_rgba(0,240,255,0.2)]'
               }`}
             >
               <div
@@ -894,11 +894,11 @@ export function CutscenePlayer({ cutsceneId }: Props) {
               <div className={`font-mono text-xs sm:text-sm tracking-[0.2em] font-bold ${speakerMeta[beat.speaker].accent}`}>
                 {speakerMeta[beat.speaker].role}
               </div>
-              <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#FFFFFF] min-h-[4.5rem]">
+              <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#F5F8FC] min-h-[4.5rem]">
                 &ldquo;{displayedText}&rdquo;
               </p>
               {beat.subtext && (
-                <div className="font-mono text-xs sm:text-sm text-[#A8B8CE] pt-3 border-t border-white/[0.08]">
+                <div className="font-mono text-xs sm:text-sm text-[#B8C4D4] pt-3 border-t border-white/[0.08]">
                   {beat.subtext}
                 </div>
               )}
@@ -913,10 +913,10 @@ export function CutscenePlayer({ cutsceneId }: Props) {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00F0FF]/70 to-transparent"
             />
-            <div className="font-mono text-xs font-bold tracking-[0.3em] text-[#00F0FF]">
+            <div className="font-mono text-xs font-bold tracking-[0.3em] text-[#35D9FF]">
               FACILITY TELEMETRY LOG
             </div>
-            <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#FFFFFF]">
+            <p className="font-display text-xl sm:text-2xl font-medium leading-relaxed text-[#F5F8FC]">
               {displayedText}
             </p>
           </div>
@@ -924,7 +924,7 @@ export function CutscenePlayer({ cutsceneId }: Props) {
       </div>
 
       {/* Bottom Cinema Letterbox Bar with Segmented Beat Timeline & Click-to-Continue */}
-      <div className="relative z-10 px-6 sm:px-8 py-4 bg-[#020408]/92 border-t border-white/[0.08] backdrop-blur-xl">
+      <div className="relative z-10 px-6 sm:px-8 py-4 bg-[#020408]/90 backdrop-blur-md border-t border-white/[0.08]">
         <div className="max-w-5xl mx-auto space-y-3">
           {/* Non-interactive segmented beat progress timeline */}
           <div
@@ -941,8 +941,8 @@ export function CutscenePlayer({ cutsceneId }: Props) {
               const activeFill = beat.speaker === 'ECHO' ? 'bg-[#FF2A5F]' : 'bg-[#00F0FF]';
               const activeGlow =
                 beat.speaker === 'ECHO'
-                  ? 'shadow-[0_0_10px_rgba(255,42,95,0.75)]'
-                  : 'shadow-[0_0_10px_rgba(0,240,255,0.7)]';
+                  ? 'shadow-[0_0_12px_rgba(255,42,95,0.7)]'
+                  : 'shadow-[0_0_12px_rgba(0,240,255,0.7)]';
               return (
                 <div
                   key={idx}
@@ -960,16 +960,16 @@ export function CutscenePlayer({ cutsceneId }: Props) {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#9FB0C8]">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#B8C4D4]">
             <span className="flex items-center flex-wrap gap-2">
               {!canProceed ? (
                 <>
                   <span
                     className={`w-2 h-2 rounded-full animate-pulse ${
-                      beat.speaker === 'ECHO' ? 'bg-[#FF4D79]' : 'bg-[#00F0FF]'
+                      beat.speaker === 'ECHO' ? 'bg-[#FF2A5F]' : 'bg-[#00F0FF]'
                     }`}
                   />
-                  <span className="text-[#CBD9EC]">
+                  <span className="text-[#35D9FF]">
                     {!sceneLoaded
                       ? 'Loading scene…'
                       : isTyping || isNarrating
@@ -979,12 +979,12 @@ export function CutscenePlayer({ cutsceneId }: Props) {
                 </>
               ) : (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-[#00FF9D] shadow-[0_0_8px_rgba(0,255,157,0.85)]" />
-                  <span className="text-[#D6F4E7]">Narration complete — Click</span>
+                  <span className="w-2 h-2 rounded-full bg-[#00FF9D] shadow-[0_0_10px_#00FF9D]" />
+                  <span className="text-[#F5F8FC]">Narration complete — Click</span>
                   <strong className="text-white">OK</strong>
-                  <span className="text-[#D6F4E7]">or press</span>
+                  <span className="text-[#F5F8FC]">or press</span>
                   <kbd className="chrono-kbd text-[10px]">Enter</kbd>
-                  <span className="text-[#D6F4E7]">to move ahead</span>
+                  <span className="text-[#F5F8FC]">to move ahead</span>
                 </>
               )}
             </span>
@@ -997,9 +997,9 @@ export function CutscenePlayer({ cutsceneId }: Props) {
               }}
               className={`px-6 py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm uppercase tracking-[0.14em] transition-all whitespace-nowrap shrink-0 ${
                 !canProceed
-                  ? 'bg-white/[0.06] border border-white/[0.12] text-[#7D92AE] cursor-not-allowed opacity-70'
+                  ? 'bg-white/[0.06] border border-white/[0.12] text-[#B8C4D4] cursor-not-allowed opacity-70'
                   : beat.speaker === 'ECHO'
-                    ? 'bg-gradient-to-r from-[#FF2A5F] to-[#FF507A] text-[#FFFFFF] shadow-[0_0_24px_rgba(255,42,95,0.4)] hover:shadow-[0_0_32px_rgba(255,42,95,0.6)] cursor-pointer'
+                    ? 'bg-gradient-to-r from-[#FF2A5F] to-[#FF4267] text-white shadow-[0_0_24px_rgba(255,42,95,0.45)] hover:brightness-110 cursor-pointer'
                     : 'chrono-btn-primary cursor-pointer'
               }`}
             >

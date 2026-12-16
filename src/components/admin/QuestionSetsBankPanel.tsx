@@ -208,14 +208,14 @@ export function QuestionSetsBankPanel({
       {/* Header + Master PDF Controls */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#00F0FF] flex items-center gap-1.5">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#35D9FF] flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5" />
             <span>OFFICIAL 5-SET QUESTION BANK // 500 VERIFIED QUESTIONS &amp; ANSWERS</span>
           </div>
-          <h2 className="font-display text-xl font-bold text-[#FFFFFF] mt-1">
+          <h2 className="font-display text-xl font-bold text-[#F5F8FC] mt-1">
             Set-Wise Official Questions &amp; Master Answer Keys
           </h2>
-          <p className="text-xs text-[#8B97AB] mt-0.5">
+          <p className="text-xs text-[#B8C4D4] mt-0.5">
             5 distinct 100-question variants (Set 1–Set 5) with rotated names, values, clues, and final codes. Every PDF exports 1 whole A4 page per question with a full Station Console Image, written text, and both visual &amp; text answers.
           </p>
         </div>
@@ -224,7 +224,7 @@ export function QuestionSetsBankPanel({
           <button
             type="button"
             onClick={() => void loadBank()}
-            className="px-3 py-2 rounded-lg bg-[#0A0C10] border border-[#252D3D] hover:border-[#00F0FF] text-xs font-medium text-[#FFFFFF] inline-flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-medium text-[#F5F8FC] inline-flex items-center gap-1.5 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -233,7 +233,7 @@ export function QuestionSetsBankPanel({
             type="button"
             disabled={pdfBusy !== null}
             onClick={() => void handleDownloadPdf(activeSet, false)}
-            className="px-3 py-2 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/50 hover:bg-[#00F0FF]/24 text-xs font-mono font-bold text-[#8BF7FF] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/50 hover:bg-[#35D9FF]/24 text-xs font-mono font-bold text-[#35D9FF] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{pdfBusy === `${activeSet}_BOOKLET` ? 'Generating...' : `Set ${activeSet} Booklet PDF`}</span>
@@ -242,7 +242,7 @@ export function QuestionSetsBankPanel({
             type="button"
             disabled={pdfBusy !== null}
             onClick={() => void handleDownloadPdf(activeSet, true)}
-            className="px-3 py-2 rounded-lg bg-[#00FF9D]/14 border border-[#00FF9D]/55 hover:bg-[#00FF9D]/25 text-xs font-mono font-bold text-[#00FF9D] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#00FF9D]/14 border border-[#00FF9D]/55 hover:brightness-110/25 text-xs font-mono font-bold text-[#00FF9D] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{pdfBusy === `${activeSet}_KEY` ? 'Generating...' : `Set ${activeSet} + Answers PDF`}</span>
@@ -251,7 +251,7 @@ export function QuestionSetsBankPanel({
             type="button"
             disabled={pdfBusy !== null}
             onClick={() => void handleDownloadPdf('ALL', false)}
-            className="px-3 py-2 rounded-lg bg-[#38BDF8]/12 border border-[#38BDF8]/50 hover:bg-[#38BDF8]/24 text-xs font-mono font-bold text-[#BAE6FD] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/50 hover:bg-[#35D9FF]/24 text-xs font-mono font-bold text-[#35D9FF] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{pdfBusy === 'ALL_BOOKLET' ? 'Generating 500 Q...' : 'All 500 Booklet PDF'}</span>
@@ -260,7 +260,7 @@ export function QuestionSetsBankPanel({
             type="button"
             disabled={pdfBusy !== null}
             onClick={() => void handleDownloadPdf('ALL', true)}
-            className="px-3 py-2 rounded-lg bg-[#FFD166]/14 border border-[#FFD166]/55 hover:bg-[#FFD166]/26 text-xs font-mono font-bold text-[#FFD166] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
+            className="px-3 py-2 rounded-lg bg-[#FFB800]/14 border border-[#FFB800]/55 hover:bg-[#FFB800]/26 text-xs font-mono font-bold text-[#FFB800] inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{pdfBusy === 'ALL_KEY' ? 'Generating 500 Q...' : 'All 500 (Image + Text + Answers) PDF'}</span>
@@ -290,14 +290,14 @@ export function QuestionSetsBankPanel({
               }}
               className={`text-left rounded-xl p-3.5 border transition-all ${
                 isSelected
-                  ? 'bg-[#07141C] border-[#00F0FF] shadow-[0_0_24px_rgba(0,240,255,0.14)]'
-                  : 'bg-[#06070A] border-[#1E2430] hover:border-[#00F0FF]/45'
+                  ? 'bg-[#070A11] border-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                  : 'bg-[#020408] border-[#212B3B] hover:border-[#00F0FF]/45'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`font-mono text-[11px] font-bold uppercase tracking-[0.16em] ${
-                    isSelected ? 'text-[#00F0FF]' : 'text-[#8B97AB]'
+                    isSelected ? 'text-[#35D9FF]' : 'text-[#B8C4D4]'
                   }`}
                 >
                   {setItem.code}
@@ -309,9 +309,9 @@ export function QuestionSetsBankPanel({
               <div className="font-display text-sm font-bold text-white mt-1 truncate">
                 {setItem.label}
               </div>
-              <div className="font-mono text-[11px] text-[#8B97AB] mt-1.5 flex items-center justify-between">
+              <div className="font-mono text-[11px] text-[#B8C4D4] mt-1.5 flex items-center justify-between">
                 <span>Q100 Code:</span>
-                <span className="text-[#FFD166] font-bold">{setItem.protocolFragments.combined}</span>
+                <span className="text-[#FFB800] font-bold">{setItem.protocolFragments.combined}</span>
               </div>
             </button>
           );
@@ -319,29 +319,29 @@ export function QuestionSetsBankPanel({
       </div>
 
       {/* Active Set Summary + Filter Toolbar */}
-      <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-4 space-y-3">
+      <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-4 space-y-3">
         {currentSet && (
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
             <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-              <span className="inline-flex items-center gap-1.5 text-[#00F0FF] font-bold">
+              <span className="inline-flex items-center gap-1.5 text-[#35D9FF] font-bold">
                 <Layers className="w-3.5 h-3.5" />
                 {currentSet.label}
               </span>
               <span className="text-white/25">·</span>
-              <span className="text-[#CBD9EC]">
-                Q20=<strong className="text-[#FFD166]">{currentSet.protocolFragments.part1}</strong>
+              <span className="text-[#35D9FF]">
+                Q20=<strong className="text-[#FFB800]">{currentSet.protocolFragments.part1}</strong>
               </span>
-              <span className="text-[#CBD9EC]">
-                Q80=<strong className="text-[#FFD166]">{currentSet.protocolFragments.part2}</strong>
+              <span className="text-[#35D9FF]">
+                Q80=<strong className="text-[#FFB800]">{currentSet.protocolFragments.part2}</strong>
               </span>
-              <span className="text-[#CBD9EC]">
-                Q98=<strong className="text-[#FFD166]">{currentSet.protocolFragments.part3}</strong>
+              <span className="text-[#35D9FF]">
+                Q98=<strong className="text-[#FFB800]">{currentSet.protocolFragments.part3}</strong>
               </span>
-              <span className="text-[#CBD9EC]">
+              <span className="text-[#35D9FF]">
                 Final Q100=<strong className="text-[#00FF9D]">{currentSet.protocolFragments.combined}</strong>
               </span>
             </div>
-            <div className="font-mono text-xs text-[#8B97AB] tabular-nums">
+            <div className="font-mono text-xs text-[#B8C4D4] tabular-nums">
               Showing <strong className="text-white">{filteredQuestions.length}</strong> of{' '}
               <strong className="text-white">{currentSet.count}</strong> in Set {currentSet.setNumber} (Total Bank:{' '}
               <strong className="text-[#00FF9D]">{payload?.totalQuestionsAcrossAllSets ?? 500}</strong>)
@@ -351,13 +351,13 @@ export function QuestionSetsBankPanel({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-[#00F0FF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#35D9FF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Q01–Q100 by ID, title, prompt, or answer..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00F0FF]"
+              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#00F0FF]"
             />
           </div>
 
@@ -365,7 +365,7 @@ export function QuestionSetsBankPanel({
             value={chapterFilter}
             onChange={(e) => setChapterFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
             aria-label="Filter by chapter"
-            className="px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs font-mono text-white focus:outline-none focus:border-[#00F0FF]"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs font-mono text-white focus:outline-none focus:border-[#00F0FF]"
           >
             <option value="ALL">All 5 Chapters</option>
             {[1, 2, 3, 4, 5].map((ch) => (
@@ -379,7 +379,7 @@ export function QuestionSetsBankPanel({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter by puzzle engine"
-            className="px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs font-mono text-white focus:outline-none focus:border-[#00F0FF]"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs font-mono text-white focus:outline-none focus:border-[#00F0FF]"
           >
             <option value="ALL">All 12 Puzzle Types</option>
             {categories.map((cat) => (
@@ -392,7 +392,7 @@ export function QuestionSetsBankPanel({
           <button
             type="button"
             onClick={handleToggleExpandAll}
-            className="px-3 py-2 rounded-lg bg-[#0A0D14] border border-[#232A38] hover:border-[#00F0FF] text-xs font-mono text-[#DCE6F4] transition-colors whitespace-nowrap"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-mono text-[#F5F8FC] transition-colors whitespace-nowrap"
           >
             {expandAll ? 'Collapse Details' : 'Expand Evidence'}
           </button>
@@ -401,11 +401,11 @@ export function QuestionSetsBankPanel({
 
       {/* Questions + Verified Answers List */}
       {loading && !payload ? (
-        <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-10 text-center font-mono text-xs text-[#8B97AB]">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-10 text-center font-mono text-xs text-[#B8C4D4]">
           Loading all 500 official questions and verified answer keys...
         </div>
       ) : filteredQuestions.length === 0 ? (
-        <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-10 text-center text-xs text-[#8B97AB]">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-10 text-center text-xs text-[#B8C4D4]">
           No questions match the current search or filters.
         </div>
       ) : (
@@ -416,27 +416,27 @@ export function QuestionSetsBankPanel({
             return (
               <div
                 key={key}
-                className="bg-[#06070A] border border-[#1E2430] hover:border-[#2C374C] rounded-xl overflow-hidden transition-colors"
+                className="bg-[#020408] border border-[#212B3B] hover:border-[#212B3B] rounded-xl overflow-hidden transition-colors"
               >
                 <div className="p-4 flex flex-col gap-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                        <span className="px-2 py-0.5 rounded bg-[#00F0FF]/12 border border-[#00F0FF]/40 text-[#00F0FF] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-[#00F0FF]/12 border border-[#00F0FF]/40 text-[#35D9FF] font-bold">
                           SET {activeSet} · {q.id}
                         </span>
-                        <span className="text-[#8B97AB]">CH 0{q.chapterNumber}</span>
+                        <span className="text-[#B8C4D4]">CH 0{q.chapterNumber}</span>
                         <span className="text-white/20">·</span>
-                        <span className="text-[#CBD9EC]">{q.category}</span>
+                        <span className="text-[#35D9FF]">{q.category}</span>
                         <span className="text-white/20">·</span>
-                        <span className="text-[#FFD166]">{q.difficulty}</span>
+                        <span className="text-[#FFB800]">{q.difficulty}</span>
                         <span className="text-white/20">·</span>
-                        <span className="text-[#6F7D92] truncate">{q.obstacleTitle}</span>
+                        <span className="text-[#B8C4D4] truncate">{q.obstacleTitle}</span>
                       </div>
                       <h3 className="font-display text-base font-bold text-white leading-snug">
                         {q.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-[#C6D3E3] leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#35D9FF] leading-relaxed">
                         {q.instructions}
                       </p>
                     </div>
@@ -445,7 +445,7 @@ export function QuestionSetsBankPanel({
                       <button
                         type="button"
                         onClick={() => void handleCopyAnswer(key, `${q.id} (Set ${activeSet}): ${q.answerDisplay}`)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0A0E16] border border-[#232A38] hover:border-[#00FF9D] text-[11px] font-mono text-[#CBD9EC] hover:text-[#00FF9D] inline-flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00FF9D] text-[11px] font-mono text-[#35D9FF] hover:text-[#00FF9D] inline-flex items-center gap-1 transition-colors"
                         title="Copy answer"
                       >
                         {copiedKey === key ? <Check className="w-3 h-3 text-[#00FF9D]" /> : <Copy className="w-3 h-3" />}
@@ -455,7 +455,7 @@ export function QuestionSetsBankPanel({
                         <button
                           type="button"
                           onClick={() => toggleExpand(key)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#0A0E16] border border-[#232A38] hover:border-[#00F0FF] text-[11px] font-mono text-[#CBD9EC] hover:text-[#00F0FF] inline-flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-[11px] font-mono text-[#35D9FF] hover:text-[#35D9FF] inline-flex items-center gap-1 transition-colors"
                         >
                           {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                           <span>{isExpanded ? 'Hide' : 'Evidence'}</span>
@@ -465,13 +465,13 @@ export function QuestionSetsBankPanel({
                   </div>
 
                   {/* Verified Official Answer Bar */}
-                  <div className="rounded-lg bg-[#03140E] border border-[#00FF9D]/35 px-3.5 py-2.5 flex items-start gap-2.5">
+                  <div className="rounded-lg bg-[#020408] border border-[#00FF9D]/35 px-3.5 py-2.5 flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-[#00FF9D] shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
                       <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#00FF9D]">
                         Verified Answer ({q.validationType})
                       </div>
-                      <div className="font-mono text-xs sm:text-sm font-semibold text-[#ECFFF7] break-words mt-0.5">
+                      <div className="font-mono text-xs sm:text-sm font-semibold text-[#F5F8FC] break-words mt-0.5">
                         {q.answerDisplay}
                       </div>
                     </div>
@@ -480,13 +480,13 @@ export function QuestionSetsBankPanel({
 
                 {/* Expandable Evidence Assets */}
                 {isExpanded && (
-                  <div className="px-4 pb-4 pt-1 space-y-2.5 border-t border-white/[0.06] bg-[#04060A]">
+                  <div className="px-4 pb-4 pt-1 space-y-2.5 border-t border-white/[0.06] bg-[#020408]">
                     {q.evidenceAssets.map((asset) => (
-                      <div key={asset.id} className="rounded-lg bg-[#090D16] border border-white/[0.08] overflow-hidden">
-                        <div className="px-3 py-1.5 border-b border-white/[0.06] font-mono text-[10px] uppercase tracking-[0.15em] text-[#00F0FF] font-bold">
+                      <div key={asset.id} className="rounded-lg bg-[#020408] border border-white/[0.08] overflow-hidden">
+                        <div className="px-3 py-1.5 border-b border-white/[0.06] font-mono text-[10px] uppercase tracking-[0.15em] text-[#35D9FF] font-bold">
                           {asset.title}
                         </div>
-                        <pre className="p-3 text-xs font-mono text-[#DCE6F4] whitespace-pre-wrap leading-relaxed">
+                        <pre className="p-3 text-xs font-mono text-[#F5F8FC] whitespace-pre-wrap leading-relaxed">
                           {asset.content}
                         </pre>
                       </div>

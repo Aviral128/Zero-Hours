@@ -111,14 +111,18 @@ const GEMINI_BACKUP_PROFILES: Record<VoiceSpeaker, GeminiSpeakerProfile> = {
 
 const CACHE_VERSION = 'edge_in_v4';
 const MAX_MEM_CACHE_ITEMS = 1200;
+const MAX_DISK_CACHE_FILES = 1500;
 const DISK_CACHE_DIR = path.resolve(process.cwd(), '.cache', 'voice-tts');
 
 const memCache = new Map<string, CachedAudio>();
 const inFlight = new Map<string, Promise<CachedAudio>>();
+let diskWriteCount = 0;
 
-// Per-IP sliding window rate limiter for uncached TTS generation (sized for 600-student school NAT batches)
+// Per-IP sliding window rate limiter for uncached TTS generation:
+// stricter for anonymous callers, generous for authenticated 600-student school NAT batches
 const missWindowMs = 60_000;
-const maxMissesPerMin = 600;
+const maxAnonMissesPerMin = 30;
+const maxAuthMissesPerMin = 240;
 const ipMissTimestamps = new Map<string, number[]>();
 
 let cachedAiClient: GoogleGenAI | null = null;
@@ -186,18 +190,45 @@ async function readDiskCache(key: string): Promise<CachedAudio | null> {
   return null;
 }
 
+async function pruneDiskCacheIfNeeded(): Promise<void> {
+  try {
+    const names = await fs.readdir(DISK_CACHE_DIR);
+    if (names.length <= MAX_DISK_CACHE_FILES) return;
+    const stats = await Promise.all(
+      names.map(async (name) => {
+        const full = path.join(DISK_CACHE_DIR, name);
+        const st = await fs.stat(full).catch(() => null);
+        return st ? { full, mtimeMs: st.mtimeMs } : null;
+      })
+    );
+    const sorted = stats
+      .filter((x): x is { full: string; mtimeMs: number } => x !== null)
+      .sort((a, b) => a.mtimeMs - b.mtimeMs);
+    const excess = sorted.length - Math.floor(MAX_DISK_CACHE_FILES * 0.85);
+    for (let i = 0; i < excess; i++) {
+      await fs.unlink(sorted[i].full).catch(() => {});
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 async function writeDiskCache(key: string, entry: CachedAudio): Promise<void> {
   try {
     await fs.mkdir(DISK_CACHE_DIR, { recursive: true });
     const ext = entry.contentType === 'audio/mpeg' ? 'mp3' : 'wav';
     const filePath = path.join(DISK_CACHE_DIR, `${key}.${ext}`);
     await fs.writeFile(filePath, entry.buffer);
+    diskWriteCount += 1;
+    if (diskWriteCount % 25 === 0) {
+      void pruneDiskCacheIfNeeded();
+    }
   } catch {
     // Non-fatal: RAM cache still serves requests
   }
 }
 
-function checkRateLimit(ip: string): boolean {
+function checkRateLimit(bucketKey: string, limit: number): boolean {
   const now = Date.now();
   if (ipMissTimestamps.size > 500) {
     for (const [key, tsList] of ipMissTimestamps.entries()) {
@@ -206,14 +237,14 @@ function checkRateLimit(ip: string): boolean {
       else ipMissTimestamps.set(key, alive);
     }
   }
-  const prev = ipMissTimestamps.get(ip) || [];
+  const prev = ipMissTimestamps.get(bucketKey) || [];
   const recent = prev.filter((t) => now - t < missWindowMs);
-  if (recent.length >= maxMissesPerMin) {
-    ipMissTimestamps.set(ip, recent);
+  if (recent.length >= limit) {
+    ipMissTimestamps.set(bucketKey, recent);
     return false;
   }
   recent.push(now);
-  ipMissTimestamps.set(ip, recent);
+  ipMissTimestamps.set(bucketKey, recent);
   return true;
 }
 
@@ -361,7 +392,15 @@ voiceRouter.post('/speak', async (req, res) => {
     let pending = inFlight.get(key);
     if (!pending) {
       const clientIp = req.ip || 'unknown';
-      if (!checkRateLimit(clientIp)) {
+      const hasSessionCredential = Boolean(
+        req.headers.authorization ||
+          req.cookies?.cs_session ||
+          req.cookies?.cs_mock_session ||
+          req.cookies?.cs_admin_session
+      );
+      const bucketKey = `${hasSessionCredential ? 'auth' : 'anon'}:${clientIp}`;
+      const limit = hasSessionCredential ? maxAuthMissesPerMin : maxAnonMissesPerMin;
+      if (!checkRateLimit(bucketKey, limit)) {
         return res.status(429).json({ error: 'Voice synthesis rate limit exceeded. Please wait briefly.' });
       }
       pending = synthesizeIndianVoice(speaker, text)
@@ -386,10 +425,12 @@ voiceRouter.post('/speak', async (req, res) => {
     const status = (err as Error & { statusCode?: number; status?: number })?.statusCode
       || (err as Error & { status?: number })?.status
       || 502;
-    const message = err instanceof Error ? err.message : 'Voice synthesis failed.';
+    const internalMessage = err instanceof Error ? err.message : 'Voice synthesis failed.';
     if (status >= 500) {
-      console.error('Voice synthesis error:', message);
+      console.error('Voice synthesis error:', internalMessage);
     }
-    return res.status(status >= 400 && status < 600 ? status : 502).json({ error: message });
+    const safeClientMessage =
+      status >= 500 ? 'Voice synthesis temporarily unavailable.' : internalMessage;
+    return res.status(status >= 400 && status < 600 ? status : 502).json({ error: safeClientMessage });
   }
 });

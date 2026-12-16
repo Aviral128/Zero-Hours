@@ -66,8 +66,8 @@ export function KineticVfxOverlay() {
       if (lastVfxEvent.type === 'CORRECT' || lastVfxEvent.type === 'DOOR_UNLOCK') {
         const isUnlock = lastVfxEvent.type === 'DOOR_UNLOCK';
         const isOverdrive = currentStreak >= 3;
-        const primary = isOverdrive ? '#FFB800' : isUnlock ? '#00F0FF' : '#00FF9D';
-        const secondary = isOverdrive ? '#00FF9D' : '#00F0FF';
+        const primary = isOverdrive ? "#FFB800" : isUnlock ? "#00F0FF" : "#00FF9D";
+        const secondary = isOverdrive ? "#00FF9D" : "#00F0FF";
         const count = isUnlock ? 74 : isOverdrive ? 66 : 48;
 
         for (let i = 0; i < count; i++) {
@@ -79,7 +79,7 @@ export function KineticVfxOverlay() {
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed - 36,
             size: 2.4 + Math.random() * 4.2,
-            color: i % 5 === 0 ? '#FFFFFF' : i % 2 === 0 ? primary : secondary,
+            color: i % 5 === 0 ? "#F5F8FC" : i % 2 === 0 ? primary : secondary,
             life: 0,
             maxLife: 0.56 + Math.random() * 0.44,
             shape: i % 3 === 0 ? 'STREAK' : i % 3 === 1 ? 'DIAMOND' : 'SPARK',
@@ -121,7 +121,7 @@ export function KineticVfxOverlay() {
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
             size: 2 + Math.random() * 3.2,
-            color: i % 3 === 0 ? '#FF8FA8' : '#FF2A5F',
+            color: i % 3 === 0 ? "#FF2A5F" : "#FF2A5F",
             life: 0,
             maxLife: 0.38 + Math.random() * 0.26,
             shape: 'STREAK',
@@ -132,7 +132,7 @@ export function KineticVfxOverlay() {
           y: cy,
           radius: 18,
           maxRadius: Math.min(w, h) * 0.27,
-          color: '#FF2A5F',
+          color: "#FF2A5F",
           lineWidth: 2.8,
           life: 0,
           maxLife: 0.34,
@@ -145,7 +145,7 @@ export function KineticVfxOverlay() {
           y: cy,
           radius: 18,
           maxRadius: Math.min(w, h) * 0.25,
-          color: '#FFB800',
+          color: "#FFB800",
           lineWidth: 2.4,
           life: 0,
           maxLife: 0.4,
@@ -339,43 +339,43 @@ export function KineticVfxOverlay() {
   const reticleColor = overdriveActive
     ? 'border-[#FFB800]/65'
     : isMockMode
-      ? 'border-[#F59E0B]/40'
+      ? 'border-[#FFB800]/40'
       : 'border-[#00F0FF]/40';
 
   const toneStyles = callout
     ? callout.tone === 'AMBER'
       ? {
           border: 'border-[#FFB800]/80',
-          bg: 'bg-[#070501]/92',
-          kicker: 'text-[#FFD166]',
-          headline: 'text-[#FFF4CC]',
-          glow: 'shadow-[0_0_46px_rgba(255,184,0,0.38)]',
+          bg: 'bg-[#020408]/92',
+          kicker: 'text-[#FFB800]',
+          headline: 'text-[#FFB800]',
+          glow: 'shadow-[0_0_24px_rgba(255,184,0,0.28)]',
           Icon: Flame,
         }
       : callout.tone === 'CYAN'
         ? {
             border: 'border-[#00F0FF]/80',
-            bg: 'bg-[#02080E]/92',
-            kicker: 'text-[#67F6FF]',
-            headline: 'text-[#FFFFFF]',
-            glow: 'shadow-[0_0_46px_rgba(0,240,255,0.36)]',
+            bg: 'bg-[#020408]/92',
+            kicker: 'text-[#35D9FF]',
+            headline: 'text-[#F5F8FC]',
+            glow: 'shadow-[0_0_22px_rgba(0,240,255,0.22)]',
             Icon: Unlock,
           }
         : callout.tone === 'CRIMSON'
           ? {
               border: 'border-[#FF2A5F]/80',
-              bg: 'bg-[#0E0206]/92',
-              kicker: 'text-[#FF6B91]',
-              headline: 'text-[#FFE6EE]',
-              glow: 'shadow-[0_0_40px_rgba(255,42,95,0.34)]',
+              bg: 'bg-[#020408]/92',
+              kicker: 'text-[#FF2A5F]',
+              headline: 'text-[#F5F8FC]',
+              glow: 'shadow-[0_0_24px_rgba(255,42,95,0.3)]',
               Icon: ShieldAlert,
             }
           : {
               border: 'border-[#00FF9D]/80',
-              bg: 'bg-[#020C08]/92',
-              kicker: 'text-[#5CFFB9]',
-              headline: 'text-[#FFFFFF]',
-              glow: 'shadow-[0_0_44px_rgba(0,255,157,0.34)]',
+              bg: 'bg-[#020408]/92',
+              kicker: 'text-[#00FF9D]',
+              headline: 'text-[#F5F8FC]',
+              glow: 'shadow-[0_0_22px_rgba(0,240,255,0.22)]',
               Icon: Zap,
             }
     : null;
@@ -403,7 +403,7 @@ export function KineticVfxOverlay() {
           className="absolute top-[15%] left-1/2 -translate-x-1/2 flex flex-col items-center kinetic-combo-slam"
         >
           <div
-            className={`relative pragmata-chamfer-sm px-7 py-3 border backdrop-blur-xl ${toneStyles.border} ${toneStyles.bg} ${toneStyles.glow}`}
+            className={`relative pragmata-chamfer-sm px-7 py-3 border  ${toneStyles.border} ${toneStyles.bg} ${toneStyles.glow}`}
           >
             <div className="flex items-center justify-center gap-2 font-mono text-[11px] font-bold tracking-[0.22em]">
               <toneStyles.Icon className={`w-3.5 h-3.5 ${toneStyles.kicker}`} />
@@ -414,7 +414,7 @@ export function KineticVfxOverlay() {
             >
               {callout.headline}
             </div>
-            <div className="font-mono text-[11px] tracking-[0.14em] text-[#B8C7DC] text-center mt-0.5">
+            <div className="font-mono text-[11px] tracking-[0.14em] text-[#35D9FF] text-center mt-0.5">
               {callout.subline}
             </div>
           </div>

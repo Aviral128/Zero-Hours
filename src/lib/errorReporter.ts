@@ -8,12 +8,14 @@ const recentClientErrors = new Map<string, number>();
 let recentReportTimestamps: number[] = [];
 let installed = false;
 
-function shouldIgnoreNoise(message: string): boolean {
+export function shouldIgnoreNoise(message: string): boolean {
   const lower = message.toLowerCase();
   if (!lower.trim()) return true;
-  // Ignore harmless ResizeObserver browser warnings and disabled Vite HMR WebSocket noise
+  // Ignore harmless ResizeObserver browser warnings and Vite HMR / proxy dev WebSocket noise
   if (lower.includes('resizeobserver loop')) return true;
-  if (lower.includes('websocket') && lower.includes('hmr')) return true;
+  if (lower.includes('websocket closed without opened')) return true;
+  if (lower.includes('failed to connect to websocket')) return true;
+  if (lower.includes('websocket') && (lower.includes('hmr') || lower.includes('vite'))) return true;
   if (lower.includes('aborterror') || lower.includes('the user aborted a request')) return true;
   return false;
 }

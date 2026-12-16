@@ -2167,7 +2167,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         await db
           .update(sessions)
           .set({ status: 'ACTIVE', expiresAt: exp })
-          .where(and(eq(sessions.batchId, batch.id), eq(sessions.status, 'WAITING')));
+          .where(and(eq(sessions.batchId, batch.id), inArray(sessions.status, ['WAITING', 'ACTIVE'])));
         await startConnectedBatchStopwatches(batch.id, now);
       } else {
         const rows = await db

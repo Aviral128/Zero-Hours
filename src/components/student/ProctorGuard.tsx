@@ -527,21 +527,21 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="proctor-locked-title"
-        className="fixed inset-0 z-[95] bg-[#040104]/96 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 z-[95] bg-[#020408]/96 flex items-center justify-center p-4 sm:p-6"
       >
-        <div className="w-full max-w-xl rounded-2xl border-2 border-[#FF2A5F] bg-[#0A0308] shadow-[0_0_90px_rgba(255,42,95,0.45)] overflow-hidden">
+        <div className="w-full max-w-xl rounded-2xl border-2 border-[#FF2A5F] bg-[#020408] shadow-[0_0_24px_rgba(255,42,95,0.3)] overflow-hidden">
           <div className="px-6 py-4 bg-[#FF2A5F]/18 border-b border-[#FF2A5F]/45 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.22em] text-[#FF5C85]">
+            <div className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.22em] text-[#FF2A5F]">
               <Lock className="w-4 h-4 animate-pulse" />
               <span>PROCTORING SECURITY LOCKOUT</span>
             </div>
-            <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#FF2A5F]/25 border border-[#FF2A5F]/60 text-[#FFD5E0]">
+            <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#FF2A5F]/25 border border-[#FF2A5F]/60 text-[#F5F8FC]">
               STRIKES: {warningsCount} / {PROCTOR_MAX_WARNINGS} EXCEEDED
             </span>
           </div>
 
           <div className="p-6 sm:p-8 space-y-5 text-center">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 flex items-center justify-center text-[#FF5C85] shadow-[0_0_30px_rgba(255,42,95,0.35)]">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 flex items-center justify-center text-[#FF2A5F] shadow-[0_0_24px_rgba(255,42,95,0.3)]">
               <ShieldAlert className="w-9 h-9" />
             </div>
 
@@ -549,38 +549,38 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
               <h1 id="proctor-locked-title" className="font-display text-2xl sm:text-3xl font-bold text-white">
                 Workstation Locked
               </h1>
-              <p className="text-sm sm:text-base text-[#E2CDD5] leading-relaxed">
+              <p className="text-sm sm:text-base text-[#F5F8FC] leading-relaxed">
                 Your competition screen has been <strong className="text-white">locked automatically</strong> after
-                exceeding the maximum of <strong className="text-[#FF6B8E]">{PROCTOR_MAX_WARNINGS} proctoring warnings</strong>.
+                exceeding the maximum of <strong className="text-[#FF2A5F]">{PROCTOR_MAX_WARNINGS} proctoring warnings</strong>.
               </p>
             </div>
 
-            <div className="rounded-xl bg-[#050205] border border-[#FF2A5F]/35 p-4 text-left space-y-2 text-xs sm:text-sm">
+            <div className="rounded-xl bg-[#020408] border border-[#FF2A5F]/35 p-4 text-left space-y-2 text-xs sm:text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[#9E8894]">OPERATOR</span>
+                <span className="font-mono text-[#B8C4D4]">OPERATOR</span>
                 <span className="font-mono font-bold text-white">
                   {bootstrap.student.fullName} ({bootstrap.student.competitionId})
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[#9E8894]">LAST VIOLATION</span>
-                <span className="font-medium text-[#FF7A9C] text-right">
+                <span className="font-mono text-[#B8C4D4]">LAST VIOLATION</span>
+                <span className="font-medium text-[#FF2A5F] text-right">
                   {lastViolation || 'Tab switch, minimize, or fullscreen exit'}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[#9E8894]">ADMIN ALERT</span>
+                <span className="font-mono text-[#B8C4D4]">ADMIN ALERT</span>
                 <span className="font-mono font-bold text-[#00FF9D]">TRANSMITTED LIVE</span>
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#14070D] border border-[#FFB800]/45 px-4 py-3 text-xs sm:text-sm text-[#FFE5A3] leading-relaxed">
+            <div className="rounded-xl bg-[#020408] border border-[#FFB800]/45 px-4 py-3 text-xs sm:text-sm text-[#FFB800] leading-relaxed">
               <strong className="text-white">Administrator Unlock Required:</strong> Stay seated and call an
-              invigilator. An <strong className="text-[#FFD166]">Administrator</strong> can unlock this
+              invigilator. An <strong className="text-[#FFB800]">Administrator</strong> can unlock this
               workstation from the Admin Panel. Your screen will resume automatically once unlocked.
             </div>
 
-            <div className="font-mono text-[11px] text-[#8F7A87] flex items-center justify-center gap-2">
+            <div className="font-mono text-[11px] text-[#B8C4D4] flex items-center justify-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#FF2A5F] animate-ping" />
               <span>Awaiting live unlock signal from Admin Panel...</span>
             </div>
@@ -600,20 +600,20 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="proctor-warning-title"
-        className="fixed inset-0 z-[92] bg-[#040308]/92 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 z-[92] bg-[#020408]/92 flex items-center justify-center p-4 sm:p-6"
       >
         <div
-          className={`w-full max-w-lg rounded-2xl border-2 overflow-hidden bg-[#09070F] ${
+          className={`w-full max-w-lg rounded-2xl border-2 overflow-hidden bg-[#020408] ${
             isFinalWarning
-              ? 'border-[#FF2A5F] shadow-[0_0_75px_rgba(255,42,95,0.4)]'
-              : 'border-[#FFB800] shadow-[0_0_70px_rgba(255,184,0,0.32)]'
+              ? 'border-[#FF2A5F] shadow-[0_0_24px_rgba(255,42,95,0.3)]'
+              : 'border-[#FFB800] shadow-[0_0_24px_rgba(255,184,0,0.28)]'
           }`}
         >
           <div
             className={`px-5 py-3.5 border-b flex items-center justify-between gap-3 ${
               isFinalWarning
-                ? 'bg-[#FF2A5F]/18 border-[#FF2A5F]/45 text-[#FF6B8E]'
-                : 'bg-[#FFB800]/16 border-[#FFB800]/45 text-[#FFD166]'
+                ? 'bg-[#FF2A5F]/18 border-[#FF2A5F]/45 text-[#FF2A5F]'
+                : 'bg-[#FFB800]/16 border-[#FFB800]/45 text-[#FFB800]'
             }`}
           >
             <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.2em]">
@@ -633,28 +633,28 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
             <h2 id="proctor-warning-title" className="font-display text-2xl font-bold text-white">
               {isFinalWarning ? 'Final Warning — Next Violation Locks Screen!' : 'Fullscreen & Tab Rule Violation'}
             </h2>
-            <p className="text-sm text-[#D6E0EE] leading-relaxed">
+            <p className="text-sm text-[#F5F8FC] leading-relaxed">
               Detected: <strong className="text-white">{activeWarning.reasonText}</strong>. This event has been
               reported to the Competition Administrators immediately.
             </p>
 
-            <div className="rounded-xl bg-[#050811] border border-white/10 px-4 py-3 text-xs text-[#C7D4E6] leading-relaxed">
+            <div className="rounded-xl bg-[#020408] border border-white/10 px-4 py-3 text-xs text-[#35D9FF] leading-relaxed">
               {isFinalWarning ? (
                 <span>
-                  You have used <strong className="text-[#FF6B8E]">2 of 2 warnings</strong>. One more tab switch,
+                  You have used <strong className="text-[#FF2A5F]">2 of 2 warnings</strong>. One more tab switch,
                   minimize, or fullscreen exit will <strong className="text-white">lock your workstation</strong> until
-                  an <strong className="text-[#FFD166]">Administrator</strong> unlocks it.
+                  an <strong className="text-[#FFB800]">Administrator</strong> unlocks it.
                 </span>
               ) : (
                 <span>
-                  You have <strong className="text-[#FFD166]">1 warning remaining</strong>. Do not minimize the window,
+                  You have <strong className="text-[#FFB800]">1 warning remaining</strong>. Do not minimize the window,
                   exit fullscreen, or switch/open browser tabs.
                 </span>
               )}
             </div>
 
             {shrinkNotice && (
-              <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 px-4 py-2.5 text-xs text-[#FFD5E0] font-medium">
+              <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 px-4 py-2.5 text-xs text-[#F5F8FC] font-medium">
                 {shrinkNotice}
               </div>
             )}
@@ -663,7 +663,7 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
               type="button"
               disabled={enteringFs}
               onClick={handleEnterFullscreen}
-              className="w-full py-3.5 px-5 rounded-xl bg-[#00F0FF] hover:bg-[#5CF6FF] text-[#02060D] font-display font-bold text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all shadow-[0_0_28px_rgba(0,240,255,0.38)]"
+              className="w-full py-3.5 px-5 rounded-xl bg-[#00F0FF] hover:bg-[#35D9FF] text-[#020408] font-display font-bold text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all shadow-[0_0_22px_rgba(0,240,255,0.22)]"
             >
               <Maximize2 className="w-4 h-4" />
               <span>{enteringFs ? 'Maximizing...' : 'Return to Fullscreen & Resume'}</span>
@@ -689,13 +689,13 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="proctor-fs-title"
-        className="fixed inset-0 z-[85] bg-[#02050D]/95 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 z-[85] bg-[#020408]/95 flex items-center justify-center p-4 sm:p-6"
       >
         <div
-          className={`w-full max-w-lg rounded-2xl border bg-[#070D1B] overflow-hidden ${
+          className={`w-full max-w-lg rounded-2xl border bg-[#070A11] overflow-hidden ${
             showWindowShrunkGate
-              ? 'border-[#FFB800]/75 shadow-[0_0_75px_rgba(255,184,0,0.28)]'
-              : 'border-[#00F0FF]/55 shadow-[0_0_75px_rgba(0,240,255,0.24)]'
+              ? 'border-[#FFB800]/75 shadow-[0_0_24px_rgba(255,184,0,0.28)]'
+              : 'border-[#00F0FF]/55 shadow-[0_0_22px_rgba(0,240,255,0.22)]'
           }`}
         >
           <div
@@ -703,17 +703,17 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
               showWindowShrunkGate
                 ? 'bg-[#FFB800]/16 border-[#FFB800]/40'
                 : isMockMode
-                  ? 'bg-[#F59E0B]/15 border-[#F59E0B]/35'
+                  ? 'bg-[#FFB800]/15 border-[#FFB800]/35'
                   : 'bg-[#00F0FF]/12 border-[#00F0FF]/30'
             }`}
           >
             <div
               className={`flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.2em] ${
                 showWindowShrunkGate
-                  ? 'text-[#FFD166]'
+                  ? 'text-[#FFB800]'
                   : isMockMode
-                    ? 'text-[#FCD34D]'
-                    : 'text-[#00F0FF]'
+                    ? 'text-[#FFB800]'
+                    : 'text-[#35D9FF]'
               }`}
             >
               {showWindowShrunkGate ? (
@@ -730,15 +730,15 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
               </span>
             </div>
             {showWindowShrunkGate ? (
-              <span className="font-mono text-[11px] font-bold text-[#FFD166]">
+              <span className="font-mono text-[11px] font-bold text-[#FFB800]">
                 SIZE: {windowSizeState.widthPct}% × {windowSizeState.heightPct}%
               </span>
             ) : isProctoringActive ? (
-              <span className="font-mono text-[11px] text-[#9EB4CE]">
+              <span className="font-mono text-[11px] text-[#35D9FF]">
                 Warnings: {warningsCount}/{PROCTOR_MAX_WARNINGS}
               </span>
             ) : (
-              <span className={`font-mono text-[11px] ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00FF9D]'}`}>
+              <span className={`font-mono text-[11px] ${isMockMode ? 'text-[#FFB800]' : 'text-[#00FF9D]'}`}>
                 {isMockMode ? '20-QUESTION PRACTICE' : 'EXAM LOCKDOWN'}
               </span>
             )}
@@ -748,8 +748,8 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
             <div
               className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center ${
                 showWindowShrunkGate
-                  ? 'bg-[#FFB800]/15 border-[#FFB800]/55 text-[#FFD166]'
-                  : 'bg-[#00F0FF]/15 border-[#00F0FF]/45 text-[#00F0FF]'
+                  ? 'bg-[#FFB800]/15 border-[#FFB800]/55 text-[#FFB800]'
+                  : 'bg-[#00F0FF]/15 border-[#00F0FF]/45 text-[#35D9FF]'
               }`}
             >
               {showWindowShrunkGate ? (
@@ -767,11 +767,11 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
                     ? 'Return to Fullscreen to Continue'
                     : 'Enter Fullscreen to Launch CHRONOSPHERE'}
               </h2>
-              <p className="text-sm text-[#C8D7EA] leading-relaxed">
+              <p className="text-sm text-[#35D9FF] leading-relaxed">
                 {showWindowShrunkGate ? (
                   <>
                     Your browser window was resized to{' '}
-                    <strong className="text-[#FFD166]">
+                    <strong className="text-[#FFB800]">
                       {windowSizeState.widthPct}% × {windowSizeState.heightPct}%
                     </strong>{' '}
                     of the screen. Shrinking or split-screening the window is not permitted during CHRONOSPHERE.
@@ -788,15 +788,15 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
             </div>
 
             {shrinkNotice && (
-              <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 px-4 py-2.5 text-xs text-[#FFD5E0] font-medium">
+              <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/55 px-4 py-2.5 text-xs text-[#F5F8FC] font-medium">
                 {shrinkNotice}
               </div>
             )}
 
-            <div className="rounded-xl bg-[#040812] border border-white/10 p-3.5 text-left text-xs text-[#BFD0E5] space-y-1.5">
+            <div className="rounded-xl bg-[#020408] border border-white/10 p-3.5 text-left text-xs text-[#35D9FF] space-y-1.5">
               <div>• <strong className="text-white">Full Screen Required:</strong> Keep the browser maximized or in borderless fullscreen at all times.</div>
-              <div>• <strong className="text-[#FFD166]">2-Warning Limit:</strong> During gameplay, shrinking, minimizing, or switching tabs triggers warnings and locks on the 3rd strike.</div>
-              <div>• <strong className="text-[#FF6B8E]">Admin Unlock Only:</strong> Locked workstations can only be opened by an Admin.</div>
+              <div>• <strong className="text-[#FFB800]">2-Warning Limit:</strong> During gameplay, shrinking, minimizing, or switching tabs triggers warnings and locks on the 3rd strike.</div>
+              <div>• <strong className="text-[#FF2A5F]">Admin Unlock Only:</strong> Locked workstations can only be opened by an Admin.</div>
             </div>
 
             <button

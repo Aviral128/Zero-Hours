@@ -15,6 +15,10 @@ const TRANSIENT_DISCONNECT_CODES = new Set([
   'EAGAIN',
   'EAI_AGAIN',
   'ENOTFOUND',
+  '40001',
+  '40P01',
+  '53300',
+  '57014',
   '57P01',
   '57P02',
   '57P03',
@@ -32,7 +36,7 @@ export function isTransientDbError(err: unknown): boolean {
     if (e.code && TRANSIENT_DISCONNECT_CODES.has(String(e.code))) return true;
     const msg = String(e.message || '');
     if (
-      /connection terminated|server closed the connection|socket hang up|econnreset|econnrefused|enoent.*\.s\.pgsql|the database system is starting up|timeout expired/i.test(
+      /connection terminated|server closed the connection|socket hang up|econnreset|econnrefused|enoent.*\.s\.pgsql|the database system is starting up|timeout expired|deadlock detected|too many clients|too many connections/i.test(
         msg,
       )
     ) {

@@ -89,6 +89,7 @@ export function GameWorkspace() {
   const currentStreak = useGameStore((s) => s.currentStreak);
   const overdriveActive = useGameStore((s) => s.overdriveActive);
   const toastBanner = useGameStore((s) => s.toastBanner);
+  const settings = useGameStore((s) => s.settings);
 
   const openChallenge = useGameStore((s) => s.openChallenge);
   const openGateMinigame = useGameStore((s) => s.openGateMinigame);
@@ -370,7 +371,7 @@ export function GameWorkspace() {
       completedObstacles: progress?.completedObstacles ?? [],
       completedChapters: progress?.completedChapters ?? [],
       completedGateMinigames: (progress?.completedGateMinigames ?? []).map((g) => g.gateId),
-      graphicsPreset: 'HIGH' as const,
+      graphicsPreset: settings.graphicsPreset,
       inputLocked: Boolean(activeChallenge || activeGateMinigame || activeCutsceneId || fullMapOpen || activeStoryBeat),
       lastVfxEvent,
       worldAnomalyPulse,
@@ -392,6 +393,7 @@ export function GameWorkspace() {
       progress?.posX,
       progress?.posY,
       sectorMap,
+      settings.graphicsPreset,
       worldAnomalyPulse,
     ]
   );
@@ -449,7 +451,7 @@ export function GameWorkspace() {
   })();
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#000000] select-none">
+    <div className="relative w-screen h-screen overflow-hidden bg-[#020408] select-none">
       {/* Phaser 3 2.5D Sculpted Non-Cube Facility World */}
       <PhaserFacilityView
         dynamicState={dynamicState}
@@ -467,27 +469,27 @@ export function GameWorkspace() {
       {/* Slim Floating Tactical Visor Top Command Bar */}
       <header className="absolute top-0 inset-x-0 z-20 px-4 xl:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 xl:gap-3 bg-gradient-to-b from-[#020408]/80 via-[#020408]/30 to-transparent pointer-events-none">
         {/* Sector & Operator Identity Pod */}
-        <div className={`pointer-events-auto relative min-w-0 max-w-[235px] xl:max-w-[360px] flex items-center gap-2.5 visor-hud-pod rounded-xl px-3 py-1.5 overflow-hidden ${isMockMode ? '!border-[#F59E0B]/45' : ''}`}>
-          <div className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r ${isMockMode ? 'from-[#F59E0B]/90 via-[#FCD34D]/35 to-transparent' : 'from-[#00F0FF]/85 via-[#00F0FF]/25 to-transparent'}`} />
+        <div className={`pointer-events-auto relative min-w-0 max-w-[235px] xl:max-w-[360px] flex items-center gap-2.5 visor-hud-pod rounded-xl px-3 py-1.5 overflow-hidden ${isMockMode ? '!border-[#FFB800]/45' : ''}`}>
+          <div className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r ${isMockMode ? 'from-[#FFB800]/90 via-[#FFB800]/35 to-transparent' : 'from-[#00F0FF]/85 via-[#00F0FF]/25 to-transparent'}`} />
           <div className="min-w-0">
-            <div className={`font-mono text-[11px] font-bold tracking-wide flex items-center gap-1.5 truncate ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+            <div className={`font-mono text-[11px] font-bold tracking-wide flex items-center gap-1.5 truncate ${isMockMode ? 'text-[#FFB800]' : 'text-[#35D9FF]'}`}>
               <span className="shrink-0">{isMockMode ? `MOCK · ${totalStations}Q` : `CH 0${sectorMap.chapterNumber}`}</span>
-              <span className="text-[#4B5B73] shrink-0">·</span>
+              <span className="text-[#B8C4D4] shrink-0">·</span>
               <span className="truncate">{sectorMap.title}</span>
               {activeRoom && (
                 <>
-                  <span className="text-[#4B5B73] hidden xl:inline shrink-0">·</span>
-                  <span className="text-[#C8D4E6] font-medium hidden xl:inline truncate">{activeRoom.name}</span>
+                  <span className="text-[#B8C4D4] hidden xl:inline shrink-0">·</span>
+                  <span className="text-[#35D9FF] font-medium hidden xl:inline truncate">{activeRoom.name}</span>
                 </>
               )}
             </div>
             <div className="text-[13px] font-semibold text-[#F5F8FC] mt-0.5 flex items-center gap-2 truncate">
               <span className="truncate whitespace-nowrap">
                 {bootstrap.student.fullName}
-                <span className="text-[#4B5B73] mx-1.5">·</span>
-                <span className="font-mono text-[11px] text-[#94A5BD]">{bootstrap.student.competitionId}</span>
+                <span className="text-[#B8C4D4] mx-1.5">·</span>
+                <span className="font-mono text-[11px] text-[#B8C4D4]">{bootstrap.student.competitionId}</span>
               </span>
-              <span className={`lg:hidden font-mono text-[11px] font-bold tabular-nums shrink-0 ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+              <span className={`lg:hidden font-mono text-[11px] font-bold tabular-nums shrink-0 ${isMockMode ? 'text-[#FFB800]' : 'text-[#35D9FF]'}`}>
                 · {completedCount}/{totalStations}
               </span>
             </div>
@@ -502,8 +504,8 @@ export function GameWorkspace() {
                   onClick={() => advanceChapter(ch)}
                   className={`px-2 py-1 rounded-md text-[11px] font-mono font-bold transition-all whitespace-nowrap shrink-0 ${
                     SECTOR_BY_CHAPTER[ch] === activeSectorId
-                      ? 'bg-[#00F0FF] text-[#02070C] shadow-[0_0_14px_rgba(0,240,255,0.4)]'
-                      : 'bg-white/[0.04] border border-white/[0.1] text-[#B8C4D4] hover:text-[#FFFFFF] hover:border-[#00F0FF]'
+                      ? 'bg-[#00F0FF] text-[#020408] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                      : 'bg-white/[0.04] border border-white/[0.1] text-[#B8C4D4] hover:text-[#F5F8FC] hover:border-[#00F0FF]'
                   }`}
                 >
                   S0{ch}
@@ -515,11 +517,11 @@ export function GameWorkspace() {
 
         {/* Center Floating Visor Telemetry Pod (Stopwatch · Score · Overdrive · Battery) */}
         <div
-          className={`relative pointer-events-auto shrink-0 px-3.5 xl:px-4 py-1.5 rounded-xl visor-hud-pod text-[#FFFFFF] flex items-center gap-3 xl:gap-4 transition-colors overflow-hidden ${
+          className={`relative pointer-events-auto shrink-0 px-3.5 xl:px-4 py-1.5 rounded-xl visor-hud-pod text-[#F5F8FC] flex items-center gap-3 xl:gap-4 transition-colors overflow-hidden ${
             timerTelemetry.isLowWarning
-              ? '!border-[#FF2A5F]/80 shadow-[0_0_28px_rgba(255,42,95,0.24)]'
+              ? '!border-[#FF2A5F]/80 shadow-[0_0_24px_rgba(255,42,95,0.3)]'
               : overdriveActive
-                ? '!border-[#FFB800]/70 shadow-[0_0_26px_rgba(255,184,0,0.2)]'
+                ? '!border-[#FFB800]/70 shadow-[0_0_24px_rgba(255,184,0,0.28)]'
                 : timerTelemetry.level === 'CAUTION'
                   ? '!border-[#FFB800]/55'
                   : ''
@@ -539,10 +541,10 @@ export function GameWorkspace() {
             }`}
           />
           <div className="text-center" title="Your personal mission stopwatch (tracked separately for each operator)">
-            <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#00F0FF] flex items-center justify-center gap-1 whitespace-nowrap">
+            <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#35D9FF] flex items-center justify-center gap-1 whitespace-nowrap">
               <Timer className="w-3 h-3" /> MY STOPWATCH
             </div>
-            <div className="font-mono text-xl xl:text-2xl font-extrabold tabular-nums leading-tight tracking-tight text-[#FFFFFF]">
+            <div className="font-mono text-xl xl:text-2xl font-extrabold tabular-nums leading-tight tracking-tight text-[#F5F8FC]">
               {formatDurationMs(timerTelemetry.elapsedMs)}
             </div>
           </div>
@@ -570,10 +572,10 @@ export function GameWorkspace() {
 
             {bonusPoints > 0 && (
               <div className="text-center" title="Bonus points earned from Gate-Breaker minigames">
-                <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#00F0FF] flex items-center justify-center gap-1 whitespace-nowrap">
+                <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-[#35D9FF] flex items-center justify-center gap-1 whitespace-nowrap">
                   <Sparkles className="w-3 h-3" /> BONUS
                 </div>
-                <div className="font-mono text-base font-extrabold text-[#00F0FF] tabular-nums leading-tight">
+                <div className="font-mono text-base font-extrabold text-[#35D9FF] tabular-nums leading-tight">
                   +{bonusPoints}
                 </div>
               </div>
@@ -583,8 +585,8 @@ export function GameWorkspace() {
               <div
                 className={`text-center px-2.5 py-0.5 rounded-lg border transition-all ${
                   overdriveActive
-                    ? 'bg-[#FFB800]/16 border-[#FFB800]/75 text-[#FFD166] shadow-[0_0_18px_rgba(255,184,0,0.3)]'
-                    : 'bg-[#00FF9D]/12 border-[#00FF9D]/60 text-[#6EFFC5]'
+                    ? 'bg-[#FFB800]/16 border-[#FFB800]/75 text-[#FFB800] shadow-[0_0_24px_rgba(255,184,0,0.28)]'
+                    : 'bg-[#00FF9D]/12 border-[#00FF9D]/60 text-[#00FF9D]'
                 }`}
               >
                 <div className="font-mono text-[10px] font-bold tracking-[0.14em] flex items-center justify-center gap-1 whitespace-nowrap">
@@ -605,7 +607,7 @@ export function GameWorkspace() {
         {/* Right Slim Command Actions */}
         <div className="pointer-events-auto flex items-center gap-1.5">
           {connectionState !== 'CONNECTED' && (
-            <div className="px-2.5 py-2 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#FFE8EE] flex items-center gap-1.5 backdrop-blur-xl whitespace-nowrap shrink-0">
+            <div className="px-2.5 py-2 rounded-xl bg-[#FF2A5F]/20 border border-[#FF2A5F] text-xs font-bold text-[#F5F8FC] flex items-center gap-1.5 whitespace-nowrap shrink-0">
               <WifiOff className="w-3.5 h-3.5" />
               <span>Syncing</span>
             </div>
@@ -616,11 +618,11 @@ export function GameWorkspace() {
               soundEngine.playMapToggle();
               setFullMapOpen(true);
             }}
-            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#F5F8FC] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
-            <MapIcon className="w-4 h-4 text-[#00F0FF]" />
+            <MapIcon className="w-4 h-4 text-[#35D9FF]" />
             <span className="hidden md:inline">Map</span>
-            <span className="hidden xl:inline font-mono text-[10px] text-[#7E92AE]">M</span>
+            <span className="hidden xl:inline font-mono text-[10px] text-[#B8C4D4]">M</span>
           </button>
           <button
             type="button"
@@ -628,11 +630,11 @@ export function GameWorkspace() {
               soundEngine.playUiClick();
               setJournalOpen(true);
             }}
-            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#F5F8FC] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
-            <BookOpen className="w-4 h-4 text-[#00F0FF]" />
+            <BookOpen className="w-4 h-4 text-[#35D9FF]" />
             <span>Journal ({progress.evidenceInventory.length})</span>
-            <span className="hidden xl:inline font-mono text-[10px] text-[#7E92AE]">J</span>
+            <span className="hidden xl:inline font-mono text-[10px] text-[#B8C4D4]">J</span>
           </button>
           <button
             type="button"
@@ -640,10 +642,10 @@ export function GameWorkspace() {
               soundEngine.playUiClick();
               setSettingsOpen(true);
             }}
-            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#FFFFFF] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            className="px-3 py-2 rounded-xl visor-hud-pod hover:border-[#00F0FF]/70 text-[13px] font-semibold text-[#F5F8FC] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             aria-label="Open Settings"
           >
-            <Settings className="w-4 h-4 text-[#00F0FF]" />
+            <Settings className="w-4 h-4 text-[#35D9FF]" />
             <span className="hidden sm:inline">Settings</span>
           </button>
         </div>
@@ -653,25 +655,25 @@ export function GameWorkspace() {
       {echoIntercept && !activeCutsceneId && !fullMapOpen && (
         <div
           key={echoIntercept.id}
-          className="absolute top-[74px] right-4 z-30 w-80 sm:w-96 chrono-glass !border-[#FF2A5F]/75 rounded-xl p-3.5 flex items-center gap-3.5 shadow-[0_20px_54px_rgba(255,42,95,0.28)] hud-slide-in pointer-events-none overflow-hidden"
+          className="absolute top-[74px] right-4 z-30 w-80 sm:w-96 chrono-glass !border-[#FF2A5F]/75 rounded-xl p-3.5 flex items-center gap-3.5 shadow-[0_0_24px_rgba(255,42,95,0.3)] hud-slide-in pointer-events-none overflow-hidden"
           role="status"
           aria-live="polite"
         >
-          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-[#FF2A5F] via-[#FF7A9A]/60 to-transparent" />
+          <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-[#FF2A5F] via-[#FF2A5F]/60 to-transparent" />
           <EchoLiveAvatar size="md" speaking glitch />
           <div className="min-w-0 flex-1">
-            <div className="font-mono text-[11px] font-bold tracking-[0.16em] text-[#FF4D79] flex items-center gap-1.5">
+            <div className="font-mono text-[11px] font-bold tracking-[0.16em] text-[#FF2A5F] flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{echoIntercept.tag}</span>
             </div>
-            <p className="text-sm text-[#FFF0F4] leading-snug mt-1 font-medium">&ldquo;{echoIntercept.line}&rdquo;</p>
+            <p className="text-sm text-[#F5F8FC] leading-snug mt-1 font-medium">&ldquo;{echoIntercept.line}&rdquo;</p>
           </div>
         </div>
       )}
 
       {/* Environmental Toast Banner */}
       {toastBanner && (
-        <div className="absolute top-[76px] left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-xl chrono-glass !border-[#00F0FF]/75 text-sm font-semibold text-[#FFFFFF] shadow-[0_16px_46px_rgba(0,0,0,0.92)] modal-pop-in">
+        <div className="absolute top-[76px] left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-xl chrono-glass !border-[#00F0FF]/75 text-sm font-semibold text-[#F5F8FC] shadow-[0_0_22px_rgba(0,240,255,0.22)] modal-pop-in">
           {toastBanner}
         </div>
       )}
@@ -682,20 +684,20 @@ export function GameWorkspace() {
           <button
             type="button"
             onClick={() => openGateMinigame(readyGateMinigame.id)}
-            className="px-4 py-2 rounded-xl bg-[#07111F]/95 border border-[#FFB800]/80 hover:border-[#00FF9D] text-xs sm:text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_12px_36px_rgba(255,184,0,0.28)] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
+            className="px-4 py-2 rounded-xl bg-[#070A11]/95 border border-[#FFB800]/80 hover:border-[#00FF9D] text-xs sm:text-sm font-mono font-bold text-[#F5F8FC] shadow-[0_0_24px_rgba(255,184,0,0.28)] flex items-center gap-2.5 whitespace-nowrap cursor-pointer transition-colors"
           >
-            <Sparkles className="w-4 h-4 text-[#FCD34D] shrink-0" />
+            <Sparkles className="w-4 h-4 text-[#FFB800] shrink-0" />
             <span>Gate Ready · {readyGateMinigame.title}</span>
             <span className="text-[#00FF9D]">+150 Bonus · +20% Battery</span>
-            <ArrowRight className="w-4 h-4 text-[#00F0FF] shrink-0" />
+            <ArrowRight className="w-4 h-4 text-[#35D9FF] shrink-0" />
           </button>
         </div>
       )}
 
       {/* Chamfered Visor Proximity Lock-On Prompt */}
       {nearbyPrompt && !activeChallenge && !activeGateMinigame && !activeCutsceneId && !fullMapOpen && (
-        <div className="absolute bottom-[82px] left-1/2 -translate-x-1/2 z-20 px-4 py-2 pragmata-chamfer-sm visor-hud-pod !border-[#00F0FF]/85 text-xs sm:text-sm font-mono font-bold text-[#FFFFFF] shadow-[0_0_30px_rgba(0,240,255,0.3)] whitespace-nowrap flex items-center gap-2.5 modal-pop-in">
-          <kbd className="chrono-kbd !text-[#00F0FF] !border-[#00F0FF]/55">E</kbd>
+        <div className="absolute bottom-[82px] left-1/2 -translate-x-1/2 z-20 px-4 py-2 pragmata-chamfer-sm visor-hud-pod !border-[#00F0FF]/85 text-xs sm:text-sm font-mono font-bold text-[#F5F8FC] shadow-[0_0_22px_rgba(0,240,255,0.22)] whitespace-nowrap flex items-center gap-2.5 modal-pop-in">
+          <kbd className="chrono-kbd !text-[#35D9FF] !border-[#00F0FF]/55">E</kbd>
           <span>{nearbyPrompt.replace(/^\[E\]\s*/i, '')}</span>
         </div>
       )}
@@ -705,21 +707,21 @@ export function GameWorkspace() {
         aria-label="Mission Progress"
         className="hidden lg:block absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(34vw,450px)] pointer-events-auto"
       >
-        <div className={`relative visor-hud-pod rounded-xl px-3 py-2 space-y-1.5 overflow-hidden ${isMockMode ? '!border-[#F59E0B]/40' : ''}`}>
-          <div className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent ${isMockMode ? 'via-[#F59E0B]/75' : 'via-[#00F0FF]/70'} to-transparent`} />
+        <div className={`relative visor-hud-pod rounded-xl px-3 py-2 space-y-1.5 overflow-hidden ${isMockMode ? '!border-[#FFB800]/40' : ''}`}>
+          <div className={`pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent ${isMockMode ? 'via-[#FFB800]/75' : 'via-[#00F0FF]/70'} to-transparent`} />
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-2">
-              <span className="font-display font-bold tracking-wide text-[#FFFFFF]">
+              <span className="font-display font-bold tracking-wide text-[#F5F8FC]">
                 {isMockMode ? 'Mock Progress' : 'Mission Progress'}
               </span>
-              <span className={`font-mono font-bold tabular-nums ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+              <span className={`font-mono font-bold tabular-nums ${isMockMode ? 'text-[#FFB800]' : 'text-[#35D9FF]'}`}>
                 {completedCount}/{totalStations}
               </span>
-              <span className="font-mono text-[#8B97AB] tabular-nums">
+              <span className="font-mono text-[#B8C4D4] tabular-nums">
                 ({overallProgressPct}%)
               </span>
             </div>
-            <div className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-[#9BA8BC]">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-[#B8C4D4]">
               <span className="text-[#00FF9D]">{correctCount} OK</span>
               <span aria-hidden="true">·</span>
               <span className="text-[#FFB800]">{incorrectCount} Err</span>
@@ -753,16 +755,16 @@ export function GameWorkspace() {
                       const done = progress.completedChallenges.includes(mId);
                       const isNext = nextOpenStation?.challengeId === mId;
 
-                      let cellColor = 'bg-[#171E2B]';
+                      let cellColor = 'bg-[#070A11]';
                       let statusLabel = 'Pending';
                       if (outcome === 'CORRECT' || (done && outcome !== 'INCORRECT')) {
-                        cellColor = 'bg-[#00FF9D] shadow-[0_0_6px_rgba(0,255,157,0.45)]';
+                        cellColor = 'bg-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]';
                         statusLabel = 'Correct';
                       } else if (outcome === 'INCORRECT') {
                         cellColor = 'bg-[#FFB800]';
                         statusLabel = 'Incorrect';
                       } else if (isNext) {
-                        cellColor = 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.85)]';
+                        cellColor = 'bg-[#FFB800] shadow-[0_0_24px_rgba(255,184,0,0.28)]';
                         statusLabel = 'Next Station';
                       }
 
@@ -776,8 +778,8 @@ export function GameWorkspace() {
                     })}
                   </div>
                   <div className="flex items-center justify-between font-mono text-[9px] tabular-nums px-0.5">
-                    <span className="text-[#FCD34D] font-bold">{ch.label}</span>
-                    <span className="text-[#6D7E96]">
+                    <span className="text-[#FFB800] font-bold">{ch.label}</span>
+                    <span className="text-[#B8C4D4]">
                       M{String(ch.start).padStart(2, '0')}–M{String(ch.start + 4).padStart(2, '0')}
                     </span>
                   </div>
@@ -807,16 +809,16 @@ export function GameWorkspace() {
                         const done = progress.completedChallenges.includes(qId);
                         const isNext = nextOpenStation?.challengeId === qId;
 
-                        let cellColor = 'bg-[#171E2B]';
+                        let cellColor = 'bg-[#070A11]';
                         let statusLabel = 'Pending';
                         if (outcome === 'CORRECT' || (done && outcome !== 'INCORRECT')) {
-                          cellColor = 'bg-[#00FF9D] shadow-[0_0_6px_rgba(0,255,157,0.45)]';
+                          cellColor = 'bg-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]';
                           statusLabel = 'Correct';
                         } else if (outcome === 'INCORRECT') {
                           cellColor = 'bg-[#FFB800]';
                           statusLabel = 'Incorrect';
                         } else if (isNext) {
-                          cellColor = 'bg-[#00F0FF] shadow-[0_0_8px_rgba(0,240,255,0.85)]';
+                          cellColor = 'bg-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.22)]';
                           statusLabel = 'Next Station';
                         }
 
@@ -830,10 +832,10 @@ export function GameWorkspace() {
                       })}
                     </div>
                     <div className="flex items-center justify-between font-mono text-[9px] tabular-nums px-0.5">
-                      <span className={isActiveSector ? 'text-[#00F0FF] font-bold' : 'text-[#6D7E96]'}>
+                      <span className={isActiveSector ? 'text-[#35D9FF] font-bold' : 'text-[#B8C4D4]'}>
                         S0{sectorNum}
                       </span>
-                      <span className="text-[#6D7E96]">
+                      <span className="text-[#B8C4D4]">
                         {startIdx}–{startIdx + 19}
                       </span>
                     </div>
@@ -860,7 +862,7 @@ export function GameWorkspace() {
               : activeTemiMood === 'ALERT'
                 ? 'bg-gradient-to-r from-[#FF2A5F] via-[#FF2A5F]/40 to-transparent'
                 : activeTemiMood === 'THINKING'
-                  ? 'bg-gradient-to-r from-[#C4B5FD] via-[#C4B5FD]/40 to-transparent'
+                  ? 'bg-gradient-to-r from-[#00F0FF] via-[#00F0FF]/40 to-transparent'
                   : 'bg-gradient-to-r from-[#00F0FF] via-[#00F0FF]/40 to-transparent'
           }`}
         />
@@ -880,12 +882,12 @@ export function GameWorkspace() {
                 TEMI · {sectorSolvedCount}/{sectorMap.interactables.length}
               </div>
               {nextOpenStation && !sectorComplete && (
-                <div className="font-mono text-[11px] font-bold text-[#00F0FF]">
+                <div className="font-mono text-[11px] font-bold text-[#35D9FF]">
                   NEXT {nextOpenStation.challengeId}
                 </div>
               )}
             </div>
-            <ChevronRight className="w-4 h-4 text-[#9FB0C8]" />
+            <ChevronRight className="w-4 h-4 text-[#B8C4D4]" />
           </button>
         ) : (
           <div className="min-w-0 flex-1">
@@ -894,7 +896,7 @@ export function GameWorkspace() {
                 {temiVisual.label}
               </span>
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[11px] font-bold text-[#DCEBFF] tabular-nums">
+                <span className="font-mono text-[11px] font-bold text-[#F5F8FC] tabular-nums">
                   {sectorSolvedCount}/{sectorMap.interactables.length}
                 </span>
                 <button
@@ -903,7 +905,7 @@ export function GameWorkspace() {
                     soundEngine.playUiClick();
                     setTemiCompact(true);
                   }}
-                  className="p-0.5 rounded text-[#7F93AD] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+                  className="p-0.5 rounded text-[#B8C4D4] hover:text-[#F5F8FC] hover:bg-white/[0.06] transition-colors"
                   aria-label="Minimize TEMI visor"
                   title="Compact TEMI visor"
                 >
@@ -917,18 +919,18 @@ export function GameWorkspace() {
                 <div
                   className={`h-full transition-all duration-300 ${
                     activeTemiMood === 'HAPPY'
-                      ? 'bg-[#00FF9D] shadow-[0_0_10px_rgba(0,255,157,0.65)]'
+                      ? 'bg-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                       : activeTemiMood === 'ALERT'
                         ? 'bg-[#FF2A5F]'
                         : activeTemiMood === 'THINKING'
-                          ? 'bg-[#C4B5FD]'
-                          : 'bg-[#00F0FF] shadow-[0_0_10px_rgba(0,240,255,0.65)]'
+                          ? 'bg-[#00F0FF]'
+                          : 'bg-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                   }`}
                   style={{ width: `${sectorProgressPct}%` }}
                 />
               </div>
               {nextOpenStation && !sectorComplete && (
-                <span className="font-mono text-[10px] font-bold text-[#00F0FF] whitespace-nowrap">
+                <span className="font-mono text-[10px] font-bold text-[#35D9FF] whitespace-nowrap">
                   NEXT: {nextOpenStation.challengeId}
                 </span>
               )}
@@ -943,7 +945,7 @@ export function GameWorkspace() {
         <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 w-2 h-2 border-b border-l border-[#00F0FF]/45" />
         <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-l from-[#00F0FF]/80 via-[#00F0FF]/25 to-transparent" />
         <div className="flex items-center justify-between text-[11px] font-mono font-semibold text-[#B8C4D4] mb-1.5">
-          <span className="flex items-center gap-1.5 text-[#00F0FF]">
+          <span className="flex items-center gap-1.5 text-[#35D9FF]">
             <Compass className="w-3.5 h-3.5" /> RADAR
           </span>
           <button
@@ -952,7 +954,7 @@ export function GameWorkspace() {
               soundEngine.playMapToggle();
               setFullMapOpen(true);
             }}
-            className="inline-flex items-center gap-1 text-[11px] text-[#F5F8FC] hover:text-[#00F0FF] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 text-[11px] text-[#F5F8FC] hover:text-[#35D9FF] transition-colors whitespace-nowrap shrink-0"
             title="Expand full sector map (M)"
           >
             <span>MAP [M]</span>
@@ -969,7 +971,7 @@ export function GameWorkspace() {
           className="relative block w-full text-left rounded-lg overflow-hidden border border-white/[0.1] hover:border-[#00F0FF] transition-colors"
           aria-label="Open Full Sector Map"
         >
-          <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-28 bg-[#000000]">
+          <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-28 bg-[#020408]">
             {/* Chamfered Octagonal Rooms */}
             {sectorMap.rooms.map((room, idx) => {
               const discovered = progress.discoveredRooms.includes(room.id) || room.id === livePos.roomId;
@@ -978,14 +980,14 @@ export function GameWorkspace() {
                 <g key={room.id}>
                   <polygon
                     points={chamferPoints(room.x, room.y, room.width, room.height, 42)}
-                    fill={isCurrent ? '#172E54' : discovered ? '#0E1C36' : '#081020'}
-                    stroke={isCurrent ? '#3CE0FF' : discovered ? '#34588A' : '#1B2B47'}
+                    fill={isCurrent ? "#0E131E" : discovered ? "#070A11" : "#070A11"}
+                    stroke={isCurrent ? "#00F0FF" : discovered ? "#00F0FF" : "#0E131E"}
                     strokeWidth={isCurrent ? '16' : '10'}
                   />
                   <text
                     x={room.x + 48}
                     y={room.y + 76}
-                    fill={discovered ? '#9CC4F0' : '#3E557A'}
+                    fill={discovered ? "#35D9FF" : "#00F0FF"}
                     fontSize="44"
                     fontFamily="JetBrains Mono, monospace"
                     fontWeight="bold"
@@ -1000,7 +1002,7 @@ export function GameWorkspace() {
             <path
               d="M 170 250 L 1190 250 L 1190 710 L 150 710"
               fill="none"
-              stroke="#3CE0FF"
+              stroke={"#00F0FF"}
               strokeOpacity="0.34"
               strokeWidth="18"
               strokeLinecap="round"
@@ -1021,7 +1023,7 @@ export function GameWorkspace() {
                   width={door.width}
                   height={door.height}
                   rx="14"
-                  fill={open ? '#4ADE80' : gatePending ? '#F59E0B' : '#FF4D73'}
+                  fill={open ? "#00FF9D" : gatePending ? "#FFB800" : "#FF2A5F"}
                   opacity={open ? '0.8' : '0.95'}
                 />
               );
@@ -1035,8 +1037,8 @@ export function GameWorkspace() {
                 r="48"
                 fill={
                   progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)
-                    ? '#4ADE80'
-                    : '#FF4D73'
+                    ? "#00FF9D"
+                    : "#FF2A5F"
                 }
                 opacity="0.88"
               />
@@ -1047,17 +1049,17 @@ export function GameWorkspace() {
               const outcome = progress.challengeOutcomes?.[node.challengeId];
               const isNext = nextOpenStation?.challengeId === node.challengeId;
               const fill =
-                outcome === 'CORRECT' ? '#4ADE80' : outcome === 'INCORRECT' ? '#FCD34D' : isNext ? '#3CE0FF' : '#C4B5FD';
+                outcome === 'CORRECT' ? "#00FF9D" : outcome === 'INCORRECT' ? "#FFB800" : isNext ? "#00F0FF" : "#00F0FF";
               return (
                 <g key={node.challengeId}>
-                  {isNext && <circle cx={node.x} cy={node.y} r="44" fill="none" stroke="#3CE0FF" strokeWidth="10" />}
+                  {isNext && <circle cx={node.x} cy={node.y} r="44" fill="none" stroke={"#00F0FF"} strokeWidth="10" />}
                   <circle cx={node.x} cy={node.y} r={isNext ? '28' : '22'} fill={fill} opacity="0.96" />
                 </g>
               );
             })}
 
             {/* Operator Live Position */}
-            <circle cx={livePos.x} cy={livePos.y} r="40" fill="#FFFFFF" stroke="#3CE0FF" strokeWidth="16" />
+            <circle cx={livePos.x} cy={livePos.y} r="40" fill={"#F5F8FC"} stroke={"#00F0FF"} strokeWidth="16" />
           </svg>
           {/* Subtle live rotating radar sweep overlay */}
           <div
@@ -1071,38 +1073,38 @@ export function GameWorkspace() {
         </button>
 
         <div className="flex items-center justify-between text-[11px] font-mono font-semibold mt-2">
-          <span className="text-[#4ADE80]">● Correct</span>
-          <span className="text-[#FCD34D]">● Incorrect</span>
-          <span className="text-[#3CE0FF]">◎ Next</span>
-          <span className="text-[#C4B5FD]">● Open</span>
+          <span className="text-[#00FF9D]">● Correct</span>
+          <span className="text-[#FFB800]">● Incorrect</span>
+          <span className="text-[#35D9FF]">◎ Next</span>
+          <span className="text-[#35D9FF]">● Open</span>
         </div>
       </div>
 
       {/* Interactive Full Sector Blueprint Map Overlay */}
       {fullMapOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#020408]/88 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Full Sector Blueprint Map"
         >
           <div className="w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl overflow-hidden flex flex-col modal-pop-in">
             <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent" />
-            <div className="px-6 py-4 bg-[#03050A]/90 border-b border-white/[0.08] flex items-center justify-between gap-4">
+            <div className="px-6 py-4 bg-[#020408]/90 border-b border-white/[0.08] flex items-center justify-between gap-4">
               <div>
-                <div className={`font-mono text-xs font-bold tracking-[0.22em] ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
+                <div className={`font-mono text-xs font-bold tracking-[0.22em] ${isMockMode ? 'text-[#FFB800]' : 'text-[#35D9FF]'}`}>
                   {isMockMode
                     ? `MOCK ARENA · TRAINING BLUEPRINT · ${completedCount}/${totalStations} TOTAL`
                     : `CHAPTER 0${sectorMap.chapterNumber} · FACILITY BLUEPRINT MAP · ${completedCount}/${totalStations} TOTAL`}
                 </div>
-                <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">
+                <h2 className="font-display text-2xl font-bold text-[#F5F8FC] mt-0.5">
                   {sectorMap.title} ({sectorSolvedCount}/{sectorMap.interactables.length} Stations)
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setFullMapOpen(false)}
-                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-[#11151E]"
+                className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#F5F8FC] hover:bg-[#070A11]"
                 aria-label="Close sector map"
               >
                 <X className="w-6 h-6" />
@@ -1112,7 +1114,7 @@ export function GameWorkspace() {
             <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Detailed Architectural Chamfered SVG Map */}
               <div className="lg:col-span-8 space-y-3">
-                <div className="rounded-xl overflow-hidden border border-[#222936] bg-[#000000] p-2">
+                <div className="rounded-xl overflow-hidden border border-[#212B3B] bg-[#020408] p-2">
                   <svg viewBox={`0 0 ${sectorMap.width} ${sectorMap.height}`} className="w-full h-auto">
                     {sectorMap.rooms.map((room, idx) => {
                       const isCurrent = room.id === livePos.roomId;
@@ -1122,14 +1124,14 @@ export function GameWorkspace() {
                         <g key={room.id}>
                           <polygon
                             points={chamferPoints(room.x, room.y, room.width, room.height, 36)}
-                            fill={isCurrent ? '#172E54' : '#0D1A32'}
-                            stroke={isCurrent ? '#3CE0FF' : '#314F80'}
+                            fill={isCurrent ? "#0E131E" : "#070A11"}
+                            stroke={isCurrent ? "#00F0FF" : "#0E131E"}
                             strokeWidth={isCurrent ? '10' : '6'}
                           />
                           <text
                             x={room.x + 42}
                             y={room.y + 46}
-                            fill="#FFFFFF"
+                            fill={"#F5F8FC"}
                             fontSize="26"
                             fontFamily="Outfit, sans-serif"
                             fontWeight="bold"
@@ -1144,7 +1146,7 @@ export function GameWorkspace() {
                     <path
                       d="M 170 250 L 1190 250 L 1190 710 L 150 710"
                       fill="none"
-                      stroke="#3CE0FF"
+                      stroke={"#00F0FF"}
                       strokeOpacity="0.45"
                       strokeWidth="14"
                       strokeDasharray="24 14"
@@ -1166,13 +1168,13 @@ export function GameWorkspace() {
                             width={door.width}
                             height={door.height}
                             rx="12"
-                            fill={open ? '#4ADE80' : gatePending ? '#F59E0B' : '#FF4D73'}
+                            fill={open ? "#00FF9D" : gatePending ? "#FFB800" : "#FF2A5F"}
                           />
                           <text
                             x={door.x + door.width / 2}
                             y={door.y + door.height / 2 + 8}
                             textAnchor="middle"
-                            fill="#040812"
+                            fill={"#020408"}
                             fontSize="20"
                             fontFamily="JetBrains Mono, monospace"
                             fontWeight="bold"
@@ -1192,13 +1194,13 @@ export function GameWorkspace() {
                           r="48"
                           fill={
                             progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)
-                              ? '#164E37'
-                              : '#451424'
+                              ? "#00FF9D"
+                              : "#FF2A5F"
                           }
                           stroke={
                             progress.completedObstacles.includes(sectorMap.exitElevator.unlockAfterObstacle)
-                              ? '#4ADE80'
-                              : '#FF4D73'
+                              ? "#00FF9D"
+                              : "#FF2A5F"
                           }
                           strokeWidth="6"
                         />
@@ -1206,7 +1208,7 @@ export function GameWorkspace() {
                           x={sectorMap.exitElevator.x}
                           y={sectorMap.exitElevator.y + 8}
                           textAnchor="middle"
-                          fill="#FFFFFF"
+                          fill={"#F5F8FC"}
                           fontSize="22"
                           fontFamily="JetBrains Mono, monospace"
                           fontWeight="bold"
@@ -1222,23 +1224,23 @@ export function GameWorkspace() {
                       const isNext = nextOpenStation?.challengeId === node.challengeId;
                       const fill =
                         outcome === 'CORRECT'
-                          ? '#4ADE80'
+                          ? "#00FF9D"
                           : outcome === 'INCORRECT'
-                            ? '#FCD34D'
+                            ? "#FFB800"
                             : isNext
-                              ? '#3CE0FF'
-                              : '#C4B5FD';
+                              ? "#00F0FF"
+                              : "#00F0FF";
                       return (
                         <g key={node.challengeId}>
                           {isNext && (
-                            <circle cx={node.x} cy={node.y} r="36" fill="none" stroke="#3CE0FF" strokeWidth="6" />
+                            <circle cx={node.x} cy={node.y} r="36" fill="none" stroke={"#00F0FF"} strokeWidth="6" />
                           )}
-                          <circle cx={node.x} cy={node.y} r="22" fill={fill} stroke="#050A16" strokeWidth="4" />
+                          <circle cx={node.x} cy={node.y} r="22" fill={fill} stroke={"#020408"} strokeWidth="4" />
                           <text
                             x={node.x}
                             y={node.y - 28}
                             textAnchor="middle"
-                            fill="#F4F9FF"
+                            fill={"#F5F8FC"}
                             fontSize="22"
                             fontFamily="JetBrains Mono, monospace"
                             fontWeight="bold"
@@ -1250,25 +1252,25 @@ export function GameWorkspace() {
                     })}
 
                     {/* Player */}
-                    <circle cx={livePos.x} cy={livePos.y} r="26" fill="#FFFFFF" stroke="#3CE0FF" strokeWidth="10" />
+                    <circle cx={livePos.x} cy={livePos.y} r="26" fill={"#F5F8FC"} stroke={"#00F0FF"} strokeWidth="10" />
                   </svg>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-mono text-[#D0DFF2] px-1">
-                  <span className="text-[#FFFFFF]">● You Are Here</span>
-                  <span className="text-[#3CE0FF]">◎ Next Station</span>
-                  <span className="text-[#4ADE80]">■ Correct / Open</span>
-                  <span className="text-[#FCD34D]">■ Incorrect</span>
-                  <span className="text-[#FF6B8A]">■ Sealed Bulkhead</span>
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-mono text-[#F5F8FC] px-1">
+                  <span className="text-[#F5F8FC]">● You Are Here</span>
+                  <span className="text-[#35D9FF]">◎ Next Station</span>
+                  <span className="text-[#00FF9D]">■ Correct / Open</span>
+                  <span className="text-[#FFB800]">■ Incorrect</span>
+                  <span className="text-[#FF2A5F]">■ Sealed Bulkhead</span>
                 </div>
               </div>
 
               {/* Station Checklist Sidebar */}
-              <div className="lg:col-span-4 bg-[#000000] border border-[#1E2430] rounded-xl p-4 flex flex-col max-h-[520px]">
-                <div className="font-mono text-xs font-bold tracking-wider text-[#00F0FF] mb-3">
+              <div className="lg:col-span-4 bg-[#020408] border border-[#212B3B] rounded-xl p-4 flex flex-col max-h-[520px]">
+                <div className="font-mono text-xs font-bold tracking-wider text-[#35D9FF] mb-3">
                   SECTOR STATIONS ({sectorSolvedCount}/{sectorMap.interactables.length})
                 </div>
-                <div className="flex-1 overflow-y-auto divide-y divide-[#1C2E4D] pr-1">
+                <div className="flex-1 overflow-y-auto divide-y divide-[#212B3B] pr-1">
                   {sectorMap.interactables.map((node) => {
                     const outcome = progress.challengeOutcomes?.[node.challengeId];
                     const isNext = nextOpenStation?.challengeId === node.challengeId;
@@ -1276,20 +1278,20 @@ export function GameWorkspace() {
                       <div key={node.challengeId} className="py-2.5 flex items-center justify-between gap-2 text-sm">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-[#3CE0FF]">{node.challengeId}</span>
+                            <span className="font-mono font-bold text-[#35D9FF]">{node.challengeId}</span>
                             {isNext && (
-                              <span className="font-mono text-[11px] font-bold text-[#FFFFFF]">· NEXT</span>
+                              <span className="font-mono text-[11px] font-bold text-[#F5F8FC]">· NEXT</span>
                             )}
                           </div>
-                          <div className="text-xs text-[#CBD9EC] truncate">{node.label}</div>
+                          <div className="text-xs text-[#35D9FF] truncate">{node.label}</div>
                         </div>
                         <span
                           className={`font-mono text-xs font-bold shrink-0 ${
                             outcome === 'CORRECT'
-                              ? 'text-[#4ADE80]'
+                              ? 'text-[#00FF9D]'
                               : outcome === 'INCORRECT'
-                                ? 'text-[#FCD34D]'
-                                : 'text-[#A6BBD9]'
+                                ? 'text-[#FFB800]'
+                                : 'text-[#35D9FF]'
                           }`}
                         >
                           {outcome === 'CORRECT' ? 'CORRECT' : outcome === 'INCORRECT' ? 'INCORRECT' : 'OPEN'}
@@ -1392,12 +1394,12 @@ function ChamberStoryBeatModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#020408]/78 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-50 bg-[#020408]/78 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Chamber Cleared Transmission: ${beat.title}`}
     >
-      <div className="relative w-full max-w-2xl chrono-glass rounded-2xl overflow-hidden story-beat-enter shadow-[0_24px_80px_rgba(0,0,0,0.72),0_0_40px_rgba(0,240,255,0.16)]">
+      <div className="relative w-full max-w-2xl chrono-glass rounded-2xl overflow-hidden story-beat-enter shadow-[0_0_22px_rgba(0,240,255,0.22)]">
         {/* Top Holographic Accent & Corner Reticles */}
         <div className="h-[2.5px] w-full bg-gradient-to-r from-[#00FF9D] via-[#00F0FF] to-[#FF2A5F]" />
         <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 w-3 h-3 border-t-2 border-l-2 border-[#00FF9D]/80" />
@@ -1406,23 +1408,23 @@ function ChamberStoryBeatModal({
         <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 w-3 h-3 border-b-2 border-r-2 border-[#FF2A5F]/60" />
 
         {/* Header */}
-        <div className="px-6 py-4 bg-[#03070F]/92 border-b border-white/[0.08] flex items-start justify-between gap-4">
+        <div className="px-6 py-4 bg-[#020408]/92 border-b border-white/[0.08] flex items-start justify-between gap-4">
           <div>
             <div className="font-mono text-[11px] font-bold tracking-[0.22em] text-[#00FF9D] uppercase flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>{beat.chamberTag}</span>
             </div>
-            <h2 className="font-display text-2xl font-extrabold text-[#FFFFFF] tracking-tight mt-1">
+            <h2 className="font-display text-2xl font-extrabold text-[#F5F8FC] tracking-tight mt-1">
               {beat.title}
             </h2>
-            <p className="text-xs font-mono text-[#00F0FF] mt-1">
+            <p className="text-xs font-mono text-[#35D9FF] mt-1">
               Restored: {beat.systemRestored}
             </p>
           </div>
           <button
             type="button"
             onClick={onContinue}
-            className="p-2 rounded-lg text-[#9FB0C8] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors shrink-0"
+            className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#F5F8FC] hover:bg-white/[0.06] transition-colors shrink-0"
             aria-label="Close chamber transmission"
           >
             <X className="w-5 h-5" />
@@ -1449,7 +1451,7 @@ function ChamberStoryBeatModal({
             <div className="min-w-0 flex-1">
               <div
                 className={`font-mono text-[11px] font-bold tracking-[0.2em] ${
-                  beat.leadSpeaker === 'TEMI' ? 'text-[#00F0FF]' : 'text-[#FF5C85]'
+                  beat.leadSpeaker === 'TEMI' ? 'text-[#35D9FF]' : 'text-[#FF2A5F]'
                 }`}
               >
                 {beat.leadSpeaker === 'TEMI' ? 'TEMI · FIELD PARTNER' : 'ECHO · INTERCEPTED TRANSMISSION'}
@@ -1476,12 +1478,12 @@ function ChamberStoryBeatModal({
             <div className="min-w-0 flex-1">
               <div
                 className={`font-mono text-[11px] font-bold tracking-[0.2em] ${
-                  beat.replySpeaker === 'TEMI' ? 'text-[#00F0FF]' : 'text-[#FF5C85]'
+                  beat.replySpeaker === 'TEMI' ? 'text-[#35D9FF]' : 'text-[#FF2A5F]'
                 }`}
               >
                 {beat.replySpeaker === 'TEMI' ? 'TEMI · COUNTER-SIGNAL' : 'ECHO · FACILITY INTERCOM'}
               </div>
-              <p className="text-sm text-[#DCE7F7] leading-relaxed mt-1">“{replyText}”</p>
+              <p className="text-sm text-[#F5F8FC] leading-relaxed mt-1">“{replyText}”</p>
             </div>
           </div>
 
@@ -1493,7 +1495,7 @@ function ChamberStoryBeatModal({
             <button
               type="button"
               onClick={onOpenStoryLogs}
-              className="text-xs font-mono font-bold text-[#00F0FF] hover:text-[#FFFFFF] underline underline-offset-4 transition-colors whitespace-nowrap"
+              className="text-xs font-mono font-bold text-[#35D9FF] hover:text-[#F5F8FC] underline underline-offset-4 transition-colors whitespace-nowrap"
             >
               Read in Story Logs [J]
             </button>
@@ -1501,8 +1503,8 @@ function ChamberStoryBeatModal({
         </div>
 
         {/* Action Footer */}
-        <div className="px-6 py-4 bg-[#03060D]/92 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-          <span className="font-mono text-[11px] text-[#8FA2BC]">
+        <div className="px-6 py-4 bg-[#020408]/92 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <span className="font-mono text-[11px] text-[#B8C4D4]">
             Bulkhead power restored · Press Enter or Space to continue
           </span>
           <button
@@ -1564,7 +1566,7 @@ export function EvidenceJournalDrawer() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#020408]/82 backdrop-blur-sm flex justify-end"
+      className="fixed inset-0 z-50 bg-[#020408]/82 flex justify-end"
       role="dialog"
       aria-modal="true"
       aria-label="Evidence Journal and Story Logs"
@@ -1575,19 +1577,19 @@ export function EvidenceJournalDrawer() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="h-[2px] w-full bg-gradient-to-r from-[#00F0FF] via-[#00FF9D]/65 to-transparent" />
-        <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between bg-[#03050A]/90">
+        <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between bg-[#020408]/90">
           <div>
-            <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#00F0FF]">
+            <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#35D9FF]">
               Operator Archive · {items.length} Evidence · {unlockedShardsCount}/{storyShards.length} Story Logs
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#FFFFFF] mt-0.5">
+            <h2 className="font-display text-2xl font-bold text-[#F5F8FC] mt-0.5">
               {journalTab === 'STORY' ? 'Story Memory Logs' : 'Evidence Journal'}
             </h2>
           </div>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+            className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#F5F8FC] hover:bg-white/[0.06] transition-colors"
             aria-label="Close journal"
           >
             <X className="w-6 h-6" />
@@ -1595,7 +1597,7 @@ export function EvidenceJournalDrawer() {
         </div>
 
         {/* Segmented Mode Switcher: Station Evidence vs Story Logs */}
-        <div className="px-6 pt-3.5 pb-3 border-b border-white/[0.08] bg-[#04070E]/90">
+        <div className="px-6 pt-3.5 pb-3 border-b border-white/[0.08] bg-[#020408]/90">
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#020408] border border-white/[0.08]">
             <button
               type="button"
@@ -1605,8 +1607,8 @@ export function EvidenceJournalDrawer() {
               }}
               className={`py-2 px-3 rounded-lg font-mono text-xs font-bold transition-colors whitespace-nowrap ${
                 journalTab === 'EVIDENCE'
-                  ? 'bg-[#00F0FF] text-[#02070C]'
-                  : 'text-[#9FB0C8] hover:text-[#FFFFFF]'
+                  ? 'bg-[#00F0FF] text-[#020408]'
+                  : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
               }`}
             >
               Station Evidence ({items.length})
@@ -1619,8 +1621,8 @@ export function EvidenceJournalDrawer() {
               }}
               className={`py-2 px-3 rounded-lg font-mono text-xs font-bold transition-colors whitespace-nowrap ${
                 journalTab === 'STORY'
-                  ? 'bg-[#00FF9D] text-[#02070C]'
-                  : 'text-[#9FB0C8] hover:text-[#FFFFFF]'
+                  ? 'bg-[#00FF9D] text-[#020408]'
+                  : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
               }`}
             >
               Story Logs ({unlockedShardsCount}/{storyShards.length})
@@ -1632,21 +1634,21 @@ export function EvidenceJournalDrawer() {
           <>
             {/* Search & Chapter Segmented Filter */}
             {items.length > 0 && (
-              <div className="px-6 py-3.5 border-b border-white/[0.08] bg-[#04070E]/80 space-y-3">
+              <div className="px-6 py-3.5 border-b border-white/[0.08] bg-[#020408]/80 space-y-3">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-[#7E92AE] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[#B8C4D4] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search clues, fragments, codes..."
-                    className="w-full pl-10 pr-8 py-2 rounded-lg chrono-glass-well text-sm text-[#FFFFFF] placeholder:text-[#63748C] focus:outline-none focus:border-[#00F0FF]"
+                    className="w-full pl-10 pr-8 py-2 rounded-lg chrono-glass-well text-sm text-[#F5F8FC] placeholder:text-[#B8C4D4] focus:outline-none focus:border-[#00F0FF]"
                   />
                   {query && (
                     <button
                       type="button"
                       onClick={() => setQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7E92AE] hover:text-[#FFFFFF]"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#B8C4D4] hover:text-[#F5F8FC]"
                       aria-label="Clear search"
                     >
                       <X className="w-4 h-4" />
@@ -1663,8 +1665,8 @@ export function EvidenceJournalDrawer() {
                         onClick={() => setChapterFilter(ch)}
                         className={`flex-1 py-1.5 rounded-md font-mono text-xs font-bold transition-colors whitespace-nowrap ${
                           active
-                            ? 'bg-[#00F0FF] text-[#02070C]'
-                            : 'text-[#93A5BE] hover:text-[#FFFFFF]'
+                            ? 'bg-[#00F0FF] text-[#020408]'
+                            : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
                         }`}
                       >
                         {ch === 'ALL' ? 'All' : `Ch ${ch}`}
@@ -1677,21 +1679,21 @@ export function EvidenceJournalDrawer() {
 
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {items.length === 0 ? (
-                <div className="text-center py-14 text-base text-[#9BA8BC] leading-relaxed">
+                <div className="text-center py-14 text-base text-[#B8C4D4] leading-relaxed">
                   No evidence records recovered yet. Resolve stations across the sectors to log protocol fragments and forensic notes here.
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="text-center py-12 text-sm text-[#9BA8BC]">
+                <div className="text-center py-12 text-sm text-[#B8C4D4]">
                   No matching evidence records found for this filter.
                 </div>
               ) : (
                 filtered.map((item) => (
                   <div key={item.itemKey} className="chrono-glass-well rounded-xl p-5 space-y-2">
-                    <div className="font-mono text-xs font-bold text-[#00F0FF]">
+                    <div className="font-mono text-xs font-bold text-[#35D9FF]">
                       Chapter {item.chapterNumber} · {item.category}
                     </div>
-                    <div className="text-base font-bold text-[#FFFFFF]">{item.title}</div>
-                    <p className="text-sm text-[#D2DCEB] leading-relaxed whitespace-pre-wrap">{item.content}</p>
+                    <div className="text-base font-bold text-[#F5F8FC]">{item.title}</div>
+                    <p className="text-sm text-[#35D9FF] leading-relaxed whitespace-pre-wrap">{item.content}</p>
                   </div>
                 ))
               )}
@@ -1699,16 +1701,16 @@ export function EvidenceJournalDrawer() {
           </>
         ) : (
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
-            <div className="text-xs text-[#9FB0C8] leading-relaxed">
+            <div className="text-xs text-[#B8C4D4] leading-relaxed">
               Recovered transmissions from TEMI, Dr. Mira Sen, and ECHO. Clear chambers to decrypt the full Chronosphere story timeline.
             </div>
             {storyShards.map((shard) => {
               const authorColor =
                 shard.author === 'ECHO'
-                  ? 'text-[#FF5C85]'
+                  ? 'text-[#FF2A5F]'
                   : shard.author === 'DIRECTOR'
-                    ? 'text-[#FCD34D]'
-                    : 'text-[#00F0FF]';
+                    ? 'text-[#FFB800]'
+                    : 'text-[#35D9FF]';
               const authorLabel =
                 shard.author === 'ECHO'
                   ? 'ECHO · INTERCEPT'
@@ -1720,18 +1722,18 @@ export function EvidenceJournalDrawer() {
                 return (
                   <div
                     key={shard.id}
-                    className="rounded-xl p-4 bg-[#03060E]/80 border border-white/[0.06] opacity-75 space-y-1.5"
+                    className="rounded-xl p-4 bg-[#020408]/80 border border-white/[0.06] opacity-75 space-y-1.5"
                   >
-                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#7D8FA8]">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#B8C4D4]">
                       <span>
                         {shard.code} · {isMockMode ? 'MOCK ARCHIVE' : `CHAPTER 0${shard.chapterNumber}`}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[#7D8FA8]">
+                      <span className="inline-flex items-center gap-1 text-[#B8C4D4]">
                         <Lock className="w-3 h-3" /> Encrypted
                       </span>
                     </div>
-                    <div className="text-sm font-bold text-[#9BA8BC]">Classified Memory Shard</div>
-                    <div className="text-xs text-[#7D8FA8]">{shard.unlockRequirement}</div>
+                    <div className="text-sm font-bold text-[#B8C4D4]">Classified Memory Shard</div>
+                    <div className="text-xs text-[#B8C4D4]">{shard.unlockRequirement}</div>
                   </div>
                 );
               }
@@ -1754,15 +1756,15 @@ export function EvidenceJournalDrawer() {
                           shard.author === 'ECHO' ? 'ECHO' : shard.author === 'DIRECTOR' ? 'MIRA' : 'TEMI'
                         );
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#00F0FF] hover:text-[#FFFFFF] transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#35D9FF] hover:text-[#F5F8FC] transition-colors whitespace-nowrap shrink-0"
                       title="Listen to this story log"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                       <span>Listen</span>
                     </button>
                   </div>
-                  <div className="text-base font-bold text-[#FFFFFF]">{shard.title}</div>
-                  <p className="text-sm text-[#D8E4F4] leading-relaxed">{shard.body}</p>
+                  <div className="text-base font-bold text-[#F5F8FC]">{shard.title}</div>
+                  <p className="text-sm text-[#F5F8FC] leading-relaxed">{shard.body}</p>
                 </div>
               );
             })}
@@ -1780,12 +1782,12 @@ const RULE_BOOK_SECTIONS = [
     tab: 'Mission',
     title: 'Facility Mission & Sectors',
     subtitle: '5 Sectors · 20 Chambers · 100 Stations · 4 Gate Minigames',
-    accent: '#00F0FF',
+    accent: "#00F0FF",
     art: IMAGE_ASSETS.sectorLabEnvironment,
     artAlt: 'Chronosphere Engineering Wing laboratory',
     guideName: 'TEMI · Unit 01',
     guidePortrait: TEMI_EXPRESSIONS.HAPPY.src,
-    guideTone: '#00F0FF',
+    guideTone: "#00F0FF",
     guideQuote:
       'Clear 5 stations per chamber, then beat each Sector Gate-Breaker minigame to unlock the next sector and recharge battery.',
   },
@@ -1795,12 +1797,12 @@ const RULE_BOOK_SECTIONS = [
     tab: 'Scoring',
     title: 'Scoring, Attempts & Ranking',
     subtitle: 'Single-Attempt Options · Server-Verified Tie-Breakers',
-    accent: '#00FF9D',
+    accent: "#00FF9D",
     art: IMAGE_ASSETS.centralChronosphereChamber,
     artAlt: 'Central Chronosphere reactor core',
     guideName: 'TEMI · Unit 01',
     guidePortrait: TEMI_EXPRESSIONS.CALM.src,
-    guideTone: '#00FF9D',
+    guideTone: "#00FF9D",
     guideQuote:
       'Option-based questions allow only 1 attempt — think before clicking! Constructive puzzles allow retries before bypass.',
   },
@@ -1810,12 +1812,12 @@ const RULE_BOOK_SECTIONS = [
     tab: 'Fair Play',
     title: 'Battery, Stopwatch & Proctoring',
     subtitle: 'Personal 3-Hour Reserve · Fullscreen Integrity · 3-Strike Policy',
-    accent: '#FF4D79',
+    accent: "#FF2A5F",
     art: IMAGE_ASSETS.cutsceneCommsArray,
     artAlt: 'Chronosphere security communications array',
     guideName: 'TEMI · Security Alert',
     guidePortrait: TEMI_EXPRESSIONS.ALERT.src,
-    guideTone: '#FF4D79',
+    guideTone: "#FF2A5F",
     guideQuote:
       'Your personal 3-hour battery only drains while you play and recharges at Gate-Breaker minigames. Stay in fullscreen!',
   },
@@ -1825,12 +1827,12 @@ const RULE_BOOK_SECTIONS = [
     tab: 'Controls',
     title: 'Field Controls & Live Test',
     subtitle: 'Keyboard, Mouse, Enter Submit & Minigame Controls',
-    accent: '#00F0FF',
+    accent: '#A78BFA',
     art: IMAGE_ASSETS.temporalSectorChamber,
     artAlt: 'Temporal Sector holographic chamber',
     guideName: 'TEMI · Navigation',
     guidePortrait: TEMI_EXPRESSIONS.THINKING.src,
-    guideTone: '#00F0FF',
+    guideTone: '#A78BFA',
     guideQuote:
       'Press W, A, S, D, Shift, E, Enter, J, or M right now — or click any key below to test your live field bindings.',
   },
@@ -1879,7 +1881,7 @@ const PROCTOR_STRIKES = [
     id: 0,
     code: 'Strike 01',
     label: 'Warning 1 of 2',
-    tone: '#FCD34D',
+    tone: "#FFB800",
     summary: 'Immediate on-screen alert.',
     detail:
       'A fullscreen/focus warning interrupts your screen and logs a timestamped event to the Admin Monitor. Re-enter fullscreen right away to resume.',
@@ -1888,7 +1890,7 @@ const PROCTOR_STRIKES = [
     id: 1,
     code: 'Strike 02',
     label: 'Final Warning 2 of 2',
-    tone: '#FB923C',
+    tone: "#FFB800",
     summary: 'Escalation ping sent to invigilators.',
     detail:
       'Your second breach sends a high-priority warning alert to the lab invigilator dashboard. One more violation triggers automatic lockout.',
@@ -1897,7 +1899,7 @@ const PROCTOR_STRIKES = [
     id: 2,
     code: 'Strike 03',
     label: 'Workstation Auto-Lock',
-    tone: '#FF4D79',
+    tone: "#FF2A5F",
     summary: 'Admin unlock required.',
     detail:
       'On the 3rd violation, your competition session locks immediately. Only an authorized Administrator can review and unlock your workstation.',
@@ -2087,7 +2089,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#010308]/90 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6"
+      className="fixed inset-0 z-50 bg-[#020408]/90 flex items-center justify-center p-2.5 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rules-book-title"
@@ -2095,7 +2097,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
     >
       {/* AAA Split-Pane Interactive Field Codex */}
       <div
-        className="relative w-full max-w-5xl max-h-[92vh] rounded-2xl overflow-hidden chrono-glass !border-[#00F0FF]/35 shadow-[0_36px_110px_rgba(0,0,0,0.96)] flex flex-col modal-pop-in"
+        className="relative w-full max-w-5xl max-h-[92vh] rounded-2xl overflow-hidden chrono-glass !border-[#00F0FF]/35 shadow-[0_0_22px_rgba(0,240,255,0.22)] flex flex-col modal-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Corner Visor Reticles */}
@@ -2116,7 +2118,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
         {/* Main Split Body: Left Visual Chapter Rail + Right Interactive Reading Stage */}
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
           {/* LEFT RAIL: Dynamic Chapter Artwork, Chapter Index & Live TEMI Briefing */}
-          <aside className="lg:col-span-4 flex flex-col justify-between bg-[#03060D] border-b lg:border-b-0 lg:border-r border-white/[0.08] overflow-hidden">
+          <aside className="lg:col-span-4 flex flex-col justify-between bg-[#020408] border-b lg:border-b-0 lg:border-r border-white/[0.08] overflow-hidden">
             {/* Dynamic Chapter Artwork Hero (Desktop & Tablet) */}
             <div className="relative h-36 sm:h-44 lg:h-48 overflow-hidden bg-[#020408] shrink-0">
               <img
@@ -2126,13 +2128,13 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover opacity-75 rulebook-art-reveal"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#03060D] via-[#03060D]/55 to-[#03060D]/30" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#020408] via-[#020408]/55 to-[#020408]/30" />
               <div className="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#9EB3CC]">
+                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#35D9FF]">
                     <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: current.accent }} />
                     <span>Rulebook</span>
-                    <span aria-hidden="true" className="text-[#45556D]">·</span>
+                    <span aria-hidden="true" className="text-[#B8C4D4]">·</span>
                     <span>MVA Burhanpur</span>
                   </div>
                   <div className="font-display text-xl sm:text-2xl font-bold text-white leading-tight mt-1">
@@ -2142,7 +2144,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="lg:hidden p-2 rounded-xl bg-[#04070E]/85 border border-white/[0.15] text-[#CBD8E8] hover:text-white transition-colors shrink-0"
+                  className="lg:hidden p-2 rounded-xl bg-[#020408]/85 border border-white/[0.15] text-[#35D9FF] hover:text-white transition-colors shrink-0"
                   aria-label="Close rulebook"
                 >
                   <X className="w-4 h-4" />
@@ -2171,14 +2173,14 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     onClick={() => jumpToSection(idx)}
                     className={`group relative px-3.5 py-2.5 lg:py-3 rounded-xl border text-left transition-all duration-200 flex items-center justify-between gap-2.5 whitespace-nowrap shrink-0 overflow-hidden ${
                       active
-                        ? 'bg-[#0A1527] border-[#00F0FF]/50 text-white shadow-[0_6px_22px_rgba(0,240,255,0.12)]'
-                        : 'bg-transparent border-transparent text-[#90A4BE] hover:text-white hover:bg-white/[0.04]'
+                        ? 'bg-[#070A11] border-[#00F0FF]/50 text-white shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                        : 'bg-transparent border-transparent text-[#B8C4D4] hover:text-white hover:bg-white/[0.04]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                        style={{ color: active ? sec.accent : '#657A96' }}
+                        style={{ color: active ? sec.accent : "#B8C4D4" }}
                       />
                       <span className="font-mono text-xs font-bold tabular-nums opacity-75">
                         {sec.num}
@@ -2189,7 +2191,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       {visited && !active ? (
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#00FF9D]/70" />
                       ) : active ? (
-                        <ChevronRight className="w-4 h-4 text-[#00F0FF]" />
+                        <ChevronRight className="w-4 h-4 text-[#35D9FF]" />
                       ) : null}
                     </span>
                   </button>
@@ -2198,7 +2200,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
             </nav>
 
             {/* Live Contextual TEMI Guide Strip (Desktop) */}
-            <div className="hidden lg:flex items-start gap-3.5 px-5 py-4 mt-auto border-t border-white/[0.08] bg-[#040812]/90">
+            <div className="hidden lg:flex items-start gap-3.5 px-5 py-4 mt-auto border-t border-white/[0.08] bg-[#020408]/90">
               <div
                 className="relative w-12 h-14 rounded-lg overflow-hidden border shrink-0 bg-[#020408]"
                 style={{ borderColor: `${current.guideTone}66` }}
@@ -2218,7 +2220,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                 >
                   {current.guideName}
                 </div>
-                <p className="text-xs text-[#CAD7E8] mt-1 leading-relaxed">
+                <p className="text-xs text-[#35D9FF] mt-1 leading-relaxed">
                   “{current.guideQuote}”
                 </p>
               </div>
@@ -2226,15 +2228,15 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
           </aside>
 
           {/* RIGHT STAGE: Chapter Header + Animated Interactive Content */}
-          <div className="lg:col-span-8 flex flex-col min-h-0 bg-[#060B15]/95">
+          <div className="lg:col-span-8 flex flex-col min-h-0 bg-[#020408]/95">
             {/* Stage Top Header */}
-            <div className="px-6 sm:px-8 py-5 border-b border-white/[0.08] flex items-start justify-between gap-4 shrink-0 bg-[#050912]/90">
+            <div className="px-6 sm:px-8 py-5 border-b border-white/[0.08] flex items-start justify-between gap-4 shrink-0 bg-[#020408]/90">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 font-mono text-xs text-[#8FA4BE]">
+                <div className="flex items-center gap-2 font-mono text-xs text-[#B8C4D4]">
                   <span className="font-bold tabular-nums" style={{ color: current.accent }}>
                     Chapter {current.num} of 0{totalSections}
                   </span>
-                  <span aria-hidden="true" className="text-[#3C4B62]">·</span>
+                  <span aria-hidden="true" className="text-[#0E131E]">·</span>
                   <span className="truncate">{current.subtitle}</span>
                 </div>
                 <h2
@@ -2268,10 +2270,10 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     {/* Interactive 5-Sector Route Inspector */}
                     <div className="pb-6 border-b border-white/[0.08]">
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="font-mono text-xs font-semibold text-[#9EB3CC]">
+                        <span className="font-mono text-xs font-semibold text-[#35D9FF]">
                           Click any sector to preview its route
                         </span>
-                        <span className="font-mono text-xs tabular-nums text-[#00F0FF]">
+                        <span className="font-mono text-xs tabular-nums text-[#35D9FF]">
                           {activeSector.range}
                         </span>
                       </div>
@@ -2289,19 +2291,19 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                               }}
                               className={`px-3 py-2.5 rounded-xl border text-left transition-all duration-200 whitespace-nowrap shrink-0 ${
                                 isSelected
-                                  ? 'bg-[#0C192E] border-[#00F0FF]/65 text-white shadow-[0_0_20px_rgba(0,240,255,0.16)] -translate-y-0.5'
-                                  : 'bg-white/[0.02] border-white/[0.08] text-[#9EB3CC] hover:text-white hover:border-white/[0.2]'
+                                  ? 'bg-[#070A11] border-[#00F0FF]/65 text-white shadow-[0_0_22px_rgba(0,240,255,0.22)] -translate-y-0.5'
+                                  : 'bg-white/[0.02] border-white/[0.08] text-[#35D9FF] hover:text-white hover:border-white/[0.2]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span
                                   className={`font-mono text-xs font-bold ${
-                                    idx === 4 ? 'text-[#00FF9D]' : 'text-[#00F0FF]'
+                                    idx === 4 ? 'text-[#00FF9D]' : 'text-[#35D9FF]'
                                   }`}
                                 >
                                   {sec.code}
                                 </span>
-                                <span className="font-mono text-[10px] text-[#7D92AE] tabular-nums">
+                                <span className="font-mono text-[10px] text-[#B8C4D4] tabular-nums">
                                   {sec.range}
                                 </span>
                               </div>
@@ -2317,7 +2319,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                           <div className="text-sm font-semibold text-white">
                             {activeSector.code}. {activeSector.name} — {activeSector.chambers}
                           </div>
-                          <p className="text-sm text-[#C6D5E8] mt-1 leading-relaxed">
+                          <p className="text-sm text-[#35D9FF] mt-1 leading-relaxed">
                             {activeSector.objective}
                           </p>
                         </div>
@@ -2329,13 +2331,13 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       <dl className="space-y-4 text-sm">
                         <div className="pb-4 border-b border-white/[0.07]">
                           <dt className="font-semibold text-white">5 Stations &amp; 4 Gate-Breaker Minigames</dt>
-                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <dd className="text-[#35D9FF] mt-1 leading-relaxed">
                             Clear 5 stations per chamber to open each bulkhead. Between sectors, play a <strong className="text-white">Gate-Breaker Minigame</strong> (Reactor Stabilizer, Keycard &amp; Frequency Sync, or Laser Shield Dodge) for bonus points and battery recharge — or choose <strong className="text-white">Mark Incorrect &amp; Unlock</strong> (0 bonus pts) if you get stuck.
                           </dd>
                         </div>
                         <div>
                           <dt className="font-semibold text-white">5 Rotating Sets (500 Q) + Unique Shuffle</dt>
-                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <dd className="text-[#35D9FF] mt-1 leading-relaxed">
                             Batches run on 5 distinct 100-question variants with rotated names, values, and codes — plus all {TOTAL_CHALLENGES} stations are uniquely shuffled per student ID.
                           </dd>
                         </div>
@@ -2344,13 +2346,13 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       <dl className="space-y-4 text-sm md:pl-8">
                         <div className="pb-4 border-b border-white/[0.07]">
                           <dt className="font-semibold text-white">10 Narrated Story Cutscenes</dt>
-                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <dd className="text-[#35D9FF] mt-1 leading-relaxed">
                             The complete storyline unfolds across <strong className="text-white">10 unskippable cutscenes</strong> (<span className="font-mono text-white">CS01–CS06</span> plus 4 mid-sector briefings <span className="font-mono text-white">CS01B–CS04B</span>), keeping puzzle prompts short and sharp.
                           </dd>
                         </div>
                         <div>
                           <dt className="font-semibold text-white">Final Lock (Q100) &amp; Mock Arena</dt>
-                          <dd className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <dd className="text-[#35D9FF] mt-1 leading-relaxed">
                             Station <span className="font-mono text-[#00FF9D]">Q100</span> unlocks after resolving stations 1–99 to finish your stopwatch. In Mock Arena mode, practice across 4 isolated chambers (20 stations + 3 gate minigames).
                           </dd>
                         </div>
@@ -2373,35 +2375,35 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                             +1 pt
                           </span>
                         </div>
-                        <p className="text-xs text-[#C6D5E8] mt-1.5 leading-relaxed">
+                        <p className="text-xs text-[#35D9FF] mt-1.5 leading-relaxed">
                           Checked securely on the server. Each solved station awards <strong className="text-white">+1 point</strong> (up to 100/100) and locks permanently.
                         </p>
                       </div>
 
                       <div className="sm:pl-5">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-display text-sm font-bold text-[#FCD34D]">
+                          <span className="font-display text-sm font-bold text-[#FFB800]">
                             Single-Attempt Options
                           </span>
-                          <span className="font-mono text-xs font-bold tabular-nums text-[#FCD34D]">
+                          <span className="font-mono text-xs font-bold tabular-nums text-[#FFB800]">
                             1 TRY ONLY
                           </span>
                         </div>
-                        <p className="text-xs text-[#C6D5E8] mt-1.5 leading-relaxed">
+                        <p className="text-xs text-[#35D9FF] mt-1.5 leading-relaxed">
                           4-option Choice, Module Diagnosis, Single-Token &amp; Hidden-Object stations allow <strong className="text-white">strictly 1 attempt</strong>. A wrong pick locks as Incorrect (<strong className="text-white">0 pts</strong>) while keeping doors open.
                         </p>
                       </div>
 
                       <div className="sm:pl-5">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-display text-sm font-bold text-[#FF6B8E]">
+                          <span className="font-display text-sm font-bold text-[#FF2A5F]">
                             Constructive Bypass
                           </span>
-                          <span className="font-mono text-base font-bold tabular-nums text-[#FF6B8E]">
+                          <span className="font-mono text-base font-bold tabular-nums text-[#FF2A5F]">
                             0 pts
                           </span>
                         </div>
-                        <p className="text-xs text-[#C6D5E8] mt-1.5 leading-relaxed">
+                        <p className="text-xs text-[#35D9FF] mt-1.5 leading-relaxed">
                           Wiring, Code, Math, Physics, Mazes, Switches &amp; Keypads allow retries. After <strong className="text-white">1 real try</strong>, you may click <strong className="text-white">Mark Incorrect</strong> to continue safely.
                         </p>
                       </div>
@@ -2409,21 +2411,21 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
 
                     {/* 3-Tier Tie-Breaker Ranking Ladder */}
                     <div className="pb-6 border-b border-white/[0.08]">
-                      <div className="font-mono text-xs font-semibold text-[#9EB3CC] mb-3.5">
+                      <div className="font-mono text-xs font-semibold text-[#35D9FF] mb-3.5">
                         Official Ranking Order (Zero Hints · Server-Authoritative)
                       </div>
                       <ol className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                         {[
-                          ['01', '#00F0FF', 'Highest Score (/100)', 'Verified station accuracy always beats raw speed.'],
-                          ['02', '#00FF9D', 'Fastest Stopwatch', 'Shorter active logged-in time breaks score ties.'],
-                          ['03', '#FCD34D', 'Fewest Wrong Tries', 'Cleaner submission accuracy breaks identical ties.'],
+                          ['01', "#00F0FF", 'Highest Score (/100)', 'Verified station accuracy always beats raw speed.'],
+                          ['02', "#00FF9D", 'Fastest Stopwatch', 'Shorter active logged-in time breaks score ties.'],
+                          ['03', "#FFB800", 'Fewest Wrong Tries', 'Cleaner submission accuracy breaks identical ties.'],
                         ].map(([rank, color, title, desc]) => (
                           <li key={rank} className="space-y-1">
                             <div className="font-mono text-xs font-bold tabular-nums" style={{ color }}>
                               Priority {rank}
                             </div>
                             <div className="text-sm font-bold text-white">{title}</div>
-                            <p className="text-xs text-[#9FB3CC] leading-relaxed">{desc}</p>
+                            <p className="text-xs text-[#35D9FF] leading-relaxed">{desc}</p>
                           </li>
                         ))}
                       </ol>
@@ -2437,7 +2439,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                           <div className="text-sm font-bold text-white">
                             Official Server Record &amp; Final Standings
                           </div>
-                          <p className="text-sm text-[#C6D5E8] mt-0.5 leading-relaxed">
+                          <p className="text-sm text-[#35D9FF] mt-0.5 leading-relaxed">
                             Your verified score, active stopwatch time, and submission accuracy are permanently recorded on the school server. Final standings are audited and announced by the Organizing Committee.
                           </p>
                         </div>
@@ -2452,10 +2454,10 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     {/* Interactive 3-Strike Proctoring Escalation Selector */}
                     <div className="pb-6 border-b border-white/[0.08]">
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className="font-mono text-xs font-semibold text-[#9EB3CC]">
+                        <span className="font-mono text-xs font-semibold text-[#35D9FF]">
                           Click each strike to inspect proctoring action
                         </span>
-                        <span className="font-mono text-xs font-semibold text-[#FF6B8E]">
+                        <span className="font-mono text-xs font-semibold text-[#FF2A5F]">
                           Live Admin Monitor Active
                         </span>
                       </div>
@@ -2473,7 +2475,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                               }}
                               className={`px-3.5 py-3 rounded-xl border text-left transition-all duration-200 ${
                                 selected
-                                  ? 'bg-[#120A13] border-[#FF4D79]/65 shadow-[0_0_22px_rgba(255,77,121,0.16)] -translate-y-0.5'
+                                  ? 'bg-[#020408] border-[#FF2A5F]/65 shadow-[0_0_24px_rgba(255,42,95,0.3)] -translate-y-0.5'
                                   : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.2]'
                               }`}
                             >
@@ -2487,13 +2489,13 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" style={{ color: strike.tone }} />
                               </div>
                               <div className="text-sm font-bold text-white mt-1">{strike.label}</div>
-                              <div className="text-xs text-[#9FB3CC] mt-0.5">{strike.summary}</div>
+                              <div className="text-xs text-[#35D9FF] mt-0.5">{strike.summary}</div>
                             </button>
                           );
                         })}
                       </div>
 
-                      <p className="mt-4 pt-3.5 border-t border-white/[0.06] text-sm text-[#D6E1EE] leading-relaxed">
+                      <p className="mt-4 pt-3.5 border-t border-white/[0.06] text-sm text-[#F5F8FC] leading-relaxed">
                         <strong style={{ color: activeStrike.tone }}>{activeStrike.code}:</strong>{' '}
                         {activeStrike.detail}
                       </p>
@@ -2507,16 +2509,16 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                             <Timer className="w-4 h-4 text-[#00FF9D]" />
                             <span>Personal 3-Hour Battery &amp; Stopwatch</span>
                           </div>
-                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <p className="text-[#35D9FF] mt-1 leading-relaxed">
                             Every student gets a full <strong className="text-white">180-minute personal reserve</strong> that runs strictly while signed in until <span className="font-mono text-white">Q100 + CS06</span>, and recharges at Gate-Breaker minigames. Opening Map or Journal never pauses it.
                           </p>
                         </div>
                         <div>
                           <div className="font-semibold text-white flex items-center gap-2">
-                            <Film className="w-4 h-4 text-[#FCD34D]" />
+                            <Film className="w-4 h-4 text-[#FFB800]" />
                             <span>10 Unskippable Story Cutscenes</span>
                           </div>
-                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <p className="text-[#35D9FF] mt-1 leading-relaxed">
                             Wait for each chapter and mid-sector cutscene (<span className="font-mono text-white">CS01–CS06</span> &amp; <span className="font-mono text-white">CS01B–CS04B</span>) to finish, then click <strong className="text-white">OK</strong> to proceed cleanly.
                           </p>
                         </div>
@@ -2525,10 +2527,10 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                       <div className="space-y-4 text-sm md:pl-8">
                         <div className="pb-4 border-b border-white/[0.07]">
                           <div className="font-semibold text-white flex items-center gap-2">
-                            <MonitorCheck className="w-4 h-4 text-[#00F0FF]" />
+                            <MonitorCheck className="w-4 h-4 text-[#35D9FF]" />
                             <span>Mandatory Fullscreen &amp; Window Lock</span>
                           </div>
-                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <p className="text-[#35D9FF] mt-1 leading-relaxed">
                             Never exit fullscreen, shrink the browser window, open new tabs, or launch DevTools during your competition session.
                           </p>
                         </div>
@@ -2537,7 +2539,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                             <Lock className="w-4 h-4 text-[#00FF9D]" />
                             <span>Single Active Device &amp; Auto-Save</span>
                           </div>
-                          <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                          <p className="text-[#35D9FF] mt-1 leading-relaxed">
                             One workstation per Competition ID. Every solved station is persisted immediately on the school server.
                           </p>
                         </div>
@@ -2552,10 +2554,10 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     {/* Interactive Keycap Matrix (Click OR Press Keys Live!) */}
                     <div className="pb-6 border-b border-white/[0.08]">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <span className="font-mono text-xs font-semibold text-[#9EB3CC]">
+                        <span className="font-mono text-xs font-semibold text-[#35D9FF]">
                           Click a row or press keys on your keyboard to test
                         </span>
-                        <span className="font-mono text-xs text-[#00F0FF]">
+                        <span className="font-mono text-xs text-[#35D9FF]">
                           {litKey ? `Key detected: ${litKey}` : 'Live Keycap Preview Ready'}
                         </span>
                       </div>
@@ -2570,7 +2572,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                               onClick={() => pulseControlKey(ctrl.id, ctrl.keys[0])}
                               className={`px-3.5 py-2.5 rounded-xl border text-left transition-all duration-200 flex items-center justify-between gap-3 ${
                                 isSelected
-                                  ? 'bg-[#0B172A] border-[#00F0FF]/55 shadow-[0_0_20px_rgba(0,240,255,0.12)]'
+                                  ? 'bg-[#070A11] border-[#00F0FF]/55 shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                                   : 'bg-white/[0.02] border-white/[0.08] hover:border-white/[0.2]'
                               }`}
                             >
@@ -2586,7 +2588,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                                   </kbd>
                                 ))}
                               </div>
-                              <span className="text-xs sm:text-sm font-semibold text-[#E5EEF9] text-right truncate">
+                              <span className="text-xs sm:text-sm font-semibold text-[#F5F8FC] text-right truncate">
                                 {ctrl.label}
                               </span>
                             </button>
@@ -2594,7 +2596,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                         })}
                       </div>
 
-                      <div className="mt-4 pt-3.5 border-t border-white/[0.06] text-sm text-[#CBD8E8] leading-relaxed">
+                      <div className="mt-4 pt-3.5 border-t border-white/[0.06] text-sm text-[#35D9FF] leading-relaxed">
                         <strong className="text-white">{activeControl.label}:</strong>{' '}
                         {activeControl.detail}
                       </div>
@@ -2604,10 +2606,10 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 md:divide-x md:divide-white/[0.08] text-sm">
                       <div>
                         <div className="font-semibold text-white flex items-center gap-2">
-                          <Flame className="w-4 h-4 text-[#FCD34D]" />
+                          <Flame className="w-4 h-4 text-[#FFB800]" />
                           <span>Streaks &amp; Overdrive Momentum</span>
                         </div>
-                        <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                        <p className="text-[#35D9FF] mt-1 leading-relaxed">
                           Back-to-back solves trigger Overdrive visor visuals and energetic audio bursts — official scoring always remains strictly <strong className="text-white">+1 per station</strong>.
                         </p>
                       </div>
@@ -2617,7 +2619,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                           <Sparkles className="w-4 h-4 text-[#00FF9D]" />
                           <span>Gate Minigames &amp; Floor Hazards</span>
                         </div>
-                        <p className="text-[#BCCCE0] mt-1 leading-relaxed">
+                        <p className="text-[#35D9FF] mt-1 leading-relaxed">
                           Complete Gate-Breaker minigames between sectors to unlock elevators and recharge your personal System Battery. Dodging floor spikes and drones adds atmosphere without deducting points.
                         </p>
                       </div>
@@ -2628,22 +2630,22 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
             </div>
 
             {/* Footer Chapter Navigation Bar */}
-            <div className="px-6 sm:px-8 py-4 border-t border-white/[0.08] bg-[#04070E]/95 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="px-6 sm:px-8 py-4 border-t border-white/[0.08] bg-[#020408]/95 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
                 onClick={goPrev}
                 disabled={sectionIdx === 0}
                 className="px-4 py-2.5 rounded-xl chrono-btn-ghost text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-35 disabled:pointer-events-none"
               >
-                <ChevronLeft className="w-4 h-4 text-[#00F0FF]" />
+                <ChevronLeft className="w-4 h-4 text-[#35D9FF]" />
                 <span>Previous</span>
               </button>
 
-              <div className="flex items-center gap-3 font-mono text-xs text-[#9BB0CA]">
+              <div className="flex items-center gap-3 font-mono text-xs text-[#35D9FF]">
                 <span className="tabular-nums">
                   {current.num} / 0{totalSections}
                 </span>
-                <span aria-hidden="true" className="text-[#3C4B62]">·</span>
+                <span aria-hidden="true" className="text-[#0E131E]">·</span>
                 <div className="flex items-center gap-1.5">
                   {RULE_BOOK_SECTIONS.map((sec, i) => (
                     <button
@@ -2746,7 +2748,7 @@ export function UtilityModals() {
 
       {controlsOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#020408]/86 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#020408]/86 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setControlsOpen(false)}
@@ -2759,13 +2761,13 @@ export function UtilityModals() {
             <div className="p-7 space-y-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Keyboard className="w-6 h-6 text-[#00F0FF]" />
-                  <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Game Controls</h2>
+                  <Keyboard className="w-6 h-6 text-[#35D9FF]" />
+                  <h2 className="font-display text-2xl font-bold text-[#F5F8FC]">Game Controls</h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setControlsOpen(false)}
-                  className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+                  className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#F5F8FC] hover:bg-white/[0.06] transition-colors"
                   aria-label="Close controls"
                 >
                   <X className="w-5 h-5" />
@@ -2794,7 +2796,7 @@ export function UtilityModals() {
                         </kbd>
                       ))}
                     </div>
-                    <span className="text-[#E6EEF8] text-right text-sm">{desc}</span>
+                    <span className="text-[#F5F8FC] text-right text-sm">{desc}</span>
                   </div>
                 ))}
               </div>
@@ -2805,7 +2807,7 @@ export function UtilityModals() {
 
       {(settingsOpen || accessibilityOpen) && (
         <div
-          className="fixed inset-0 z-50 bg-[#020408]/86 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#020408]/86 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => {
@@ -2821,8 +2823,8 @@ export function UtilityModals() {
             <div className="p-7 space-y-6 overflow-y-auto">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Volume2 className="w-6 h-6 text-[#00F0FF]" />
-                  <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">Audio &amp; Session Settings</h2>
+                  <Volume2 className="w-6 h-6 text-[#35D9FF]" />
+                  <h2 className="font-display text-2xl font-bold text-[#F5F8FC]">Audio &amp; Session Settings</h2>
                 </div>
                 <button
                   type="button"
@@ -2830,7 +2832,7 @@ export function UtilityModals() {
                     setSettingsOpen(false);
                     setAccessibilityOpen(false);
                   }}
-                  className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#FFFFFF] hover:bg-white/[0.06] transition-colors"
+                  className="p-2 rounded-lg text-[#B8C4D4] hover:text-[#F5F8FC] hover:bg-white/[0.06] transition-colors"
                   aria-label="Close settings"
                 >
                   <X className="w-5 h-5" />
@@ -2838,8 +2840,8 @@ export function UtilityModals() {
               </div>
 
               {/* Locked High-Quality Display Status */}
-              <div className="rounded-xl chrono-glass-well px-4 py-3.5 flex items-center gap-3 text-sm text-[#D6E0EE]">
-                <MonitorCheck className="w-5 h-5 text-[#00F0FF] shrink-0" />
+              <div className="rounded-xl chrono-glass-well px-4 py-3.5 flex items-center gap-3 text-sm text-[#F5F8FC]">
+                <MonitorCheck className="w-5 h-5 text-[#35D9FF] shrink-0" />
                 <span>
                   Display automatically locked to <strong className="text-white">High Visual Detail</strong> and{' '}
                   <strong className="text-white">Full Contrast</strong>.
@@ -2848,10 +2850,10 @@ export function UtilityModals() {
 
               <div className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  <label className="block text-sm font-semibold text-[#F5F8FC]">
                     <div className="flex items-center justify-between mb-2">
                       <span>Master</span>
-                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                      <span className="font-mono text-xs text-[#35D9FF] tabular-nums">
                         {Math.round(settings.masterVolume * 100)}%
                       </span>
                     </div>
@@ -2865,10 +2867,10 @@ export function UtilityModals() {
                       className="w-full chrono-slider"
                     />
                   </label>
-                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  <label className="block text-sm font-semibold text-[#F5F8FC]">
                     <div className="flex items-center justify-between mb-2">
                       <span>Music / BGM</span>
-                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                      <span className="font-mono text-xs text-[#35D9FF] tabular-nums">
                         {Math.round(settings.musicVolume * 100)}%
                       </span>
                     </div>
@@ -2882,10 +2884,10 @@ export function UtilityModals() {
                       className="w-full chrono-slider"
                     />
                   </label>
-                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  <label className="block text-sm font-semibold text-[#F5F8FC]">
                     <div className="flex items-center justify-between mb-2">
                       <span>SFX</span>
-                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                      <span className="font-mono text-xs text-[#35D9FF] tabular-nums">
                         {Math.round(settings.sfxVolume * 100)}%
                       </span>
                     </div>
@@ -2903,8 +2905,8 @@ export function UtilityModals() {
 
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-sm font-semibold text-[#F4F9FF]">Dialogue Voice Effects</div>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#00F0FF]">
+                    <div className="text-sm font-semibold text-[#F5F8FC]">Dialogue Voice Effects</div>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#35D9FF]">
                       Indian Accent · Humanized
                     </span>
                   </div>
@@ -2927,8 +2929,8 @@ export function UtilityModals() {
                           }}
                           className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
                             active
-                              ? 'bg-[#00F0FF] text-[#02070C] shadow-[0_0_16px_rgba(0,240,255,0.3)]'
-                              : 'text-[#A8B8CE] hover:text-[#FFFFFF]'
+                              ? 'bg-[#00F0FF] text-[#020408] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                              : 'text-[#B8C4D4] hover:text-[#F5F8FC]'
                           }`}
                         >
                           {label}
@@ -2951,7 +2953,7 @@ export function UtilityModals() {
                             'TEMI',
                           );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#04101C] border border-[#00F0FF]/35 hover:border-[#00F0FF] text-xs font-semibold text-[#00F0FF] transition-colors"
+                        className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#00F0FF]/35 hover:border-[#00F0FF] text-xs font-semibold text-[#35D9FF] transition-colors"
                       >
                         Test TEMI (Female)
                       </button>
@@ -2968,7 +2970,7 @@ export function UtilityModals() {
                             'ECHO',
                           );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#160710] border border-[#FF4D79]/35 hover:border-[#FF4D79] text-xs font-semibold text-[#FF6B8E] transition-colors"
+                        className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#FF2A5F]/35 hover:border-[#FF2A5F] text-xs font-semibold text-[#FF2A5F] transition-colors"
                       >
                         Test ECHO (Male)
                       </button>
@@ -2981,7 +2983,7 @@ export function UtilityModals() {
                             'NARRATOR',
                           );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#0C1018] border border-amber-400/35 hover:border-amber-400 text-xs font-semibold text-amber-300 transition-colors"
+                        className="px-3 py-1.5 rounded-lg bg-[#070A11] border border-amber-400/35 hover:border-amber-400 text-xs font-semibold text-amber-300 transition-colors"
                       >
                         Test Narrator (Male)
                       </button>
@@ -2994,7 +2996,7 @@ export function UtilityModals() {
                             'MIRA',
                           );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-[#120D1F] border border-[#C4B5FD]/35 hover:border-[#C4B5FD] text-xs font-semibold text-[#C4B5FD] transition-colors"
+                        className="px-3 py-1.5 rounded-lg bg-[#070A11] border border-[#00F0FF]/35 hover:border-[#00F0FF] text-xs font-semibold text-[#35D9FF] transition-colors"
                       >
                         Test Dr. Mira (Female)
                       </button>
@@ -3003,10 +3005,10 @@ export function UtilityModals() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-[#F4F9FF]">
+                  <label className="block text-sm font-semibold text-[#F5F8FC]">
                     <div className="flex items-center justify-between mb-2">
                       <span>Rhythm Audio Latency Offset</span>
-                      <span className="font-mono text-xs text-[#00F0FF] tabular-nums">
+                      <span className="font-mono text-xs text-[#35D9FF] tabular-nums">
                         {settings.audioLatencyOffsetMs > 0 ? `+${settings.audioLatencyOffsetMs}` : settings.audioLatencyOffsetMs} ms
                       </span>
                     </div>
@@ -3022,10 +3024,41 @@ export function UtilityModals() {
                   </label>
                 </div>
 
+                {/* Graphics Quality Preset Selector (Low / Balanced / High) */}
+                <div className="pt-4 border-t-2 border-[#212B3B] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[#F5F8FC]">Graphics Quality Preset</span>
+                    <span className="font-mono text-xs font-bold text-[#FFB800]">{settings.graphicsPreset}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['LOW', 'BALANCED', 'HIGH'] as const).map((preset) => {
+                      const selected = settings.graphicsPreset === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playUiClick();
+                            updateSettings({ graphicsPreset: preset });
+                          }}
+                          className={`py-2 px-3 rounded-md font-mono text-xs font-bold uppercase tracking-wider border-2 transition-colors ${
+                            selected
+                              ? 'bg-[#00F0FF] border-[#00F0FF] text-[#020408] shadow-[0_0_20px_rgba(0,240,255,0.35)]'
+                              : 'bg-[#020408] border-[#212B3B] text-[#B8C4D4] hover:text-[#F5F8FC] hover:border-[#00F0FF]'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Custom Tactile Toggle Switches */}
-                <div className="space-y-2 pt-4 border-t border-white/[0.08]">
+                <div className="space-y-2 pt-4 border-t-2 border-[#212B3B]">
                   {(
                     [
+                      ['highContrast', 'High-Contrast Mode (WCAG AA+)'],
                       ['largeText', 'Large Readable Text'],
                       ['reducedMotion', 'Reduced Motion Animations'],
                       ['captionsEnabled', 'Subtitles & Narrative Captions'],
@@ -3042,21 +3075,21 @@ export function UtilityModals() {
                           soundEngine.playUiClick();
                           updateSettings({ [key]: !active });
                         }}
-                        className="w-full flex items-center justify-between text-base font-medium text-[#F4F9FF] py-2 px-1 rounded-lg hover:bg-white/[0.03] transition-colors text-left"
+                        className="w-full flex items-center justify-between text-base font-medium text-[#F5F8FC] py-2 px-1 rounded-md hover:bg-[#0E131E]/60 transition-colors text-left"
                       >
                         <span>{label}</span>
                         <span
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors ${
+                          className={`relative inline-flex h-6 w-11 items-center rounded-sm border-2 transition-colors ${
                             active
-                              ? 'bg-[#00F0FF]/25 border-[#00F0FF]'
-                              : 'bg-[#0C121E] border-white/[0.15]'
+                              ? 'bg-[#00F0FF]/30 border-[#00F0FF]'
+                              : 'bg-[#020408] border-[#212B3B]'
                           }`}
                         >
                           <span
-                            className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                            className={`inline-block h-3.5 w-3.5 rounded-xs transition-transform ${
                               active
-                                ? 'translate-x-5.5 bg-[#00F0FF] shadow-[0_0_10px_rgba(0,240,255,0.8)]'
-                                : 'translate-x-1 bg-[#7C8FA8]'
+                                ? 'translate-x-5 bg-[#FFB800]'
+                                : 'translate-x-1 bg-[#B8C4D4]'
                             }`}
                           />
                         </span>
@@ -3066,7 +3099,7 @@ export function UtilityModals() {
                 </div>
               </div>
 
-              <div className="text-xs sm:text-sm text-[#95A8C2]">
+              <div className="text-xs sm:text-sm text-[#B8C4D4]">
                 Note: Opening Settings does not pause the official server stopwatch.
               </div>
 
@@ -3074,10 +3107,10 @@ export function UtilityModals() {
                 <div className="pt-5 border-t border-white/[0.08] space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-bold text-[#FFFFFF]">Session Account</div>
-                      <div className="text-xs sm:text-sm text-[#CBD9EC]">
+                      <div className="text-sm font-bold text-[#F5F8FC]">Session Account</div>
+                      <div className="text-xs sm:text-sm text-[#35D9FF]">
                         Signed in as{' '}
-                        <span className="font-mono font-bold text-[#00F0FF]">{bootstrap.student.competitionId}</span> ·
+                        <span className="font-mono font-bold text-[#35D9FF]">{bootstrap.student.competitionId}</span> ·
                         Progress is saved on the server.
                       </div>
                     </div>
@@ -3085,7 +3118,7 @@ export function UtilityModals() {
                       <button
                         type="button"
                         onClick={() => setConfirmSignOut(true)}
-                        className="px-4 py-2.5 rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/75 hover:bg-[#FF2A5F]/24 text-[#FFD6DF] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                        className="px-4 py-2.5 rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/75 hover:bg-[#FF2A5F]/24 text-[#F5F8FC] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
                       >
                         <LogOut className="w-4 h-4" />
                         <span>Sign Out</span>
@@ -3095,7 +3128,7 @@ export function UtilityModals() {
 
                   {confirmSignOut && (
                     <div className="rounded-xl bg-[#FF2A5F]/14 border border-[#FF2A5F]/85 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="text-sm text-[#FFF0F4]">
+                      <div className="text-sm text-[#F5F8FC]">
                         Sign out and return to the Title Screen? Your progress remains saved, and your personal stopwatch will pause until you sign back in.
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -3103,7 +3136,7 @@ export function UtilityModals() {
                           type="button"
                           onClick={() => setConfirmSignOut(false)}
                           disabled={signingOut}
-                          className="px-4 py-2 rounded-lg chrono-btn-ghost text-[#F4F9FF] text-sm font-semibold"
+                          className="px-4 py-2 rounded-lg chrono-btn-ghost text-[#F5F8FC] text-sm font-semibold"
                         >
                           Cancel
                         </button>
@@ -3111,7 +3144,7 @@ export function UtilityModals() {
                           type="button"
                           onClick={handleSignOut}
                           disabled={signingOut}
-                          className="px-4 py-2 rounded-lg bg-[#FF2A5F] hover:bg-[#ff4d79] text-[#FFFFFF] text-sm font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                          className="px-4 py-2 rounded-lg bg-[#FF2A5F] hover:bg-[#FF2A5F] text-[#F5F8FC] text-sm font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
                         >
                           <LogOut className="w-4 h-4" />
                           <span>{signingOut ? 'Signing Out…' : 'Confirm Sign Out'}</span>

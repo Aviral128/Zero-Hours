@@ -354,7 +354,10 @@ export const technicalIncidents = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
     resolvedAt: timestamp('resolved_at'),
   },
-  (table) => [index('technical_incidents_batch_idx').on(table.batchId)]
+  (table) => [
+    index('technical_incidents_batch_idx').on(table.batchId),
+    index('technical_incidents_status_idx').on(table.status),
+  ]
 );
 
 export const auditLogs = pgTable(
@@ -436,6 +439,7 @@ export const mockSessions = pgTable(
   (table) => [
     index('mock_sessions_student_idx').on(table.studentId),
     index('mock_sessions_batch_idx').on(table.batchId),
+    index('mock_sessions_status_idx').on(table.status),
   ]
 );
 

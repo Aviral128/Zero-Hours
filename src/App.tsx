@@ -169,14 +169,16 @@ export default function App() {
     };
   }, [isAdminRoute]);
 
-  // Sync optional Large Readable Text scaling on the document root
+  // Sync Accessibility root classes (Large Text, High-Contrast Mode, Reduced Motion)
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.classList.toggle('large-text-mode', settings.largeText);
+    document.documentElement.classList.toggle('high-contrast-mode', settings.highContrast);
+    document.documentElement.classList.toggle('reduced-motion', settings.reducedMotion);
     return () => {
-      document.documentElement.classList.remove('large-text-mode');
+      document.documentElement.classList.remove('large-text-mode', 'high-contrast-mode', 'reduced-motion');
     };
-  }, [settings.largeText]);
+  }, [settings.largeText, settings.highContrast, settings.reducedMotion]);
 
   // Fetch global REAL/MOCK mode first, then attempt automatic session recovery for that mode
   useEffect(() => {
@@ -368,7 +370,7 @@ export default function App() {
   const motionClass = settings.reducedMotion ? 'reduced-motion' : '';
 
   return (
-    <div className={`min-h-screen bg-[#000000] text-[#F5F8FC] student-lockdown ${motionClass}`}>
+    <div className={`min-h-screen bg-[#020408] text-[#F5F8FC] student-lockdown ${motionClass}`}>
       {screen === 'TITLE' && <TitleScreen onOpenAdminLogin={() => navigateTo('/admin')} />}
       {screen === 'LOGIN' && <OperatorLoginScreen onOpenAdminLogin={() => navigateTo('/admin')} />}
       {screen === 'WAITING' && <WaitingRoomScreen />}
@@ -388,12 +390,12 @@ export default function App() {
                 title: 'ECHO SIGNAL INTRUSION',
                 ackLabel: 'PURGE SIGNAL',
                 accent: '#FF2A5F',
-                textCls: 'text-[#FF5C85]',
-                borderCls: 'border-[#FF2A5F]/85 shadow-[0_20px_65px_rgba(255,42,95,0.42)]',
+                textCls: 'text-[#FF4267]',
+                borderCls: 'border-[#FF2A5F]/80 shadow-[0_0_28px_rgba(255,42,95,0.35)]',
                 headerBg: 'bg-[#FF2A5F]/15 hazard-stripe-crimson border-b border-[#FF2A5F]/35',
-                iconWrap: 'bg-[#FF2A5F]/20 border-[#FF2A5F]/65 text-[#FF5C85]',
-                btnCls: 'bg-[#FF2A5F]/20 border border-[#FF2A5F]/75 text-[#FFD5E0] hover:bg-[#FF2A5F] hover:text-[#FFFFFF]',
-                barCls: 'bg-gradient-to-r from-[#FF2A5F] via-[#FF7396] to-[#FF2A5F]',
+                iconWrap: 'bg-[#FF2A5F]/20 border-[#FF2A5F]/65 text-[#FF4267]',
+                btnCls: 'bg-[#FF2A5F]/20 border border-[#FF2A5F]/75 text-[#F5F8FC] hover:bg-[#FF2A5F] hover:text-white',
+                barCls: 'bg-gradient-to-r from-[#FF2A5F] via-[#FF4267] to-[#FF2A5F]',
                 Icon: ShieldAlert,
                 glitch: true,
               }
@@ -402,12 +404,12 @@ export default function App() {
                   title: 'PRIORITY FACILITY ALERT',
                   ackLabel: 'ACKNOWLEDGE',
                   accent: '#FFB800',
-                  textCls: 'text-[#FFD166]',
-                  borderCls: 'border-[#FFB800]/85 shadow-[0_20px_60px_rgba(255,184,0,0.34)]',
+                  textCls: 'text-[#FCD34D]',
+                  borderCls: 'border-[#FFB800]/80 shadow-[0_0_28px_rgba(255,184,0,0.3)]',
                   headerBg: 'bg-[#FFB800]/14 hazard-stripe-amber border-b border-[#FFB800]/35',
-                  iconWrap: 'bg-[#FFB800]/20 border-[#FFB800]/65 text-[#FFD166]',
-                  btnCls: 'bg-[#FFB800]/20 border border-[#FFB800]/75 text-[#FFF2C6] hover:bg-[#FFB800] hover:text-[#020509]',
-                  barCls: 'bg-gradient-to-r from-[#FFB800] via-[#FFE082] to-[#FFB800]',
+                  iconWrap: 'bg-[#FFB800]/20 border-[#FFB800]/65 text-[#FCD34D]',
+                  btnCls: 'bg-[#FFB800]/20 border border-[#FFB800]/75 text-[#FCD34D] hover:bg-[#FFB800] hover:text-[#020408]',
+                  barCls: 'bg-gradient-to-r from-[#FFB800] via-[#FCD34D] to-[#F59E0B]',
                   Icon: AlertTriangle,
                   glitch: false,
                 }
@@ -417,11 +419,11 @@ export default function App() {
                     ackLabel: 'CONFIRM',
                     accent: '#00FF9D',
                     textCls: 'text-[#00FF9D]',
-                    borderCls: 'border-[#00FF9D]/80 shadow-[0_20px_60px_rgba(0,255,157,0.32)]',
+                    borderCls: 'border-[#00FF9D]/80 shadow-[0_0_28px_rgba(0,255,157,0.28)]',
                     headerBg: 'bg-[#00FF9D]/10 border-b border-[#00FF9D]/30',
                     iconWrap: 'bg-[#00FF9D]/18 border-[#00FF9D]/60 text-[#00FF9D]',
-                    btnCls: 'bg-[#00FF9D]/18 border border-[#00FF9D]/70 text-[#D8FFF0] hover:bg-[#00FF9D] hover:text-[#02070C]',
-                    barCls: 'bg-gradient-to-r from-[#00FF9D] via-[#7CFFCB] to-[#00FF9D]',
+                    btnCls: 'bg-[#00FF9D]/18 border border-[#00FF9D]/70 text-[#F5F8FC] hover:bg-[#00FF9D] hover:text-[#020408]',
+                    barCls: 'bg-gradient-to-r from-[#00FF9D] via-[#00F0FF] to-[#00FF9D]',
                     Icon: Terminal,
                     glitch: false,
                   }
@@ -429,11 +431,11 @@ export default function App() {
                     title: 'COMMAND BRIEFING',
                     ackLabel: 'ACKNOWLEDGE',
                     accent: '#00F0FF',
-                    textCls: 'text-[#00F0FF]',
-                    borderCls: 'border-[#00F0FF]/80 shadow-[0_20px_60px_rgba(0,240,255,0.34)]',
+                    textCls: 'text-[#35D9FF]',
+                    borderCls: 'border-[#00F0FF]/80 shadow-[0_0_28px_rgba(0,240,255,0.28)]',
                     headerBg: 'bg-[#00F0FF]/10 border-b border-[#00F0FF]/30',
-                    iconWrap: 'bg-[#00F0FF]/18 border-[#00F0FF]/60 text-[#00F0FF]',
-                    btnCls: 'bg-[#00F0FF]/18 border border-[#00F0FF]/70 text-[#E0FCFF] hover:bg-[#00F0FF] hover:text-[#02070C]',
+                    iconWrap: 'bg-[#00F0FF]/18 border-[#00F0FF]/60 text-[#35D9FF]',
+                    btnCls: 'bg-[#00F0FF]/18 border border-[#00F0FF]/70 text-[#F5F8FC] hover:bg-[#00F0FF] hover:text-[#020408]',
                     barCls: 'bg-gradient-to-r from-[#00F0FF] via-[#00FF9D] to-[#00F0FF]',
                     Icon: Radio,
                     glitch: false,
@@ -451,7 +453,7 @@ export default function App() {
             aria-live="assertive"
             className="fixed top-4 left-1/2 -translate-x-1/2 z-[65] w-[min(94vw,42rem)] modal-pop-in"
           >
-            <div className={`relative chrono-glass rounded-2xl overflow-hidden border backdrop-blur-2xl ${theme.borderCls}`}>
+            <div className={`relative chrono-glass rounded-2xl overflow-hidden border  ${theme.borderCls}`}>
               {/* Precision Corner Reticles */}
               <span className="pointer-events-none absolute top-1.5 left-1.5 w-2.5 h-2.5 border-t-2 border-l-2" style={{ borderColor: theme.accent }} />
               <span className="pointer-events-none absolute top-1.5 right-1.5 w-2.5 h-2.5 border-t-2 border-r-2" style={{ borderColor: theme.accent }} />
@@ -467,24 +469,24 @@ export default function App() {
                     {theme.title}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 font-mono text-[10px] text-[#B8C7DC] shrink-0">
+                <div className="flex items-center gap-2.5 font-mono text-[10px] text-[#35D9FF] shrink-0">
                   <span className="hidden sm:inline uppercase tracking-wider">{adminBroadcast.scopeLabel}</span>
                   {sentTime && <span className="tabular-nums opacity-80">{sentTime}</span>}
                 </div>
               </div>
 
               {/* Message Body */}
-              <div className="px-5 py-4 bg-[#03060D]/92 flex items-start gap-4">
+              <div className="px-5 py-4 bg-[#020408]/90 backdrop-blur-md flex items-start gap-4">
                 <div className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${theme.iconWrap}`}>
                   <Icon className="w-5 h-5" />
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-1.5">
-                  <p className={`text-base sm:text-[17px] font-semibold text-[#FFFFFF] leading-snug break-words ${theme.glitch ? 'echo-glitch-text' : ''}`}>
+                  <p className={`text-base sm:text-[17px] font-semibold text-[#F5F8FC] leading-snug break-words ${theme.glitch ? 'echo-glitch-text' : ''}`}>
                     {adminBroadcast.message}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-[#8FA4BE]">
-                    <span>ORIGIN: <strong className="text-[#DCE6F4]">{adminBroadcast.sender}</strong></span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-[#B8C4D4]">
+                    <span>ORIGIN: <strong className="text-[#F5F8FC]">{adminBroadcast.sender}</strong></span>
                     <span className="sm:hidden">· {adminBroadcast.scopeLabel}</span>
                   </div>
                 </div>
@@ -502,7 +504,7 @@ export default function App() {
                     type="button"
                     onClick={() => setAdminBroadcast(null)}
                     aria-label="Dismiss announcement"
-                    className="p-2 rounded-xl text-[#8FA4BE] hover:text-white hover:bg-white/[0.08] transition-colors"
+                    className="p-2 rounded-xl text-[#B8C4D4] hover:text-white hover:bg-white/[0.08] transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>

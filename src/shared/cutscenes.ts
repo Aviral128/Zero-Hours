@@ -621,7 +621,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
     chapterNumber: 1,
     title: 'SIMULATION RING UNLOCKED',
     subtitle: 'MOCK ARENA — FINAL CHAMBER APPROACH',
-    durationSec: 7.5,
+    durationSec: 8,
     audioMood: 'ZERO_HOUR',
     beats: [
       {
@@ -633,7 +633,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
       },
       {
         atSec: 4,
-        durationSec: 3.5,
+        durationSec: 4,
         speaker: 'TITLE',
         text: 'FINAL MOCK CHAMBER — RING PROTOCOL READY',
         subtext: '5 STATIONS REMAINING · FINISH STRONG',

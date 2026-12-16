@@ -1,5 +1,5 @@
 import { eq, asc, desc, and, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import { db } from '../db/index.ts';
+import { db, withDbRetry } from '../db/index.ts';
 import {
   auditLogs,
   batches,
@@ -46,121 +46,126 @@ export async function ensureChallengesSeeded(): Promise<void> {
   if (!challengesSeededPromise) {
     challengesSeededPromise = (async () => {
       try {
-        // Check which challenges currently have admin-created CUSTOM overrides so we never overwrite them on boot
-        const existingCustomVariants = await db
-          .select({
-            challengeId: challengeVariants.challengeId,
-            interactiveConfig: challengeVariants.interactiveConfig,
-            validationRule: challengeVariants.validationRule,
-          })
-          .from(challengeVariants)
-          .where(eq(challengeVariants.variantKey, 'CUSTOM'));
-        const customIdSet = new Set(existingCustomVariants.map((v) => v.challengeId));
+        await withDbRetry(
+          async () => {
+            // Check which challenges currently have admin-created CUSTOM overrides so we never overwrite them on boot
+            const existingCustomVariants = await db
+              .select({
+                challengeId: challengeVariants.challengeId,
+                interactiveConfig: challengeVariants.interactiveConfig,
+                validationRule: challengeVariants.validationRule,
+              })
+              .from(challengeVariants)
+              .where(eq(challengeVariants.variantKey, 'CUSTOM'));
+            const customIdSet = new Set(existingCustomVariants.map((v) => v.challengeId));
 
-        const defaultChallengeRows = DEFAULT_SERVER_CHALLENGES.map((c) => {
-          const pub = toPublicChallenge(c);
-          return {
-            id: pub.id,
-            chapterNumber: pub.chapterNumber,
-            obstacleNumber: pub.obstacleNumber,
-            orderIndex: pub.orderIndex,
-            category: pub.category,
-            title: pub.title,
-            difficulty: pub.difficulty,
-            estimatedSeconds: pub.estimatedSeconds,
-            instructions: pub.instructions,
-            evidenceAssets: pub.evidenceAssets,
-            interactiveConfig: pub.interactiveConfig,
-            accessibilityConfig: pub.accessibilityConfig,
-          };
-        });
-
-        // Insert missing challenges without touching custom-overridden rows
-        await db.insert(challenges).values(defaultChallengeRows).onConflictDoNothing();
-
-        // Update non-custom challenges so built-in catalog updates stay fresh
-        const nonCustomRows = defaultChallengeRows.filter((r) => !customIdSet.has(r.id));
-        if (nonCustomRows.length > 0) {
-          await db
-            .insert(challenges)
-            .values(nonCustomRows)
-            .onConflictDoUpdate({
-              target: challenges.id,
-              set: {
-                chapterNumber: sql`excluded.chapter_number`,
-                obstacleNumber: sql`excluded.obstacle_number`,
-                orderIndex: sql`excluded.order_index`,
-                category: sql`excluded.category`,
-                title: sql`excluded.title`,
-                difficulty: sql`excluded.difficulty`,
-                estimatedSeconds: sql`excluded.estimated_seconds`,
-                instructions: sql`excluded.instructions`,
-                evidenceAssets: sql`excluded.evidence_assets`,
-                interactiveConfig: sql`excluded.interactive_config`,
-                accessibilityConfig: sql`excluded.accessibility_config`,
-              },
+            const defaultChallengeRows = DEFAULT_SERVER_CHALLENGES.map((c) => {
+              const pub = toPublicChallenge(c);
+              return {
+                id: pub.id,
+                chapterNumber: pub.chapterNumber,
+                obstacleNumber: pub.obstacleNumber,
+                orderIndex: pub.orderIndex,
+                category: pub.category,
+                title: pub.title,
+                difficulty: pub.difficulty,
+                estimatedSeconds: pub.estimatedSeconds,
+                instructions: pub.instructions,
+                evidenceAssets: pub.evidenceAssets,
+                interactiveConfig: pub.interactiveConfig,
+                accessibilityConfig: pub.accessibilityConfig,
+              };
             });
-        }
 
-        const variantRows = DEFAULT_SERVER_CHALLENGES.map((c) => {
-          const pub = toPublicChallenge(c);
-          return {
-            challengeId: pub.id,
-            variantKey: 'DEFAULT',
-            interactiveConfig: pub.interactiveConfig,
-            validationRule: c.validationRule,
-            isDefault: true,
-          };
-        });
+            // Insert missing challenges without touching custom-overridden rows
+            await db.insert(challenges).values(defaultChallengeRows).onConflictDoNothing();
 
-        await db
-          .insert(challengeVariants)
-          .values(variantRows)
-          .onConflictDoUpdate({
-            target: [challengeVariants.challengeId, challengeVariants.variantKey],
-            set: {
-              interactiveConfig: sql`excluded.interactive_config`,
-              validationRule: sql`excluded.validation_rule`,
-              isDefault: sql`excluded.is_default`,
-            },
-          });
+            // Update non-custom challenges so built-in catalog updates stay fresh
+            const nonCustomRows = defaultChallengeRows.filter((r) => !customIdSet.has(r.id));
+            if (nonCustomRows.length > 0) {
+              await db
+                .insert(challenges)
+                .values(nonCustomRows)
+                .onConflictDoUpdate({
+                  target: challenges.id,
+                  set: {
+                    chapterNumber: sql`excluded.chapter_number`,
+                    obstacleNumber: sql`excluded.obstacle_number`,
+                    orderIndex: sql`excluded.order_index`,
+                    category: sql`excluded.category`,
+                    title: sql`excluded.title`,
+                    difficulty: sql`excluded.difficulty`,
+                    estimatedSeconds: sql`excluded.estimated_seconds`,
+                    instructions: sql`excluded.instructions`,
+                    evidenceAssets: sql`excluded.evidence_assets`,
+                    interactiveConfig: sql`excluded.interactive_config`,
+                    accessibilityConfig: sql`excluded.accessibility_config`,
+                  },
+                });
+            }
 
-        // Hydrate any persisted CUSTOM question overrides back into live memory
-        if (existingCustomVariants.length > 0) {
-          const customChallengeRows = await db
-            .select()
-            .from(challenges)
-            .where(inArray(challenges.id, Array.from(customIdSet)));
-          const rowById = new Map(customChallengeRows.map((r) => [r.id, r]));
+            const variantRows = DEFAULT_SERVER_CHALLENGES.map((c) => {
+              const pub = toPublicChallenge(c);
+              return {
+                challengeId: pub.id,
+                variantKey: 'DEFAULT',
+                interactiveConfig: pub.interactiveConfig,
+                validationRule: c.validationRule,
+                isDefault: true,
+              };
+            });
 
-          for (const variant of existingCustomVariants) {
-            const dbRow = rowById.get(variant.challengeId);
-            const baseDef = DEFAULT_CHALLENGE_BY_ID[variant.challengeId];
-            if (!dbRow || !baseDef) continue;
+            await db
+              .insert(challengeVariants)
+              .values(variantRows)
+              .onConflictDoUpdate({
+                target: [challengeVariants.challengeId, challengeVariants.variantKey],
+                set: {
+                  interactiveConfig: sql`excluded.interactive_config`,
+                  validationRule: sql`excluded.validation_rule`,
+                  isDefault: sql`excluded.is_default`,
+                },
+              });
 
-            const merged: ServerChallengeDef = {
-              ...baseDef,
-              category: dbRow.category as ChallengeCategory,
-              title: dbRow.title,
-              difficulty: dbRow.difficulty as DifficultyLevel,
-              estimatedSeconds: dbRow.estimatedSeconds,
-              instructions: dbRow.instructions,
-              evidenceAssets: Array.isArray(dbRow.evidenceAssets)
-                ? (dbRow.evidenceAssets as EvidenceAsset[])
-                : baseDef.evidenceAssets,
-              interactiveConfig:
-                variant.interactiveConfig && typeof variant.interactiveConfig === 'object'
-                  ? (variant.interactiveConfig as Record<string, unknown>)
-                  : (dbRow.interactiveConfig as Record<string, unknown>),
-              accessibilityConfig:
-                dbRow.accessibilityConfig && typeof dbRow.accessibilityConfig === 'object'
-                  ? (dbRow.accessibilityConfig as ServerChallengeDef['accessibilityConfig'])
-                  : baseDef.accessibilityConfig,
-              validationRule: variant.validationRule as ValidationRule,
-            };
-            applyChallengeOverride(merged);
-          }
-        }
+            // Hydrate any persisted CUSTOM question overrides back into live memory
+            if (existingCustomVariants.length > 0) {
+              const customChallengeRows = await db
+                .select()
+                .from(challenges)
+                .where(inArray(challenges.id, Array.from(customIdSet)));
+              const rowById = new Map(customChallengeRows.map((r) => [r.id, r]));
+
+              for (const variant of existingCustomVariants) {
+                const dbRow = rowById.get(variant.challengeId);
+                const baseDef = DEFAULT_CHALLENGE_BY_ID[variant.challengeId];
+                if (!dbRow || !baseDef) continue;
+
+                const merged: ServerChallengeDef = {
+                  ...baseDef,
+                  category: dbRow.category as ChallengeCategory,
+                  title: dbRow.title,
+                  difficulty: dbRow.difficulty as DifficultyLevel,
+                  estimatedSeconds: dbRow.estimatedSeconds,
+                  instructions: dbRow.instructions,
+                  evidenceAssets: Array.isArray(dbRow.evidenceAssets)
+                    ? (dbRow.evidenceAssets as EvidenceAsset[])
+                    : baseDef.evidenceAssets,
+                  interactiveConfig:
+                    variant.interactiveConfig && typeof variant.interactiveConfig === 'object'
+                      ? (variant.interactiveConfig as Record<string, unknown>)
+                      : (dbRow.interactiveConfig as Record<string, unknown>),
+                  accessibilityConfig:
+                    dbRow.accessibilityConfig && typeof dbRow.accessibilityConfig === 'object'
+                      ? (dbRow.accessibilityConfig as ServerChallengeDef['accessibilityConfig'])
+                      : baseDef.accessibilityConfig,
+                  validationRule: variant.validationRule as ValidationRule,
+                };
+                applyChallengeOverride(merged);
+              }
+            }
+          },
+          { maxAttempts: 4, initialDelayMs: 300, maxDelayMs: 2000 },
+        );
       } catch (err) {
         challengesSeededPromise = null;
         throw err;
@@ -187,50 +192,54 @@ export function serializeBatch(batch: typeof batches.$inferSelect): BatchSnapsho
 }
 
 export async function getOrCreateProgress(studentId: number, batchId: number) {
-  const existing = await db
-    .select()
-    .from(playerProgress)
-    .where(eq(playerProgress.studentId, studentId))
-    .limit(1);
+  return withDbRetry(async () => {
+    const existing = await db
+      .select()
+      .from(playerProgress)
+      .where(eq(playerProgress.studentId, studentId))
+      .limit(1);
 
-  if (existing.length) return existing[0];
+    if (existing.length) return existing[0];
 
-  const inserted = await db
-    .insert(playerProgress)
-    .values({
-      studentId,
-      batchId,
-      currentChapter: 1,
-      currentObstacle: 1,
-      currentSector: 'SECTOR_1_ENGINEERING',
-      posX: 170,
-      posY: 310,
-      discoveredRooms: ['engineering_entrance'],
-      repairedMachinery: [],
-      unlockedPathways: [],
-    })
-    .onConflictDoNothing()
-    .returning();
+    const inserted = await db
+      .insert(playerProgress)
+      .values({
+        studentId,
+        batchId,
+        currentChapter: 1,
+        currentObstacle: 1,
+        currentSector: 'SECTOR_1_ENGINEERING',
+        posX: 170,
+        posY: 310,
+        discoveredRooms: ['engineering_entrance'],
+        repairedMachinery: [],
+        unlockedPathways: [],
+      })
+      .onConflictDoNothing()
+      .returning();
 
-  if (inserted.length) return inserted[0];
-  const refetched = await db
-    .select()
-    .from(playerProgress)
-    .where(eq(playerProgress.studentId, studentId))
-    .limit(1);
-  return refetched[0];
+    if (inserted.length) return inserted[0];
+    const refetched = await db
+      .select()
+      .from(playerProgress)
+      .where(eq(playerProgress.studentId, studentId))
+      .limit(1);
+    return refetched[0];
+  });
 }
 
 export async function buildProgressSnapshot(studentId: number, batchId: number): Promise<StudentProgressSnapshot> {
   const prog = await getOrCreateProgress(studentId, batchId);
 
-  const [cRows, oRows, chRows, csRows, evRows] = await Promise.all([
-    db.select().from(challengeCompletions).where(eq(challengeCompletions.studentId, studentId)),
-    db.select().from(obstacleCompletions).where(eq(obstacleCompletions.studentId, studentId)),
-    db.select().from(chapterCompletions).where(eq(chapterCompletions.studentId, studentId)),
-    db.select().from(cutsceneCheckpoints).where(eq(cutsceneCheckpoints.studentId, studentId)),
-    db.select().from(evidenceInventory).where(eq(evidenceInventory.studentId, studentId)).orderBy(asc(evidenceInventory.collectedAt)),
-  ]);
+  const [cRows, oRows, chRows, csRows, evRows] = await withDbRetry(() =>
+    Promise.all([
+      db.select().from(challengeCompletions).where(eq(challengeCompletions.studentId, studentId)),
+      db.select().from(obstacleCompletions).where(eq(obstacleCompletions.studentId, studentId)),
+      db.select().from(chapterCompletions).where(eq(chapterCompletions.studentId, studentId)),
+      db.select().from(cutsceneCheckpoints).where(eq(cutsceneCheckpoints.studentId, studentId)),
+      db.select().from(evidenceInventory).where(eq(evidenceInventory.studentId, studentId)).orderBy(asc(evidenceInventory.collectedAt)),
+    ]),
+  );
 
   const completedCutscenes = csRows.filter((r) => r.status === 'COMPLETED').map((r) => r.cutsceneId);
   const startedCutscene = csRows.find((r) => r.status === 'STARTED') || null;
@@ -339,14 +348,16 @@ export async function startStudentStopwatch(
 ): Promise<void> {
   const prog = await getOrCreateProgress(studentId, batchId);
   if (prog.completedGameAt || prog.activeTimerStartedAt) return;
-  await db
-    .update(playerProgress)
-    .set({
-      startedPlayingAt: prog.startedPlayingAt || now,
-      activeTimerStartedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(playerProgress.studentId, studentId));
+  await withDbRetry(() =>
+    db
+      .update(playerProgress)
+      .set({
+        startedPlayingAt: prog.startedPlayingAt || now,
+        activeTimerStartedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, studentId)),
+  );
 }
 
 /**
@@ -357,11 +368,13 @@ export async function pauseStudentStopwatch(
   studentId: number,
   now: Date = new Date()
 ): Promise<number> {
-  const rows = await db
-    .select()
-    .from(playerProgress)
-    .where(eq(playerProgress.studentId, studentId))
-    .limit(1);
+  const rows = await withDbRetry(() =>
+    db
+      .select()
+      .from(playerProgress)
+      .where(eq(playerProgress.studentId, studentId))
+      .limit(1),
+  );
   if (!rows.length) return 0;
   const prog = rows[0];
   const base = Math.max(0, prog.accumulatedElapsedMs ?? 0);
@@ -372,14 +385,16 @@ export async function pauseStudentStopwatch(
     : Math.max(0, now.getTime() - prog.activeTimerStartedAt.getTime());
   const nextAccumulated = base + delta;
 
-  await db
-    .update(playerProgress)
-    .set({
-      accumulatedElapsedMs: nextAccumulated,
-      activeTimerStartedAt: null,
-      updatedAt: now,
-    })
-    .where(eq(playerProgress.studentId, studentId));
+  await withDbRetry(() =>
+    db
+      .update(playerProgress)
+      .set({
+        accumulatedElapsedMs: nextAccumulated,
+        activeTimerStartedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(playerProgress.studentId, studentId)),
+  );
 
   return nextAccumulated;
 }
@@ -722,7 +737,7 @@ export function getTimerStatusLabel(
 export function buildCsv(headers: string[], rows: Array<Array<string | number | boolean | null | undefined>>): string {
   const escapeCell = (val: string | number | boolean | null | undefined) => {
     let s = val === null || val === undefined ? '' : String(val);
-    if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) {
+    if ((/^[\s]*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s)) && !/^-?\d+(\.\d+)?$/.test(s.trim())) {
       s = `'${s}`;
     }
     if (/[",\n\r]/.test(s)) {

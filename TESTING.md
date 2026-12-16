@@ -1,17 +1,19 @@
 # TESTING.md — Automated Verification & Load Testing
 
 ## Test Suites
-1. **Unit & Validator Tests (`tests/unit/validators.test.ts`)**:
-   - Verifies all 60 challenge validators (Q01–Q60).
-   - Verifies alternate valid solutions (e.g., Q10/Q23/Q46/Q55 alternate orthogonal maze paths, Q21 XOR ON/OFF & OFF/ON, Q47 balanced scale both orientations, Q53 permission matrix both valid states, Q34/Q41/Q52 whitespace-tolerant Python repairs).
-   - Verifies invalid submission rejection with neutral feedback.
-   - Verifies ranking & qualification tie-breaking and shortage detection.
-2. **Load Testing (`tests/load/k6-competition.js`)**:
-   - k6 script simulating 250 concurrent operators through login, waiting room, batch start spike, SSE stream connection, puzzle submissions, and reconnection recovery.
-3. **E2E Verification (`tests/e2e/full-playthrough.spec.ts`)**:
-   - Playwright specification template for automated five-chapter playthrough in test-only environments.
+1. **Unit, Puzzle & Security Tests (`npx vitest run`)**:
+   - `tests/unit/validators.test.ts` — Verifies all 100 official challenge validators (`Q01`–`Q100`), alternate solutions, neutral rejection, and ranking tie-breakers.
+   - `src/server/puzzles/__tests__/questionSets.test.ts` — Verifies all 5 deterministic question sets (500 questions), answer-key isolation, PDF export, and admin hierarchy protection.
+   - `tests/unit/publishAuditHardening.test.ts` — Verifies production secret checks, CSV formula-injection neutralization, RFC-4180 CSV parsing, SSE per-student connection capping, and student settings toggles.
+   - Additional suites across `tests/` and `src/**/__tests__/` covering Mock Arena isolation, cutscene guards, shuffle determinism, proctor telemetry, voice pronunciation, and UI helpers.
+2. **Load & Concurrency Suites (require a running local server + PostgreSQL)**:
+   - `scripts/ultimate-600-user-test.ts` — 600-user simultaneous login, SSE stream, batch start, broadcast, gameplay, and security pen-test suite.
+   - `tests/load/e2e-500-full-game.ts` & `tests/load/ramp-50-to-400.ts` — Multi-hundred virtual user ramp and full-game stress runners.
+   - `tests/load/k6-competition.js` — k6 load script template for 250+ concurrent operators.
 
-## Running Tests
+## Running Automated Tests
 ```bash
+npm run lint
+npm run build
 npx vitest run
 ```

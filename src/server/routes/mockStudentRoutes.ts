@@ -62,6 +62,7 @@ import {
 } from '../../shared/types.ts';
 import { realtimeHub } from '../realtime.ts';
 import { checkMockCutsceneEligibility } from '../cutsceneGuards.ts';
+import { WORLD_MAPS } from '../../shared/worldMaps.ts';
 
 export const mockStudentRouter = Router();
 
@@ -108,17 +109,25 @@ async function withMockChallengeLock<T>(studentId: number, fn: () => Promise<T>)
   }
 }
 
+const MOCK_SESSION_COOKIE_OPTS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none',
+  partitioned: true,
+  path: '/',
+} as const;
+
+const VALID_MOCK_ROOM_IDS = new Set<string>(
+  WORLD_MAPS.MOCK_TRAINING_SECTOR.rooms.map((r) => r.id)
+);
+
 function setMockSessionCookie(
   res: Parameters<typeof mockStudentRouter.post>[1] extends (req: never, res: infer R, ...args: never[]) => unknown ? R : never,
   rawToken: string
 ) {
   res.cookie('cs_mock_session', rawToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    partitioned: true,
+    ...MOCK_SESSION_COOKIE_OPTS,
     maxAge: 1000 * 60 * 60 * 8,
-    path: '/',
   } as Record<string, unknown>);
 }
 
@@ -229,7 +238,7 @@ async function resolveMockChallengeCompletion(params: {
         .values({
           studentId,
           cutsceneId: 'MCS02',
-          requiredDurationSec: CUTSCENES.MCS02.durationSec,
+          requiredDurationSec: Math.ceil(Number(CUTSCENES.MCS02.durationSec) || 1),
           status: 'STARTED',
           startedAt: now,
         })
@@ -243,7 +252,7 @@ async function resolveMockChallengeCompletion(params: {
           .values({
             studentId,
             cutsceneId: midCs,
-            requiredDurationSec: CUTSCENES[midCs].durationSec,
+            requiredDurationSec: Math.ceil(Number(CUTSCENES[midCs].durationSec) || 1),
             status: 'STARTED',
             startedAt: now,
           })
@@ -252,7 +261,7 @@ async function resolveMockChallengeCompletion(params: {
     }
   });
 
-  const updatedProgress = await buildMockProgressSnapshot(studentId, batchId);
+  const updatedProgress = await withDbRetry(() => buildMockProgressSnapshot(studentId, batchId));
 
   realtimeHub.broadcastAdminEvent('mock:student_progress', {
     studentId,
@@ -417,11 +426,13 @@ mockStudentRouter.post('/login', async (req, res) => {
     }
 
     const progressSnapshot = await buildMockProgressSnapshot(student.id, batch.id);
-    const resultRows = await db
-      .select()
-      .from(mockResults)
-      .where(eq(mockResults.studentId, student.id))
-      .limit(1);
+    const resultRows = await withDbRetry(() =>
+      db
+        .select()
+        .from(mockResults)
+        .where(eq(mockResults.studentId, student.id))
+        .limit(1)
+    );
 
     realtimeHub.broadcastAdminEvent('mock:student_connected', {
       studentId: student.id,
@@ -490,7 +501,9 @@ mockStudentRouter.get('/session', async (req, res) => {
     }
 
     const s = resolved.mockSession;
-    const batchRows = await db.select().from(mockBatches).where(eq(mockBatches.id, s.batchId)).limit(1);
+    const batchRows = await withDbRetry(() =>
+      db.select().from(mockBatches).where(eq(mockBatches.id, s.batchId)).limit(1)
+    );
     if (!batchRows.length) {
       return res.status(404).json({ error: 'Mock batch record not found.' });
     }
@@ -500,7 +513,7 @@ mockStudentRouter.get('/session', async (req, res) => {
     let sessionStatus = s.sessionStatus;
     if (batch.status === 'RUNNING' && sessionStatus === 'WAITING') {
       sessionStatus = 'ACTIVE';
-      await db.update(mockSessions).set({ status: 'ACTIVE' }).where(eq(mockSessions.id, s.sessionId));
+      await withDbRetry(() => db.update(mockSessions).set({ status: 'ACTIVE' }).where(eq(mockSessions.id, s.sessionId)));
     }
 
     if (batch.status === 'RUNNING' && sessionStatus !== 'COMPLETED') {
@@ -509,16 +522,18 @@ mockStudentRouter.get('/session', async (req, res) => {
 
     if (sessionStatus !== 'COMPLETED' && batch.status === 'CLOSED') {
       sessionStatus = 'EXPIRED';
-      await db.update(mockSessions).set({ status: 'EXPIRED' }).where(eq(mockSessions.id, s.sessionId));
+      await withDbRetry(() => db.update(mockSessions).set({ status: 'EXPIRED' }).where(eq(mockSessions.id, s.sessionId)));
       await pauseMockStopwatch(s.studentId, now);
     }
 
     const progress = await buildMockProgressSnapshot(s.studentId, s.batchId);
-    const resultRows = await db
-      .select()
-      .from(mockResults)
-      .where(eq(mockResults.studentId, s.studentId))
-      .limit(1);
+    const resultRows = await withDbRetry(() =>
+      db
+        .select()
+        .from(mockResults)
+        .where(eq(mockResults.studentId, s.studentId))
+        .limit(1)
+    );
 
     return res.json({
       authenticated: true,
@@ -564,9 +579,12 @@ mockStudentRouter.post('/logout', requireMockStudent, async (req: MockStudentAut
       .update(mockSessions)
       .set({ status: 'REVOKED', connected: false })
       .where(eq(mockSessions.id, s.sessionId));
-    res.clearCookie('cs_mock_session', { path: '/' });
+    res.clearCookie('cs_mock_session', MOCK_SESSION_COOKIE_OPTS as Record<string, unknown>);
     return res.json({ ok: true });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock logout error:', err);
     return res.status(500).json({ error: 'Mock logout failed.' });
   }
@@ -604,10 +622,12 @@ mockStudentRouter.get('/challenges/:id', requireMockStudent, async (req: MockStu
       return res.status(403).json({ error: 'Previous training bulkhead is still sealed.' });
     }
 
-    const priorAttempts = await db
-      .select({ id: mockAttempts.id, isCorrect: mockAttempts.isCorrect })
-      .from(mockAttempts)
-      .where(and(eq(mockAttempts.studentId, s.studentId), eq(mockAttempts.challengeId, def.id)));
+    const priorAttempts = await withDbRetry(() =>
+      db
+        .select({ id: mockAttempts.id, isCorrect: mockAttempts.isCorrect })
+        .from(mockAttempts)
+        .where(and(eq(mockAttempts.studentId, s.studentId), eq(mockAttempts.challengeId, def.id)))
+    );
 
     return res.json({
       challenge: toPublicChallenge(def),
@@ -617,6 +637,9 @@ mockStudentRouter.get('/challenges/:id', requireMockStudent, async (req: MockStu
       maxAttempts: getChallengeMaxAttempts(def),
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock get challenge error:', err);
     return res.status(500).json({ error: 'Failed to load mock station.' });
   }
@@ -765,6 +788,9 @@ mockStudentRouter.post('/challenges/:id/submit', requireMockStudent, async (req:
       });
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry your submission.' });
+    }
     console.error('Mock submit error:', err);
     return res.status(500).json({ error: 'Mock submission processing error.' });
   }
@@ -844,6 +870,9 @@ mockStudentRouter.post('/challenges/:id/bypass', requireMockStudent, async (req:
       });
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock bypass error:', err);
     return res.status(500).json({ error: 'Could not mark mock station incorrect.' });
   }
@@ -856,19 +885,25 @@ mockStudentRouter.post('/checkpoint', requireMockStudent, async (req: MockStuden
     const rawPosY = Number(req.body?.posY);
     const posX = Number.isFinite(rawPosX) ? Math.max(60, Math.min(1540, Math.round(rawPosX))) : 170;
     const posY = Number.isFinite(rawPosY) ? Math.max(60, Math.min(900, Math.round(rawPosY))) : 310;
-    const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId.slice(0, 64) : null;
+    const rawRoomId = typeof req.body?.roomId === 'string' ? req.body.roomId.trim().slice(0, 64) : null;
+    const roomId = rawRoomId && VALID_MOCK_ROOM_IDS.has(rawRoomId) ? rawRoomId : null;
 
     const prog = await getOrCreateMockProgress(s.studentId, s.batchId);
     const rooms = Array.isArray(prog.discoveredRooms) ? [...(prog.discoveredRooms as string[])] : [];
-    if (roomId && !rooms.includes(roomId)) rooms.push(roomId);
+    if (roomId && !rooms.includes(roomId) && rooms.length < 20) rooms.push(roomId);
 
-    await db
-      .update(mockPlayerProgress)
-      .set({ posX, posY, discoveredRooms: rooms, updatedAt: new Date() })
-      .where(eq(mockPlayerProgress.studentId, s.studentId));
+    await withDbRetry(() =>
+      db
+        .update(mockPlayerProgress)
+        .set({ posX, posY, discoveredRooms: rooms, updatedAt: new Date() })
+        .where(eq(mockPlayerProgress.studentId, s.studentId))
+    );
 
     return res.json({ ok: true, discoveredRooms: rooms });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting.' });
+    }
     console.error('Mock checkpoint error:', err);
     return res.status(500).json({ error: 'Failed to save mock position.' });
   }
@@ -999,6 +1034,9 @@ mockStudentRouter.post('/gate-minigame/complete', requireMockStudent, async (req
       progress: updated,
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock gate minigame complete error:', err);
     return res.status(500).json({ error: 'Could not record mock gate breach.' });
   }
@@ -1036,7 +1074,7 @@ mockStudentRouter.post('/cutscene/start', requireMockStudent, async (req: MockSt
       .values({
         studentId: s.studentId,
         cutsceneId,
-        requiredDurationSec: def.durationSec,
+        requiredDurationSec: Math.ceil(Number(def.durationSec) || 1),
         status: 'STARTED',
         startedAt: now,
       })
@@ -1060,6 +1098,9 @@ mockStudentRouter.post('/cutscene/start', requireMockStudent, async (req: MockSt
       status: rows[0].status,
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock cutscene start error:', err);
     return res.status(500).json({ error: 'Could not start mock cutscene.' });
   }
@@ -1145,6 +1186,9 @@ mockStudentRouter.post('/cutscene/complete', requireMockStudent, async (req: Moc
     const progress = await buildMockProgressSnapshot(s.studentId, s.batchId);
     return res.json({ ok: true, progress, completionRecord });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock cutscene complete error:', err);
     return res.status(500).json({ error: 'Failed to complete mock cutscene.' });
   }
@@ -1271,6 +1315,9 @@ mockStudentRouter.post('/proctor/violation', requireMockStudent, async (req: Moc
       progress: updatedProgress,
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Mock proctor violation error:', err);
     return res.status(500).json({ error: 'Failed to record mock proctor alert.' });
   }

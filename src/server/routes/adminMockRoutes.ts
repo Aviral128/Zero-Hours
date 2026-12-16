@@ -57,6 +57,7 @@ import {
   type GameMode,
 } from '../../shared/types.ts';
 import { WORLD_MAPS } from '../../shared/worldMaps.ts';
+import { parseCsvRows } from '../puzzles/questionImporter.ts';
 
 export const adminMockRouter = Router();
 
@@ -725,53 +726,65 @@ adminMockRouter.post('/mock/students/import', async (req: AdminAuthRequest, res)
       return res.status(400).json({ error: 'Create at least one mock batch before importing.' });
     }
 
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (!lines.length) {
+    const csvRows = parseCsvRows(csvText).filter((cols) => cols.some((c) => c.trim().length > 0));
+    if (!csvRows.length) {
       return res.status(400).json({ error: 'No rows found in CSV.' });
     }
 
-    const startIdx = lines[0].toLowerCase().includes('mock') || lines[0].toLowerCase().includes('name') ? 1 : 0;
+    const headerFirst = (csvRows[0][0] || '').toLowerCase();
+    const headerSecond = (csvRows[0][1] || '').toLowerCase();
+    const startIdx = headerFirst.includes('mock') || headerSecond.includes('name') ? 1 : 0;
     let imported = 0;
     let skipped = 0;
 
-    for (let i = startIdx; i < lines.length; i++) {
-      const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-      const mockId = (cols[0] || '').toUpperCase();
-      const fullName = cols[1] || '';
-      const className = cols[2] || '10';
-      const section = (cols[3] || 'MOCK').toUpperCase();
-      const batchCode = (cols[4] || '').toUpperCase();
-      const customCode = (cols[5] || '').toUpperCase();
+    await db.transaction(async (tx) => {
+      for (let i = startIdx; i < csvRows.length; i++) {
+        const cols = csvRows[i].map((c) => c.trim());
+        const mockId = (cols[0] || '').toUpperCase();
+        const fullName = cols[1] || '';
+        const className = cols[2] || '10';
+        const section = (cols[3] || 'MOCK').toUpperCase();
+        const batchCode = (cols[4] || '').toUpperCase();
+        const customCode = (cols[5] || '').trim();
 
-      if (!mockId || !fullName) {
-        skipped += 1;
-        continue;
+        if (!mockId || !fullName) {
+          skipped += 1;
+          continue;
+        }
+
+        let rawCode: string;
+        if (customCode) {
+          const checked = sanitizeCustomAccessCode(customCode);
+          if (!checked.ok) {
+            skipped += 1;
+            continue;
+          }
+          rawCode = checked.code;
+        } else {
+          rawCode = generateReadableAccessCode();
+        }
+
+        const targetBatchId = (batchCode && batchByCode.get(batchCode)) || defaultBatchId;
+
+        const inserted = await tx
+          .insert(mockStudents)
+          .values({
+            mockId,
+            fullName,
+            className,
+            section,
+            batchId: targetBatchId,
+            accessCodeHash: hashAccessCode(rawCode),
+            accessCodeEnc: encryptAccessCode(rawCode),
+            isActive: true,
+          })
+          .onConflictDoNothing()
+          .returning({ id: mockStudents.id });
+
+        if (inserted.length) imported += 1;
+        else skipped += 1;
       }
-
-      const targetBatchId = (batchCode && batchByCode.get(batchCode)) || defaultBatchId;
-      const rawCode = customCode.length >= 4 ? customCode : generateReadableAccessCode();
-
-      const inserted = await db
-        .insert(mockStudents)
-        .values({
-          mockId,
-          fullName,
-          className,
-          section,
-          batchId: targetBatchId,
-          accessCodeHash: hashAccessCode(rawCode),
-          accessCodeEnc: encryptAccessCode(rawCode),
-          isActive: true,
-        })
-        .onConflictDoNothing()
-        .returning({ id: mockStudents.id });
-
-      if (inserted.length) imported += 1;
-      else skipped += 1;
-    }
+    });
 
     await logAudit({
       actorType: 'ADMIN',
@@ -1483,6 +1496,7 @@ adminMockRouter.get('/mock/students/export.csv', async (_req: AdminAuthRequest, 
       ['Mock Operator ID', 'Full Name', 'Class', 'Section', 'Mock Batch', 'Mock Access Code'],
       rows
     );
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-mock-credentials.csv"');
     return res.send(csv);

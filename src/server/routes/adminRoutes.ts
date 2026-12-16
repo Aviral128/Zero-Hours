@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { eq, desc, asc, and, ne, inArray, notInArray, gt, or } from 'drizzle-orm';
-import { db } from '../../db/index.ts';
+import { db, isTransientDbError, withDbRetry } from '../../db/index.ts';
 import {
   administrators,
   adminSessions,
@@ -8,7 +8,10 @@ import {
   batches,
   competitionResults,
   mockBatches,
+  mockChallengeCompletions,
   mockPlayerProgress,
+  mockResults,
+  mockSessions,
   mockStudents,
   playerProgress,
   sessions,
@@ -56,6 +59,8 @@ import {
   serializeBatch,
   startConnectedBatchStopwatches,
 } from '../competition.ts';
+import { buildLeaderboardResult, type RawLeaderboardCandidate } from '../leaderboard.ts';
+import { ensureMockSeeded, getActiveGameMode } from '../systemMode.ts';
 import { realtimeHub } from '../realtime.ts';
 import {
   generatePatternAccessCodes,
@@ -66,12 +71,18 @@ import {
 import { adminGodRouter } from './adminGodRoutes.ts';
 import { adminMockRouter } from './adminMockRoutes.ts';
 import { questionStudioRouter } from './questionStudioRoutes.ts';
+import { parseCsvRows } from '../puzzles/questionImporter.ts';
 import {
   DEFAULT_BATCH_DURATION_MINUTES,
   MAX_COMPETITION_BATCHES,
   MAX_TOTAL_STUDENTS,
+  MOCK_TOTAL_CHALLENGES,
   QUALIFIERS_PER_BATCH,
+  TOTAL_CHALLENGES,
   TOTAL_QUALIFIER_TARGET,
+  type LeaderboardBatchOption,
+  type LeaderboardEdition,
+  type LeaderboardSnapshot,
 } from '../../shared/types.ts';
 
 export const adminRouter = Router();
@@ -179,6 +190,9 @@ adminRouter.post('/login', async (req, res) => {
       },
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please try signing in again.' });
+    }
     console.error('Admin login error:', err);
     return res.status(500).json({ error: 'Administrator sign-in failed.' });
   }
@@ -199,6 +213,9 @@ adminRouter.post('/logout', async (req, res) => {
     }
     return res.json({ ok: true });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Admin logout error:', err);
     return res.status(500).json({ error: 'Logout failed.' });
   }
@@ -224,6 +241,9 @@ adminRouter.post('/heartbeat', async (req: AdminAuthRequest, res) => {
       serverNow: now.toISOString(),
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting.' });
+    }
     console.error('Admin heartbeat error:', err);
     return res.status(500).json({ error: 'Heartbeat failed.' });
   }
@@ -283,6 +303,9 @@ adminRouter.get('/overview', async (_req: AdminAuthRequest, res) => {
       },
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting.' });
+    }
     console.error('Admin overview error:', err);
     return res.status(500).json({ error: 'Failed to load competition overview.' });
   }
@@ -294,11 +317,13 @@ adminRouter.get('/events', (_req: AdminAuthRequest, res) => {
 
 adminRouter.get('/batches', async (_req: AdminAuthRequest, res) => {
   try {
-    const rows = await db.select().from(batches).orderBy(desc(batches.createdAt));
-    const [allStudents, allSessions] = await Promise.all([
-      db.select({ id: students.id, batchId: students.batchId }).from(students),
-      db.select().from(sessions),
-    ]);
+    const [rows, allStudents, allSessions] = await withDbRetry(() =>
+      Promise.all([
+        db.select().from(batches).orderBy(desc(batches.createdAt)),
+        db.select({ id: students.id, batchId: students.batchId }).from(students),
+        db.select().from(sessions),
+      ]),
+    );
 
     const counts = new Map<number, number>();
     for (const st of allStudents) {
@@ -325,6 +350,9 @@ adminRouter.get('/batches', async (_req: AdminAuthRequest, res) => {
       })),
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting.' });
+    }
     console.error('List batches error:', err);
     return res.status(500).json({ error: 'Failed to fetch batches.' });
   }
@@ -710,8 +738,14 @@ adminRouter.post('/students', async (req: AdminAuthRequest, res) => {
     if (!['9', '10', '11'].includes(className)) {
       return res.status(400).json({ error: 'Class must be 9, 10, or 11.' });
     }
-    if (batchId !== null && (!Number.isInteger(batchId) || batchId <= 0)) {
-      return res.status(400).json({ error: 'Invalid batch assignment.' });
+    if (batchId !== null) {
+      if (!Number.isInteger(batchId) || batchId <= 0) {
+        return res.status(400).json({ error: 'Invalid batch assignment.' });
+      }
+      const foundBatch = await db.select({ id: batches.id }).from(batches).where(eq(batches.id, batchId)).limit(1);
+      if (!foundBatch.length) {
+        return res.status(404).json({ error: 'Assigned batch not found.' });
+      }
     }
 
     const currentStudents = await db.select({ id: students.id }).from(students);
@@ -811,7 +845,13 @@ adminRouter.patch('/students/:id', async (req: AdminAuthRequest, res) => {
         updates.batchId = null;
       } else {
         const bId = Number(req.body.batchId);
-        if (!Number.isInteger(bId)) return res.status(400).json({ error: 'Invalid batch assignment.' });
+        if (!Number.isInteger(bId) || bId <= 0) {
+          return res.status(400).json({ error: 'Invalid batch assignment.' });
+        }
+        const foundBatch = await db.select({ id: batches.id }).from(batches).where(eq(batches.id, bId)).limit(1);
+        if (!foundBatch.length) {
+          return res.status(404).json({ error: 'Assigned batch not found.' });
+        }
         updates.batchId = bId;
       }
     }
@@ -1076,13 +1116,10 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
         parsed.push({ competitionId: cid, fullName: name, className: cls, section: sec, accessCode: validatedCode });
       }
     } else if (csvText.trim()) {
-      const lines = csvText
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-      for (let i = 0; i < lines.length; i++) {
-        const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-        if (i === 0 && cols[0].toLowerCase().includes('competition')) continue;
+      const csvRows = parseCsvRows(csvText).filter((cols) => cols.some((c) => c.trim().length > 0));
+      for (let i = 0; i < csvRows.length; i++) {
+        const cols = csvRows[i].map((c) => c.trim());
+        if (i === 0 && (cols[0] || '').toLowerCase().includes('competition')) continue;
         const [cid, name, cls = '10', sec = 'A', customCode] = cols;
         if (cid && name) {
           const cleanCls = cls.trim() || '10';
@@ -1132,44 +1169,52 @@ adminRouter.post('/students/import', async (req: AdminAuthRequest, res) => {
       accessCode: string;
     }> = [];
 
-    for (const row of parsed) {
+    const preparedRows = parsed.map((row) => {
       const plainCode = row.accessCode || generateReadableAccessCode();
-      const accessCodeHash = hashAccessCode(plainCode);
-      const accessCodeEnc = encryptAccessCode(plainCode);
+      return {
+        ...row,
+        plainCode,
+        accessCodeHash: hashAccessCode(plainCode),
+        accessCodeEnc: encryptAccessCode(plainCode),
+      };
+    });
 
-      await db
-        .insert(students)
-        .values({
-          competitionId: row.competitionId,
-          fullName: row.fullName,
-          className: row.className,
-          section: row.section,
-          batchId,
-          accessCodeHash,
-          accessCodeEnc,
-          isActive: true,
-        })
-        .onConflictDoUpdate({
-          target: students.competitionId,
-          set: {
+    await db.transaction(async (tx) => {
+      for (const row of preparedRows) {
+        await tx
+          .insert(students)
+          .values({
+            competitionId: row.competitionId,
             fullName: row.fullName,
             className: row.className,
             section: row.section,
             batchId,
-            accessCodeHash,
-            accessCodeEnc,
+            accessCodeHash: row.accessCodeHash,
+            accessCodeEnc: row.accessCodeEnc,
             isActive: true,
-          },
-        });
+          })
+          .onConflictDoUpdate({
+            target: students.competitionId,
+            set: {
+              fullName: row.fullName,
+              className: row.className,
+              section: row.section,
+              batchId,
+              accessCodeHash: row.accessCodeHash,
+              accessCodeEnc: row.accessCodeEnc,
+              isActive: true,
+            },
+          });
 
-      issuedCredentials.push({
-        competitionId: row.competitionId,
-        fullName: row.fullName,
-        className: row.className,
-        section: row.section,
-        accessCode: plainCode,
-      });
-    }
+        issuedCredentials.push({
+          competitionId: row.competitionId,
+          fullName: row.fullName,
+          className: row.className,
+          section: row.section,
+          accessCode: row.plainCode,
+        });
+      }
+    });
 
     await logAudit({
       actorType: 'ADMIN',
@@ -1630,6 +1675,7 @@ adminRouter.get('/students/export.csv', requireSuperAdmin, async (req: AdminAuth
       details: { count: rows.length, filterBatchId, filterClass },
     });
 
+    res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="chronosphere-official-credentials.csv"');
     return res.send(csv);
@@ -1972,6 +2018,285 @@ adminRouter.get('/results', async (req: AdminAuthRequest, res) => {
   } catch (err) {
     console.error('Results error:', err);
     return res.status(500).json({ error: 'Failed to load competition results.' });
+  }
+});
+
+adminRouter.get('/leaderboard', async (req: AdminAuthRequest, res) => {
+  try {
+    const modeSnapshot = await getActiveGameMode(true);
+    const requestedEdition = String(req.query.edition || 'AUTO').trim().toUpperCase();
+    const edition: LeaderboardEdition =
+      requestedEdition === 'MOCK'
+        ? 'MOCK'
+        : requestedEdition === 'REAL'
+          ? 'REAL'
+          : modeSnapshot.mode;
+
+    const rawBatchId = req.query.batchId ? Number(req.query.batchId) : NaN;
+    const filterBatchId = Number.isInteger(rawBatchId) && rawBatchId > 0 ? rawBatchId : null;
+    const filterClassName = req.query.className ? String(req.query.className).trim() : '';
+    const includeIdleParam = String(req.query.includeIdle ?? '1').trim().toLowerCase();
+    const includeIdle = includeIdleParam !== '0' && includeIdleParam !== 'false';
+
+    const nowMs = Date.now();
+    const totalChallenges = edition === 'MOCK' ? MOCK_TOTAL_CHALLENGES : TOTAL_CHALLENGES;
+
+    let candidates: RawLeaderboardCandidate[] = [];
+    let batchOptions: LeaderboardBatchOption[] = [];
+    let classOptions: string[] = [];
+
+    if (edition === 'MOCK') {
+      await ensureMockSeeded();
+      const [allBatches, allStudents, allSessions, allProgress, allCompletions, allResults] =
+        await withDbRetry(() =>
+          Promise.all([
+            db.select().from(mockBatches).orderBy(desc(mockBatches.createdAt)),
+            db.select().from(mockStudents).orderBy(asc(mockStudents.mockId)),
+            db.select().from(mockSessions).orderBy(desc(mockSessions.createdAt)),
+            db.select().from(mockPlayerProgress),
+            db.select().from(mockChallengeCompletions),
+            db.select().from(mockResults),
+          ]),
+        );
+
+      const batchMap = new Map(allBatches.map((b) => [b.id, b]));
+      const progMap = new Map(allProgress.map((p) => [p.studentId, p]));
+      const resultMap = new Map(allResults.map((r) => [r.studentId, r]));
+
+      const latestSessionMap = new Map<number, typeof allSessions[number]>();
+      for (const sess of allSessions) {
+        if (!latestSessionMap.has(sess.studentId)) {
+          latestSessionMap.set(sess.studentId, sess);
+        }
+      }
+
+      const compStatsByStudent = new Map<number, { total: number; correct: number; incorrect: number }>();
+      for (const c of allCompletions) {
+        const cur = compStatsByStudent.get(c.studentId) || { total: 0, correct: 0, incorrect: 0 };
+        cur.total += 1;
+        if (c.outcome === 'INCORRECT') cur.incorrect += 1;
+        else cur.correct += 1;
+        compStatsByStudent.set(c.studentId, cur);
+      }
+
+      const classSet = new Set<string>();
+      candidates = allStudents.map((st) => {
+        if (st.className) classSet.add(st.className);
+        const batch = st.batchId !== null ? batchMap.get(st.batchId) : undefined;
+        const prog = progMap.get(st.id);
+        const sess = latestSessionMap.get(st.id);
+        const resRow = resultMap.get(st.id);
+        const stats = compStatsByStudent.get(st.id);
+
+        const heartbeatAgeSec = sess
+          ? Math.max(0, Math.round((nowMs - sess.lastHeartbeatAt.getTime()) / 1000))
+          : null;
+        const online = Boolean(
+          sess &&
+            sess.connected &&
+            (sess.status === 'ACTIVE' || sess.status === 'WAITING') &&
+            (heartbeatAgeSec ?? 999) < 90
+        );
+
+        const completedChallenges =
+          resRow?.completedChallenges ?? stats?.total ?? prog?.completedChallengesCount ?? 0;
+        const correctChallenges =
+          resRow?.correctChallenges ?? stats?.correct ?? prog?.correctChallengesCount ?? 0;
+        const incorrectChallenges =
+          resRow?.incorrectChallenges ?? stats?.incorrect ?? prog?.incorrectChallengesCount ?? 0;
+        const incorrectSubmissions =
+          resRow?.incorrectSubmissions ?? prog?.incorrectSubmissionsCount ?? 0;
+        const elapsedMs = resRow
+          ? resRow.officialElapsedMs
+          : computeStudentLiveElapsedMs(prog, nowMs);
+        const timerStatus = getTimerStatusLabel(prog, Boolean(resRow));
+        const hasActivity = Boolean(
+          resRow ||
+            prog?.startedPlayingAt ||
+            prog?.completedGameAt ||
+            completedChallenges > 0 ||
+            online
+        );
+
+        return {
+          studentId: st.id,
+          operatorId: st.mockId,
+          fullName: st.fullName,
+          className: st.className,
+          section: st.section,
+          batchId: st.batchId ?? null,
+          batchCode: batch?.batchCode || 'MOCK',
+          batchName: batch?.name || 'Mock Practice Batch',
+          batchStatus: batch?.status || 'DRAFT',
+          currentChapter: prog?.currentChapter ?? 1,
+          currentSector: prog?.currentSector ?? 'MOCK_TRAINING_SECTOR',
+          correctChallenges,
+          incorrectChallenges,
+          completedChallenges,
+          totalChallenges: MOCK_TOTAL_CHALLENGES,
+          incorrectSubmissions,
+          minigameBonusPoints: resRow?.minigameBonusPoints ?? prog?.minigameBonusPoints ?? 0,
+          elapsedMs,
+          isTimerRunning: Boolean(prog?.activeTimerStartedAt && !prog?.completedGameAt && !resRow),
+          timerStatus,
+          online,
+          startedPlayingAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
+          completedGameAt: prog?.completedGameAt
+            ? prog.completedGameAt.toISOString()
+            : resRow?.recordedAt
+              ? resRow.recordedAt.toISOString()
+              : null,
+          proctorLocked: Boolean(prog?.proctorLocked),
+          hasActivity,
+        };
+      });
+
+      classOptions = Array.from(classSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      batchOptions = allBatches.map((b) => {
+        const inBatch = candidates.filter((c) => c.batchId === b.id);
+        return {
+          id: b.id,
+          batchCode: b.batchCode,
+          name: b.name,
+          status: b.status,
+          studentCount: inBatch.length,
+          onlineCount: inBatch.filter((c) => c.online).length,
+          completedCount: inBatch.filter((c) => c.timerStatus === 'FINAL').length,
+        };
+      });
+    } else {
+      const [allBatches, allStudents, allSessions, allProgress, allResults] =
+        await withDbRetry(() =>
+          Promise.all([
+            db.select().from(batches).orderBy(desc(batches.createdAt)),
+            db.select().from(students).orderBy(asc(students.competitionId)),
+            db.select().from(sessions).orderBy(desc(sessions.createdAt)),
+            db.select().from(playerProgress),
+            db.select().from(competitionResults),
+          ]),
+        );
+
+      const batchMap = new Map(allBatches.map((b) => [b.id, b]));
+      const progMap = new Map(allProgress.map((p) => [p.studentId, p]));
+      const resMap = new Map(allResults.map((r) => [r.studentId, r]));
+
+      const latestSessionMap = new Map<number, typeof allSessions[number]>();
+      for (const sess of allSessions) {
+        if (!latestSessionMap.has(sess.studentId)) {
+          latestSessionMap.set(sess.studentId, sess);
+        }
+      }
+
+      const classSet = new Set<string>();
+      candidates = allStudents.map((st) => {
+        if (st.className) classSet.add(st.className);
+        const batch = st.batchId !== null ? batchMap.get(st.batchId) : undefined;
+        const prog = progMap.get(st.id);
+        const sess = latestSessionMap.get(st.id);
+        const result = resMap.get(st.id);
+
+        const heartbeatAgeSec = sess
+          ? Math.max(0, Math.round((nowMs - sess.lastHeartbeatAt.getTime()) / 1000))
+          : null;
+        const online = Boolean(
+          sess &&
+            sess.connected &&
+            (sess.status === 'ACTIVE' || sess.status === 'WAITING') &&
+            (heartbeatAgeSec ?? 999) < 90
+        );
+
+        const correctChallenges = result?.correctChallenges ?? prog?.correctChallengesCount ?? 0;
+        const incorrectChallenges = result?.incorrectChallenges ?? prog?.incorrectChallengesCount ?? 0;
+        const completedChallenges = result?.completedChallenges ?? prog?.completedChallengesCount ?? 0;
+        const incorrectSubmissions = result?.incorrectSubmissions ?? prog?.incorrectSubmissionsCount ?? 0;
+        const elapsedMs = result
+          ? result.officialElapsedMs
+          : computeStudentLiveElapsedMs(prog, nowMs);
+        const timerStatus = getTimerStatusLabel(prog, Boolean(result));
+        const hasActivity = Boolean(
+          result ||
+            prog?.startedPlayingAt ||
+            prog?.completedGameAt ||
+            completedChallenges > 0 ||
+            online
+        );
+
+        return {
+          studentId: st.id,
+          operatorId: st.competitionId,
+          fullName: st.fullName,
+          className: st.className,
+          section: st.section,
+          batchId: st.batchId ?? null,
+          batchCode: batch?.batchCode || 'UNASSIGNED',
+          batchName: batch?.name || 'Unassigned',
+          batchStatus: batch?.status || 'DRAFT',
+          currentChapter: prog?.currentChapter ?? 1,
+          currentSector: prog?.currentSector ?? 'SECTOR_1_ENGINEERING',
+          correctChallenges,
+          incorrectChallenges,
+          completedChallenges,
+          totalChallenges: TOTAL_CHALLENGES,
+          incorrectSubmissions,
+          minigameBonusPoints: result?.minigameBonusPoints ?? prog?.minigameBonusPoints ?? 0,
+          elapsedMs,
+          isTimerRunning: Boolean(prog?.activeTimerStartedAt && !prog?.completedGameAt && !result),
+          timerStatus,
+          online,
+          startedPlayingAt: prog?.startedPlayingAt ? prog.startedPlayingAt.toISOString() : null,
+          completedGameAt: prog?.completedGameAt
+            ? prog.completedGameAt.toISOString()
+            : result?.recordedAt
+              ? result.recordedAt.toISOString()
+              : null,
+          proctorLocked: Boolean(prog?.proctorLocked),
+          hasActivity,
+        };
+      });
+
+      classOptions = Array.from(classSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      batchOptions = allBatches.map((b) => {
+        const inBatch = candidates.filter((c) => c.batchId === b.id);
+        return {
+          id: b.id,
+          batchCode: b.batchCode,
+          name: b.name,
+          status: b.status,
+          studentCount: inBatch.length,
+          onlineCount: inBatch.filter((c) => c.online).length,
+          completedCount: inBatch.filter((c) => c.timerStatus === 'FINAL').length,
+        };
+      });
+    }
+
+    const { entries, summary } = buildLeaderboardResult({
+      candidates,
+      edition,
+      filterBatchId,
+      filterClassName: filterClassName || null,
+      includeIdle,
+    });
+
+    const payload: LeaderboardSnapshot = {
+      edition,
+      activeSystemMode: modeSnapshot.mode,
+      totalChallenges,
+      qualifiersPerBatch: QUALIFIERS_PER_BATCH,
+      batches: batchOptions,
+      classes: classOptions,
+      summary,
+      entries,
+      serverNowMs: nowMs,
+    };
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(payload);
+  } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting.' });
+    }
+    console.error('Admin leaderboard error:', err);
+    return res.status(500).json({ error: 'Failed to load live leaderboard.' });
   }
 });
 

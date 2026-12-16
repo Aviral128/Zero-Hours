@@ -791,8 +791,8 @@ export function MockArenaPanel({
       <section
         className={`rounded-2xl border p-6 transition-all ${
           isMockLive
-            ? 'bg-[#120D04] border-[#F59E0B]/70 shadow-[0_14px_48px_rgba(245,158,11,0.18)]'
-            : 'bg-[#040B14] border-[#00F0FF]/55 shadow-[0_14px_48px_rgba(0,240,255,0.12)]'
+            ? 'bg-[#020408] border-[#FFB800]/70 shadow-[0_0_24px_rgba(255,184,0,0.28)]'
+            : 'bg-[#020408] border-[#00F0FF]/55 shadow-[0_0_22px_rgba(0,240,255,0.22)]'
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -800,12 +800,12 @@ export function MockArenaPanel({
             <div className="flex items-center gap-2.5">
               <span
                 className={`w-2.5 h-2.5 rounded-full animate-pulse ${
-                  isMockLive ? 'bg-[#F59E0B]' : 'bg-[#00FF9D]'
+                  isMockLive ? 'bg-[#FFB800]' : 'bg-[#00FF9D]'
                 }`}
               />
               <span
                 className={`font-mono text-xs font-bold uppercase tracking-[0.22em] ${
-                  isMockLive ? 'text-[#FCD34D]' : 'text-[#00F0FF]'
+                  isMockLive ? 'text-[#FFB800]' : 'text-[#35D9FF]'
                 }`}
               >
                 ADMIN GLOBAL EDITION SWITCH
@@ -816,7 +816,7 @@ export function MockArenaPanel({
                 ? `Active Portal: MOCK PRACTICE EDITION (${MOCK_TOTAL_CHALLENGES} Questions)`
                 : 'Active Portal: OFFICIAL COMPETITION EDITION (100 Questions)'}
             </h2>
-            <p className="text-xs sm:text-sm text-[#B8C7DC] max-w-2xl">
+            <p className="text-xs sm:text-sm text-[#35D9FF] max-w-2xl">
               {isMockLive
                 ? 'Students see the amber-gold Mock Practice Arena and sign in with isolated Mock Operator IDs & Codes. Official competition tables and logins are completely sealed.'
                 : `Students see the official 5-sector, 100-question Chronosphere competition. Switch to Mock Mode anytime to run isolated ${MOCK_TOTAL_CHALLENGES}-question practice trials.`}
@@ -831,8 +831,8 @@ export function MockArenaPanel({
                 onClick={() => setConfirmModeTarget('REAL')}
                 className={`px-4 py-3 rounded-xl font-mono text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
                   !isMockLive
-                    ? 'bg-[#00F0FF] text-[#02050A] border-[#00F0FF] shadow-[0_0_24px_rgba(0,240,255,0.35)]'
-                    : 'bg-[#08101C] text-[#9BB4CF] border-white/15 hover:border-[#00F0FF] hover:text-white'
+                    ? 'bg-[#00F0FF] text-[#020408] border-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                    : 'bg-[#070A11] text-[#35D9FF] border-white/15 hover:border-[#00F0FF] hover:text-white'
                 }`}
               >
                 <Zap className="w-4 h-4" />
@@ -845,8 +845,8 @@ export function MockArenaPanel({
                 onClick={() => setConfirmModeTarget('MOCK')}
                 className={`px-4 py-3 rounded-xl font-mono text-xs font-bold uppercase tracking-wider border transition-all flex items-center gap-2 ${
                   isMockLive
-                    ? 'bg-[#F59E0B] text-[#050810] border-[#F59E0B] shadow-[0_0_24px_rgba(245,158,11,0.4)]'
-                    : 'bg-[#120D04] text-[#FCD34D] border-[#F59E0B]/45 hover:bg-[#F59E0B]/20'
+                    ? 'bg-[#FFB800] text-[#020408] border-[#FFB800] shadow-[0_0_24px_rgba(255,184,0,0.28)]'
+                    : 'bg-[#020408] text-[#FFB800] border-[#FFB800]/45 hover:bg-[#FFB800]/20'
                 }`}
               >
                 <FlaskConical className="w-4 h-4" />
@@ -859,7 +859,7 @@ export function MockArenaPanel({
         {/* Inline Switch Confirmation Bar */}
         {isSuperAdmin && confirmModeTarget && confirmModeTarget !== systemMode.mode && (
           <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-[#FFE6A3]">
+            <p className="text-xs sm:text-sm text-[#FFB800]">
               Confirm switching all student portals to{' '}
               <strong className="text-white">
                 {confirmModeTarget === 'MOCK'
@@ -873,7 +873,7 @@ export function MockArenaPanel({
                 type="button"
                 disabled={switchingMode}
                 onClick={() => setConfirmModeTarget(null)}
-                className="px-3.5 py-2 rounded-lg bg-white/5 border border-white/15 text-xs text-slate-300 hover:text-white"
+                className="px-3.5 py-2 rounded-lg bg-white/5 border border-white/15 text-xs text-[#F5F8FC] hover:text-white"
               >
                 Cancel
               </button>
@@ -883,8 +883,8 @@ export function MockArenaPanel({
                 onClick={() => void handleToggleMode(confirmModeTarget)}
                 className={`px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase tracking-wider ${
                   confirmModeTarget === 'MOCK'
-                    ? 'bg-[#F59E0B] text-[#050810] hover:bg-[#FBBF24]'
-                    : 'bg-[#00F0FF] text-[#02050A] hover:bg-[#5CF6FF]'
+                    ? 'bg-[#FFB800] text-[#020408] hover:bg-[#FFB800]'
+                    : 'bg-[#00F0FF] text-[#020408] hover:bg-[#35D9FF]'
                 }`}
               >
                 {switchingMode ? 'Switching...' : `Confirm Switch to ${confirmModeTarget}`}
@@ -896,10 +896,10 @@ export function MockArenaPanel({
 
       {/* Mock Proctor Lockout & Active Strikes Strip */}
       {flaggedMockCount > 0 && (
-        <div className="rounded-xl bg-[#18040B] border border-[#FF2A5F]/80 p-4 space-y-3">
+        <div className="rounded-xl bg-[#020408] border border-[#FF2A5F]/80 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#FF85A1] uppercase tracking-wider">
-              <ShieldAlert className="w-4 h-4 text-[#FF5C85]" />
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#FF2A5F] uppercase tracking-wider">
+              <ShieldAlert className="w-4 h-4 text-[#FF2A5F]" />
               <span>
                 Mock Arena Proctor Alerts · {lockedMockStudents.length} Locked · {warnedMockStudents.length} Warned
               </span>
@@ -910,7 +910,7 @@ export function MockArenaPanel({
                   type="button"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkMockProctorClear('LOCKED')}
-                  className="px-3 py-1.5 rounded-lg bg-[#00FF9D] hover:bg-[#52FFC0] text-[#020509] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#00FF9D] hover:brightness-110 text-[#020408] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>{bulkBusy ? 'Unlocking...' : `Unlock All Locked (${lockedMockStudents.length})`}</span>
@@ -920,7 +920,7 @@ export function MockArenaPanel({
                 type="button"
                 disabled={bulkBusy}
                 onClick={() => void handleBulkMockProctorClear('ALL')}
-                className="px-3 py-1.5 rounded-lg bg-[#FFB800]/18 border border-[#FFB800]/65 text-[#FCD34D] hover:bg-[#FFB800] hover:text-[#04070D] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-[#FFB800]/18 border border-[#FFB800]/65 text-[#FFB800] hover:bg-[#FFB800] hover:text-[#020408] font-mono text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>{bulkBusy ? 'Clearing...' : `Clear All Mock Strikes & Unlock (${flaggedMockCount})`}</span>
@@ -933,16 +933,16 @@ export function MockArenaPanel({
               {lockedMockStudents.map((s) => (
                 <div
                   key={s.id}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B0205] border border-[#FF2A5F]/45 text-xs"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#020408] border border-[#FF2A5F]/45 text-xs"
                 >
-                  <Lock className="w-3.5 h-3.5 text-[#FF5C85]" />
+                  <Lock className="w-3.5 h-3.5 text-[#FF2A5F]" />
                   <span className="font-semibold text-white">{s.fullName}</span>
-                  <span className="font-mono text-[#FCD34D]">{s.mockId}</span>
+                  <span className="font-mono text-[#FFB800]">{s.mockId}</span>
                   {isSuperAdmin && (
                     <button
                       type="button"
                       onClick={() => setXrayMockStudentId(s.id)}
-                      className="ml-1 px-2 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/50 text-[#FCD34D] hover:bg-[#F59E0B] hover:text-[#050810] font-mono text-[10px] font-bold inline-flex items-center gap-1"
+                      className="ml-1 px-2 py-1 rounded bg-[#FFB800]/15 border border-[#FFB800]/50 text-[#FFB800] hover:bg-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold inline-flex items-center gap-1"
                       title="Open Mock Operator X-Ray"
                     >
                       <Crosshair className="w-3 h-3" /> X-Ray
@@ -952,7 +952,7 @@ export function MockArenaPanel({
                     type="button"
                     disabled={busyStudentId === s.id || bulkBusy}
                     onClick={() => void handleStudentAction(s.id, 'UNLOCK_PROCTOR')}
-                    className="px-2.5 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[11px] font-bold hover:bg-[#52FFC0] disabled:opacity-50"
+                    className="px-2.5 py-1 rounded bg-[#00FF9D] text-[#020408] font-mono text-[11px] font-bold hover:brightness-110 disabled:opacity-50"
                   >
                     Unlock
                   </button>
@@ -966,14 +966,14 @@ export function MockArenaPanel({
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
         {[
-          ['Mock Questions', MOCK_TOTAL_CHALLENGES, 'text-[#FCD34D]'],
+          ['Mock Questions', MOCK_TOTAL_CHALLENGES, 'text-[#FFB800]'],
           ['Mock Batches', data?.summary.totalBatches ?? batches.length, 'text-white'],
-          ['Mock Operators', data?.summary.totalStudents ?? students.length, 'text-[#00F0FF]'],
+          ['Mock Operators', data?.summary.totalStudents ?? students.length, 'text-[#35D9FF]'],
           ['Online in Mock', data?.summary.onlineStudents ?? 0, 'text-[#00FF9D]'],
-          ['Completed Mock Runs', data?.summary.completedStudents ?? 0, 'text-[#C4B5FD]'],
+          ['Completed Mock Runs', data?.summary.completedStudents ?? 0, 'text-[#35D9FF]'],
         ].map(([label, val, cls]) => (
-          <div key={String(label)} className="bg-[#06070A] border border-[#1E2430] rounded-xl p-4">
-            <div className="text-[11px] font-mono text-[#8B97AB]">{String(label)}</div>
+          <div key={String(label)} className="bg-[#020408] border border-[#212B3B] rounded-xl p-4">
+            <div className="text-[11px] font-mono text-[#B8C4D4]">{String(label)}</div>
             <div className={`font-mono text-2xl font-bold tabular-nums mt-1.5 ${String(cls)}`}>
               {String(val)}
             </div>
@@ -982,7 +982,7 @@ export function MockArenaPanel({
       </div>
 
       {/* Sub-navigation + Quick Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2430] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#212B3B] pb-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -998,8 +998,8 @@ export function MockArenaPanel({
               onClick={() => setSubTab(id)}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors ${
                 subTab === id
-                  ? 'bg-[#F59E0B] text-[#050810]'
-                  : 'bg-[#0B0D12] border border-[#1E2430] text-[#B8C4D4] hover:text-white hover:border-[#F59E0B]/50'
+                  ? 'bg-[#FFB800] text-[#020408]'
+                  : 'bg-[#020408] border border-[#212B3B] text-[#B8C4D4] hover:text-white hover:border-[#FFB800]/50'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -1013,7 +1013,7 @@ export function MockArenaPanel({
             type="button"
             disabled={pdfBusy !== null}
             onClick={() => void handleDownloadMockQuestionsPdf(false)}
-            className="px-3 py-2 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 hover:bg-[#00F0FF]/24 text-xs font-semibold text-[#8BF7FF] flex items-center gap-1.5 disabled:opacity-50"
+            className="px-3 py-2 rounded-lg bg-[#00F0FF]/12 border border-[#00F0FF]/45 hover:bg-[#35D9FF]/24 text-xs font-semibold text-[#35D9FF] flex items-center gap-1.5 disabled:opacity-50"
             title="Download 20 Mock Questions Booklet PDF (Questions Only)"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -1023,7 +1023,7 @@ export function MockArenaPanel({
             type="button"
             disabled={pdfBusy !== null}
             onClick={() => void handleDownloadMockQuestionsPdf(true)}
-            className="px-3 py-2 rounded-lg bg-[#F59E0B]/14 border border-[#F59E0B]/50 hover:bg-[#F59E0B]/28 text-xs font-semibold text-[#FCD34D] flex items-center gap-1.5 disabled:opacity-50"
+            className="px-3 py-2 rounded-lg bg-[#FFB800]/14 border border-[#FFB800]/50 hover:bg-[#FFB800]/28 text-xs font-semibold text-[#FFB800] flex items-center gap-1.5 disabled:opacity-50"
             title="Download 20 Mock Questions & Official Answer Key PDF"
           >
             <Download className="w-3.5 h-3.5" />
@@ -1032,7 +1032,7 @@ export function MockArenaPanel({
           <button
             type="button"
             onClick={() => void loadMockOverview(false)}
-            className="px-3 py-2 rounded-lg bg-[#0A0C10] border border-[#252D3D] hover:border-[#F59E0B] text-xs font-medium text-white flex items-center gap-1.5"
+            className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-xs font-medium text-white flex items-center gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -1040,7 +1040,7 @@ export function MockArenaPanel({
           <button
             type="button"
             onClick={() => setConfirmResetAll(true)}
-            className="px-3 py-2 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/45 hover:bg-[#FF2A5F]/25 text-xs font-semibold text-[#FF85A1] flex items-center gap-1.5"
+            className="px-3 py-2 rounded-lg bg-[#FF2A5F]/12 border border-[#FF2A5F]/45 hover:bg-[#FF2A5F]/25 text-xs font-semibold text-[#FF2A5F] flex items-center gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset Mock Runs
@@ -1050,8 +1050,8 @@ export function MockArenaPanel({
 
       {/* Reset All Mock Runs Confirmation */}
       {confirmResetAll && (
-        <div className="rounded-xl bg-[#16050A] border border-[#FF2A5F]/70 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs sm:text-sm text-[#FFD5E0]">
+        <div className="rounded-xl bg-[#020408] border border-[#FF2A5F]/70 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-[#F5F8FC]">
             <strong className="text-white">Reset All Mock Practice Runs?</strong> This clears all mock sessions,
             progress, and mock leaderboard records while keeping your Mock Batches &amp; Mock Login accounts intact.
             <strong className="text-[#00FF9D]"> Official competition data is never touched.</strong>
@@ -1060,7 +1060,7 @@ export function MockArenaPanel({
             <button
               type="button"
               onClick={() => setConfirmResetAll(false)}
-              className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-xs text-slate-300"
+              className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-xs text-[#F5F8FC]"
             >
               Cancel
             </button>
@@ -1068,7 +1068,7 @@ export function MockArenaPanel({
               type="button"
               disabled={resettingAll}
               onClick={() => void handleResetAllRuns()}
-              className="px-3.5 py-1.5 rounded-lg bg-[#FF2A5F] text-white font-mono text-xs font-bold hover:bg-[#FF4D79] disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg bg-[#FF2A5F] text-white font-mono text-xs font-bold hover:bg-[#FF2A5F] disabled:opacity-50"
             >
               {resettingAll ? 'Clearing...' : 'Confirm Wipe Mock Runs'}
             </button>
@@ -1082,13 +1082,13 @@ export function MockArenaPanel({
       {subTab === 'STUDENTS' && (
         <div className="space-y-4">
           {/* Quick Generator + Action Bar */}
-          <div className="bg-[#06070A] border border-[#1E2430] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-[#020408] border border-[#212B3B] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-[#FCD34D] font-bold mr-1">QUICK GENERATE:</span>
+              <span className="font-mono text-xs text-[#FFB800] font-bold mr-1">QUICK GENERATE:</span>
               <select
                 value={genBatchId}
                 onChange={(e) => setGenBatchId(Number(e.target.value))}
-                className="px-2.5 py-1.5 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white"
+                className="px-2.5 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white"
               >
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1100,12 +1100,12 @@ export function MockArenaPanel({
                 value={genPrefix}
                 onChange={(e) => setGenPrefix(e.target.value)}
                 placeholder="Prefix"
-                className="w-20 px-2.5 py-1.5 rounded-lg bg-[#000000] border border-[#232A38] text-xs font-mono uppercase text-white"
+                className="w-20 px-2.5 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-xs font-mono uppercase text-white"
               />
               <select
                 value={genCount}
                 onChange={(e) => setGenCount(Number(e.target.value))}
-                className="px-2.5 py-1.5 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white"
+                className="px-2.5 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white"
               >
                 {[5, 10, 25, 50, 100].map((n) => (
                   <option key={n} value={n}>
@@ -1117,7 +1117,7 @@ export function MockArenaPanel({
                 type="button"
                 disabled={genBusy}
                 onClick={() => void handleBulkGenerate()}
-                className="px-3.5 py-1.5 rounded-lg bg-[#F59E0B] text-[#050810] font-semibold text-xs hover:bg-[#FBBF24] disabled:opacity-50 flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-lg bg-[#FFB800] text-[#020408] font-semibold text-xs hover:bg-[#FFB800] disabled:opacity-50 flex items-center gap-1.5"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 {genBusy ? 'Generating...' : 'Generate Mock Logins'}
@@ -1128,17 +1128,17 @@ export function MockArenaPanel({
               <button
                 type="button"
                 onClick={() => setShowAddStudent((v) => !v)}
-                className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#252D3D] hover:border-[#F59E0B] text-xs font-medium text-white flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-xs font-medium text-white flex items-center gap-1.5"
               >
-                <UserPlus className="w-3.5 h-3.5 text-[#FCD34D]" />
+                <UserPlus className="w-3.5 h-3.5 text-[#FFB800]" />
                 Add 1 Student
               </button>
               <button
                 type="button"
                 onClick={() => setShowCsvImport((v) => !v)}
-                className="px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-[#252D3D] hover:border-[#00F0FF] text-xs font-medium text-white flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-xs font-medium text-white flex items-center gap-1.5"
               >
-                <Upload className="w-3.5 h-3.5 text-[#00F0FF]" />
+                <Upload className="w-3.5 h-3.5 text-[#35D9FF]" />
                 Import CSV
               </button>
               <button
@@ -1149,7 +1149,7 @@ export function MockArenaPanel({
                     'chronosphere-mock-credentials.csv'
                   )
                 }
-                className="px-3 py-1.5 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:bg-[#00FF9D]/20 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:brightness-110/20 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export Codes CSV
@@ -1161,42 +1161,42 @@ export function MockArenaPanel({
           {showAddStudent && (
             <form
               onSubmit={handleAddStudent}
-              className="bg-[#06070A] border border-[#F59E0B]/40 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-8 gap-3 items-end"
+              className="bg-[#020408] border border-[#FFB800]/40 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-8 gap-3 items-end"
             >
               <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">Mock ID</label>
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Mock ID</label>
                 <input
                   required
                   value={newMockId}
                   onChange={(e) => setNewMockId(e.target.value)}
                   placeholder="MOCK-110"
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs font-mono uppercase text-white"
+                  className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs font-mono uppercase text-white"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">Full Name</label>
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Full Name</label>
                 <input
                   required
                   value={newFullName}
                   onChange={(e) => setNewFullName(e.target.value)}
                   placeholder="Student Name"
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white"
+                  className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">Class</label>
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Class</label>
                 <input
                   value={newClassName}
                   onChange={(e) => setNewClassName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white"
+                  className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">Mock Batch</label>
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Mock Batch</label>
                 <select
                   value={newBatchId}
                   onChange={(e) => setNewBatchId(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white"
+                  className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white"
                 >
                   {batches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -1206,7 +1206,7 @@ export function MockArenaPanel({
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">
                   Custom Code (optional)
                 </label>
                 <div className="flex gap-1.5">
@@ -1215,12 +1215,12 @@ export function MockArenaPanel({
                     onChange={(e) => setNewCustomCode(e.target.value.toUpperCase())}
                     placeholder="Auto-generate"
                     maxLength={32}
-                    className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs font-mono uppercase text-[#00FF9D]"
+                    className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs font-mono uppercase text-[#00FF9D]"
                   />
                   <button
                     type="button"
                     onClick={() => setNewCustomCode(generateRandomCodeDraft())}
-                    className="px-2 py-2 rounded-lg bg-[#0B0D12] border border-[#232A38] hover:border-[#F59E0B] text-[#FCD34D]"
+                    className="px-2 py-2 rounded-lg bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-[#FFB800]"
                     title="Generate random code"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
@@ -1230,7 +1230,7 @@ export function MockArenaPanel({
               <button
                 type="submit"
                 disabled={addStudentBusy}
-                className="px-4 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-bold text-xs hover:bg-[#FBBF24] disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#FFB800] text-[#020408] font-bold text-xs hover:bg-[#FFB800] disabled:opacity-50"
               >
                 {addStudentBusy ? 'Creating...' : 'Create Login'}
               </button>
@@ -1239,15 +1239,15 @@ export function MockArenaPanel({
 
           {/* CSV Import Box */}
           {showCsvImport && (
-            <div className="bg-[#06070A] border border-[#00F0FF]/40 rounded-xl p-4 space-y-3">
+            <div className="bg-[#020408] border border-[#00F0FF]/40 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-mono text-[#00F0FF]">
+                <div className="text-xs font-mono text-[#35D9FF]">
                   Paste CSV: mock_id,full_name,class,section,batch_code,access_code (optional)
                 </div>
                 <button
                   type="button"
                   onClick={() => setCsvText(SAMPLE_MOCK_CSV)}
-                  className="text-xs text-[#FCD34D] hover:underline"
+                  className="text-xs text-[#FFB800] hover:underline"
                 >
                   Load Sample CSV
                 </button>
@@ -1257,13 +1257,13 @@ export function MockArenaPanel({
                 value={csvText}
                 onChange={(e) => setCsvText(e.target.value)}
                 placeholder={SAMPLE_MOCK_CSV}
-                className="w-full p-3 rounded-lg bg-[#000000] border border-[#232A38] font-mono text-xs text-white"
+                className="w-full p-3 rounded-lg bg-[#020408] border border-[#212B3B] font-mono text-xs text-white"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowCsvImport(false)}
-                  className="px-3 py-1.5 rounded-lg bg-white/5 text-xs text-slate-300"
+                  className="px-3 py-1.5 rounded-lg bg-white/5 text-xs text-[#F5F8FC]"
                 >
                   Cancel
                 </button>
@@ -1271,7 +1271,7 @@ export function MockArenaPanel({
                   type="button"
                   disabled={csvImportBusy || !csvText.trim()}
                   onClick={() => void handleCsvImport()}
-                  className="px-4 py-1.5 rounded-lg bg-[#00F0FF] text-[#000000] font-semibold text-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#00F0FF] text-[#020408] font-semibold text-xs disabled:opacity-50"
                 >
                   {csvImportBusy ? 'Importing...' : 'Import Mock Roster'}
                 </button>
@@ -1282,18 +1282,18 @@ export function MockArenaPanel({
           {/* Search + Reveal Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#B8C4D4] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search Mock ID, student name, or batch..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#06070A] border border-[#1E2430] text-xs text-white focus:outline-none focus:border-[#F59E0B]"
+                className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white focus:outline-none focus:border-[#FFB800]"
               />
             </div>
             <button
               type="button"
               onClick={() => setRevealAll((v) => !v)}
-              className="px-3 py-2 rounded-lg bg-[#06070A] border border-[#1E2430] text-xs text-slate-300 hover:text-white flex items-center gap-1.5"
+              className="px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC] hover:text-white flex items-center gap-1.5"
             >
               {revealAll ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               {revealAll ? 'Hide Codes' : 'Show All Codes'}
@@ -1302,17 +1302,17 @@ export function MockArenaPanel({
 
           {/* Bulk Selection Action Bar for Mock Operators */}
           {selectedMockIds.length > 0 && (
-            <div className="bg-[#120D04] border border-[#F59E0B]/55 rounded-xl px-4 py-3 space-y-3">
+            <div className="bg-[#020408] border border-[#FFB800]/55 rounded-xl px-4 py-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 text-xs">
-                  <span className="font-mono font-bold text-[#FCD34D]">
+                  <span className="font-mono font-bold text-[#FFB800]">
                     {selectedMockIds.length} mock operator{selectedMockIds.length === 1 ? '' : 's'} selected
                   </span>
                   {!allFilteredSelected && filteredStudents.length > 0 && (
                     <button
                       type="button"
                       onClick={toggleSelectAllFiltered}
-                      className="text-[#FCD34D] hover:underline"
+                      className="text-[#FFB800] hover:underline"
                     >
                       Select all {filteredStudents.length} shown
                     </button>
@@ -1324,18 +1324,18 @@ export function MockArenaPanel({
                       setShowBulkCodePanel(false);
                       setConfirmBulkDelete(false);
                     }}
-                    className="text-slate-400 hover:text-white"
+                    className="text-[#B8C4D4] hover:text-white"
                   >
                     Clear
                   </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="inline-flex items-center gap-1 bg-[#000000] border border-[#232A38] rounded-md p-0.5">
+                  <div className="inline-flex items-center gap-1 bg-[#020408] border border-[#212B3B] rounded-md p-0.5">
                     <select
                       value={bulkTargetBatchId || batches[0]?.id || 0}
                       onChange={(e) => setBulkTargetBatchId(Number(e.target.value))}
-                      className="px-2 py-1 bg-transparent text-xs text-slate-200 focus:outline-none"
+                      className="px-2 py-1 bg-transparent text-xs text-[#F5F8FC] focus:outline-none"
                     >
                       {batches.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1352,7 +1352,7 @@ export function MockArenaPanel({
                           targetBatchId: bulkTargetBatchId || batches[0]?.id,
                         })
                       }
-                      className="px-2 py-1 rounded bg-[#F59E0B]/20 text-[#FCD34D] hover:bg-[#F59E0B]/35 text-xs font-semibold"
+                      className="px-2 py-1 rounded bg-[#FFB800]/20 text-[#FFB800] hover:bg-[#FFB800]/35 text-xs font-semibold"
                     >
                       Move
                     </button>
@@ -1373,8 +1373,8 @@ export function MockArenaPanel({
                     onClick={() => setShowBulkCodePanel((v) => !v)}
                     className={`px-2.5 py-1.5 rounded-md border text-xs font-semibold flex items-center gap-1 ${
                       showBulkCodePanel
-                        ? 'bg-[#F59E0B] text-[#050810] border-[#F59E0B]'
-                        : 'bg-[#06070A] border-[#F59E0B]/50 text-[#FCD34D]'
+                        ? 'bg-[#FFB800] text-[#020408] border-[#FFB800]'
+                        : 'bg-[#020408] border-[#FFB800]/50 text-[#FFB800]'
                     }`}
                   >
                     <KeyRound className="w-3 h-3" /> Custom / Pattern Codes
@@ -1384,7 +1384,7 @@ export function MockArenaPanel({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkMockAction({ action: 'SET_ACTIVE', isActive: true })}
-                    className="px-2.5 py-1.5 rounded-md bg-[#06070A] border border-emerald-500/45 text-emerald-300 text-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-[#020408] border border-[#00FF9D]/45 text-[#00FF9D] text-xs"
                   >
                     Enable
                   </button>
@@ -1392,7 +1392,7 @@ export function MockArenaPanel({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkMockAction({ action: 'SET_ACTIVE', isActive: false })}
-                    className="px-2.5 py-1.5 rounded-md bg-[#06070A] border border-rose-500/45 text-rose-300 text-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-[#020408] border border-[#FF2A5F]/45 text-[#FF2A5F] text-xs"
                   >
                     Disable
                   </button>
@@ -1400,7 +1400,7 @@ export function MockArenaPanel({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkMockAction({ action: 'RECOVER_SESSIONS' })}
-                    className="px-2.5 py-1.5 rounded-md bg-[#06070A] border border-[#00F0FF]/45 text-[#9AEFFF] text-xs inline-flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-md bg-[#020408] border border-[#00F0FF]/45 text-[#35D9FF] text-xs inline-flex items-center gap-1"
                   >
                     <Unlock className="w-3 h-3" /> Sessions
                   </button>
@@ -1408,7 +1408,7 @@ export function MockArenaPanel({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkMockAction({ action: 'UNLOCK_PROCTOR' })}
-                    className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/15 border border-[#00FF9D]/55 text-[#9FFFD9] hover:bg-[#00FF9D]/25 text-xs font-semibold inline-flex items-center gap-1"
+                    className="px-2.5 py-1.5 rounded-md bg-[#00FF9D]/15 border border-[#00FF9D]/55 text-[#00FF9D] hover:brightness-110/25 text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <Shield className="w-3 h-3" /> Clear Strikes &amp; Unlock
                   </button>
@@ -1416,7 +1416,7 @@ export function MockArenaPanel({
                     type="button"
                     disabled={bulkBusy}
                     onClick={() => void handleBulkMockAction({ action: 'RESET_PROGRESS' })}
-                    className="px-2.5 py-1.5 rounded-md bg-[#F59E0B]/12 border border-[#F59E0B]/45 text-[#FCD34D] text-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-[#FFB800]/12 border border-[#FFB800]/45 text-[#FFB800] text-xs"
                   >
                     Reset Runs
                   </button>
@@ -1434,7 +1434,7 @@ export function MockArenaPanel({
                       <button
                         type="button"
                         onClick={() => setConfirmBulkDelete(false)}
-                        className="px-2 py-1.5 rounded-md bg-white/5 text-xs text-slate-300"
+                        className="px-2 py-1.5 rounded-md bg-white/5 text-xs text-[#F5F8FC]"
                       >
                         Cancel
                       </button>
@@ -1444,7 +1444,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={bulkBusy}
                       onClick={() => setConfirmBulkDelete(true)}
-                      className="px-2.5 py-1.5 rounded-md bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF85A1] hover:bg-[#FF2A5F] hover:text-white text-xs font-semibold inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-md bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF2A5F] hover:bg-[#FF2A5F] hover:text-white text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" /> Delete ({selectedMockIds.length})
                     </button>
@@ -1453,13 +1453,13 @@ export function MockArenaPanel({
               </div>
 
               {showBulkCodePanel && (
-                <div className="pt-3 border-t border-[#F59E0B]/25 flex flex-wrap items-end gap-3">
-                  <div className="inline-flex rounded-md bg-[#000000] border border-[#232A38] p-0.5 text-xs">
+                <div className="pt-3 border-t border-[#FFB800]/25 flex flex-wrap items-end gap-3">
+                  <div className="inline-flex rounded-md bg-[#020408] border border-[#212B3B] p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setBulkCodeMode('PATTERN')}
                       className={`px-2.5 py-1 rounded font-semibold ${
-                        bulkCodeMode === 'PATTERN' ? 'bg-[#F59E0B] text-[#050810]' : 'text-slate-300'
+                        bulkCodeMode === 'PATTERN' ? 'bg-[#FFB800] text-[#020408]' : 'text-[#F5F8FC]'
                       }`}
                     >
                       Sequential Pattern
@@ -1468,7 +1468,7 @@ export function MockArenaPanel({
                       type="button"
                       onClick={() => setBulkCodeMode('EXACT')}
                       className={`px-2.5 py-1 rounded font-semibold ${
-                        bulkCodeMode === 'EXACT' ? 'bg-[#F59E0B] text-[#050810]' : 'text-slate-300'
+                        bulkCodeMode === 'EXACT' ? 'bg-[#FFB800] text-[#020408]' : 'text-[#F5F8FC]'
                       }`}
                     >
                       Exact Custom Code
@@ -1478,23 +1478,23 @@ export function MockArenaPanel({
                   {bulkCodeMode === 'PATTERN' ? (
                     <>
                       <div>
-                        <label className="block text-[11px] font-mono text-slate-400 mb-1">Prefix</label>
+                        <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Prefix</label>
                         <input
                           value={bulkCodePrefix}
                           onChange={(e) => setBulkCodePrefix(e.target.value.toUpperCase())}
                           maxLength={16}
-                          className="w-28 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs uppercase text-white"
+                          className="w-28 px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] font-mono text-xs uppercase text-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-mono text-slate-400 mb-1">Start #</label>
+                        <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Start #</label>
                         <input
                           type="number"
                           min={0}
                           max={999999}
                           value={bulkCodeStart}
                           onChange={(e) => setBulkCodeStart(Number(e.target.value) || 0)}
-                          className="w-24 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs text-white"
+                          className="w-24 px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] font-mono text-xs text-white"
                         />
                       </div>
                       <div className="text-xs font-mono text-[#00FF9D] pb-1.5">
@@ -1506,7 +1506,7 @@ export function MockArenaPanel({
                     </>
                   ) : (
                     <div>
-                      <label className="block text-[11px] font-mono text-slate-400 mb-1">
+                      <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">
                         Custom Code (4–32 chars)
                       </label>
                       <input
@@ -1514,7 +1514,7 @@ export function MockArenaPanel({
                         onChange={(e) => setBulkCodeExact(e.target.value.toUpperCase())}
                         placeholder="e.g. TRIAL-2026"
                         maxLength={32}
-                        className="w-48 px-2.5 py-1.5 rounded bg-[#000000] border border-[#232A38] font-mono text-xs uppercase text-white"
+                        className="w-48 px-2.5 py-1.5 rounded bg-[#020408] border border-[#212B3B] font-mono text-xs uppercase text-white"
                       />
                     </div>
                   )}
@@ -1531,7 +1531,7 @@ export function MockArenaPanel({
                         customCode: bulkCodeExact,
                       })
                     }
-                    className="px-3.5 py-1.5 rounded-md bg-[#F59E0B] text-[#050810] text-xs font-bold hover:bg-[#FBBF24] disabled:opacity-40"
+                    className="px-3.5 py-1.5 rounded-md bg-[#FFB800] text-[#020408] text-xs font-bold hover:bg-[#FFB800] disabled:opacity-40"
                   >
                     {bulkBusy ? 'Applying...' : `Apply to ${selectedMockIds.length} Selected`}
                   </button>
@@ -1541,17 +1541,17 @@ export function MockArenaPanel({
           )}
 
           {/* Mock Students Table */}
-          <div className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-x-auto">
+          <div className="bg-[#020408] border border-[#212B3B] rounded-xl overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#1E2430] bg-[#000000] font-mono text-[11px] text-[#8B97AB]">
+                <tr className="border-b border-[#212B3B] bg-[#020408] font-mono text-[11px] text-[#B8C4D4]">
                   <th className="py-3 px-3 w-10 text-center">
                     <input
                       type="checkbox"
                       checked={allFilteredSelected}
                       onChange={toggleSelectAllFiltered}
                       aria-label="Select all mock operators"
-                      className="w-4 h-4 accent-[#F59E0B] cursor-pointer"
+                      className="w-4 h-4 accent-[#FFB800] cursor-pointer"
                     />
                   </th>
                   <th className="py-3 px-4">Mock Operator ID</th>
@@ -1564,10 +1564,10 @@ export function MockArenaPanel({
                   <th className="py-3 px-4 text-right">Controls</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#141923]">
+              <tbody className="divide-y divide-[#070A11]">
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-slate-500">
+                    <td colSpan={9} className="py-8 text-center text-[#B8C4D4]">
                       No mock operators found. Generate accounts above to get started.
                     </td>
                   </tr>
@@ -1578,7 +1578,7 @@ export function MockArenaPanel({
                     return (
                       <tr
                         key={s.id}
-                        className={isSelected ? 'bg-[#F59E0B]/[0.08] hover:bg-[#F59E0B]/[0.12]' : 'hover:bg-white/[0.02]'}
+                        className={isSelected ? 'bg-[#FFB800]/[0.08] hover:bg-[#FFB800]/[0.12]' : 'hover:bg-white/[0.02]'}
                       >
                         <td className="py-3 px-3 text-center">
                           <input
@@ -1586,27 +1586,27 @@ export function MockArenaPanel({
                             checked={isSelected}
                             onChange={() => toggleSelectMockStudent(s.id)}
                             aria-label={`Select ${s.mockId}`}
-                            className="w-4 h-4 accent-[#F59E0B] cursor-pointer"
+                            className="w-4 h-4 accent-[#FFB800] cursor-pointer"
                           />
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold text-[#FCD34D]">
+                        <td className="py-3 px-4 font-mono font-bold text-[#FFB800]">
                           {s.mockId}
                           {!s.isActive && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px]">
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#FF2A5F]/20 text-[#FF2A5F] text-[9px]">
                               DISABLED
                             </span>
                           )}
                         </td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-white">{s.fullName}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[#B8C4D4]">
                             Class {s.className} · {s.section}
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-300">{s.batchCode}</td>
+                        <td className="py-3 px-4 font-mono text-[#F5F8FC]">{s.batchCode}</td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           {inlineCodeEditId === s.id ? (
-                            <div className="inline-flex items-center gap-1 bg-[#000000] border border-[#F59E0B] rounded px-1.5 py-1">
+                            <div className="inline-flex items-center gap-1 bg-[#020408] border border-[#FFB800] rounded px-1.5 py-1">
                               <input
                                 value={inlineCodeDraft}
                                 onChange={(e) => setInlineCodeDraft(e.target.value.toUpperCase())}
@@ -1627,7 +1627,7 @@ export function MockArenaPanel({
                                 type="button"
                                 disabled={inlineCodeBusy}
                                 onClick={() => setInlineCodeDraft(generateRandomCodeDraft())}
-                                className="p-0.5 text-slate-400 hover:text-[#FCD34D]"
+                                className="p-0.5 text-[#B8C4D4] hover:text-[#FFB800]"
                                 title="Random code"
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
@@ -1636,7 +1636,7 @@ export function MockArenaPanel({
                                 type="button"
                                 disabled={inlineCodeBusy}
                                 onClick={() => void handleSaveInlineCode(s.id)}
-                                className="p-0.5 text-emerald-400 hover:text-emerald-300"
+                                className="p-0.5 text-[#00FF9D] hover:text-[#00FF9D]"
                                 title="Save custom code"
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -1645,7 +1645,7 @@ export function MockArenaPanel({
                                 type="button"
                                 disabled={inlineCodeBusy}
                                 onClick={() => setInlineCodeEditId(null)}
-                                className="p-0.5 text-slate-400 hover:text-rose-400"
+                                className="p-0.5 text-[#B8C4D4] hover:text-[#FF2A5F]"
                                 title="Cancel"
                               >
                                 <X className="w-3.5 h-3.5" />
@@ -1663,7 +1663,7 @@ export function MockArenaPanel({
                                     onClick={() =>
                                       setRevealedIds((p) => ({ ...p, [s.id]: !p[s.id] }))
                                     }
-                                    className="p-1 text-slate-400 hover:text-white"
+                                    className="p-1 text-[#B8C4D4] hover:text-white"
                                     title="Toggle visibility"
                                   >
                                     {showCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1673,7 +1673,7 @@ export function MockArenaPanel({
                                     onClick={() =>
                                       void handleCopy(`m-${s.id}`, `${s.mockId} / ${s.accessCode}`)
                                     }
-                                    className="p-1 text-slate-400 hover:text-[#00F0FF]"
+                                    className="p-1 text-[#B8C4D4] hover:text-[#35D9FF]"
                                     title="Copy Mock ID & Code"
                                   >
                                     {copiedKey === `m-${s.id}` ? (
@@ -1687,7 +1687,7 @@ export function MockArenaPanel({
                               <button
                                 type="button"
                                 onClick={() => startInlineCodeEdit(s)}
-                                className="p-1 text-slate-400 hover:text-[#FCD34D]"
+                                className="p-1 text-[#B8C4D4] hover:text-[#FFB800]"
                                 title="Edit custom access code inline"
                               >
                                 <Pencil className="w-3 h-3" />
@@ -1721,16 +1721,16 @@ export function MockArenaPanel({
                                       s.completedGameAt
                                         ? 'text-[#00FF9D] font-bold'
                                         : s.isTimerRunning
-                                          ? 'text-[#00F0FF] font-bold'
+                                          ? 'text-[#35D9FF] font-bold'
                                           : hasStarted
-                                            ? 'text-[#FCD34D] font-semibold'
-                                            : 'text-slate-500'
+                                            ? 'text-[#FFB800] font-semibold'
+                                            : 'text-[#B8C4D4]'
                                     }
                                   >
                                     {hasStarted ? formatDurationMs(liveMs) : '—'}
                                   </span>
                                   {s.isTimerRunning && (
-                                    <span className="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[#00F0FF]/15 text-[#00F0FF] text-[9px] font-bold">
+                                    <span className="inline-flex items-center gap-1 px-1 py-0.5 rounded bg-[#00F0FF]/15 text-[#35D9FF] text-[9px] font-bold">
                                       <span className="w-1.5 h-1.5 rounded-full bg-[#00FF9D] animate-pulse" />
                                       LIVE
                                     </span>
@@ -1741,12 +1741,12 @@ export function MockArenaPanel({
                                     </span>
                                   )}
                                   {!s.isTimerRunning && !s.completedGameAt && hasStarted && (
-                                    <span className="px-1 py-0.5 rounded bg-[#F59E0B]/15 text-[#FCD34D] text-[9px] font-bold">
+                                    <span className="px-1 py-0.5 rounded bg-[#FFB800]/15 text-[#FFB800] text-[9px] font-bold">
                                       PAUSED
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                <div className="text-[10px] text-[#B8C4D4] mt-0.5">
                                   {doneStr
                                     ? `${startedStr ? `${startedStr} → ` : ''}${doneStr}`
                                     : startedStr
@@ -1760,7 +1760,7 @@ export function MockArenaPanel({
                         <td className="py-3 px-4">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {s.proctorLocked ? (
-                              <span className="px-2 py-0.5 rounded bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF6B8E] font-mono text-[10px] font-bold">
+                              <span className="px-2 py-0.5 rounded bg-[#FF2A5F]/20 border border-[#FF2A5F]/60 text-[#FF2A5F] font-mono text-[10px] font-bold">
                                 LOCKED ({s.proctorWarningsCount}/{PROCTOR_MAX_WARNINGS})
                               </span>
                             ) : s.completedGameAt ? (
@@ -1768,14 +1768,14 @@ export function MockArenaPanel({
                                 COMPLETED
                               </span>
                             ) : s.isOnline ? (
-                              <span className="px-2 py-0.5 rounded bg-[#00F0FF]/15 text-[#00F0FF] font-mono text-[10px] font-bold">
+                              <span className="px-2 py-0.5 rounded bg-[#00F0FF]/15 text-[#35D9FF] font-mono text-[10px] font-bold">
                                 ONLINE
                               </span>
                             ) : (
-                              <span className="text-slate-500 font-mono text-[10px]">OFFLINE</span>
+                              <span className="text-[#B8C4D4] font-mono text-[10px]">OFFLINE</span>
                             )}
                             {!s.proctorLocked && s.proctorWarningsCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#FFB800]/15 text-[#FCD34D] font-mono text-[10px]">
+                              <span className="px-1.5 py-0.5 rounded bg-[#FFB800]/15 text-[#FFB800] font-mono text-[10px]">
                                 W:{s.proctorWarningsCount}/{PROCTOR_MAX_WARNINGS}
                               </span>
                             )}
@@ -1788,7 +1788,7 @@ export function MockArenaPanel({
                                 type="button"
                                 disabled={busyStudentId === s.id}
                                 onClick={() => void handleStudentAction(s.id, 'UNLOCK_PROCTOR')}
-                                className="px-2 py-1 rounded bg-[#00FF9D] text-[#020509] font-mono text-[10px] font-bold hover:bg-[#52FFC0]"
+                                className="px-2 py-1 rounded bg-[#00FF9D] text-[#020408] font-mono text-[10px] font-bold hover:brightness-110"
                               >
                                 Unlock
                               </button>
@@ -1798,7 +1798,7 @@ export function MockArenaPanel({
                                 type="button"
                                 onClick={() => setXrayMockStudentId(s.id)}
                                 title="Open Mock Operator X-Ray & Live Overrides"
-                                className="px-2 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/55 hover:bg-[#F59E0B] text-[#FCD34D] hover:text-[#050810] font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
+                                className="px-2 py-1 rounded bg-[#FFB800]/15 border border-[#FFB800]/55 hover:bg-[#FFB800] text-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
                               >
                                 <Crosshair className="w-3 h-3" /> X-Ray
                               </button>
@@ -1808,7 +1808,7 @@ export function MockArenaPanel({
                               disabled={busyStudentId === s.id}
                               onClick={() => openEditStudentModal(s)}
                               title="Edit mock operator profile & code"
-                              className="p-1.5 rounded bg-[#0B0D12] border border-[#232A38] hover:border-[#FCD34D] text-slate-300 hover:text-[#FCD34D]"
+                              className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-[#F5F8FC] hover:text-[#FFB800]"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1817,7 +1817,7 @@ export function MockArenaPanel({
                               disabled={busyStudentId === s.id}
                               onClick={() => void handleStudentAction(s.id, 'RECOVER_SESSION')}
                               title="Clear active login session"
-                              className="p-1.5 rounded bg-[#0B0D12] border border-[#232A38] hover:border-[#00F0FF] text-slate-300"
+                              className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#00F0FF] text-[#F5F8FC]"
                             >
                               <Unlock className="w-3.5 h-3.5" />
                             </button>
@@ -1826,7 +1826,7 @@ export function MockArenaPanel({
                               disabled={busyStudentId === s.id}
                               onClick={() => void handleStudentAction(s.id, 'RESET_PROGRESS')}
                               title="Reset this student's mock progress"
-                              className="p-1.5 rounded bg-[#0B0D12] border border-[#232A38] hover:border-[#F59E0B] text-slate-300"
+                              className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-[#F5F8FC]"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                             </button>
@@ -1835,7 +1835,7 @@ export function MockArenaPanel({
                               disabled={busyStudentId === s.id}
                               onClick={() => void handleStudentAction(s.id, 'REGENERATE_CODE')}
                               title="Regenerate access code"
-                              className="p-1.5 rounded bg-[#0B0D12] border border-[#232A38] hover:border-[#00FF9D] text-slate-300"
+                              className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#00FF9D] text-[#F5F8FC]"
                             >
                               <KeyRound className="w-3.5 h-3.5" />
                             </button>
@@ -1844,7 +1844,7 @@ export function MockArenaPanel({
                               disabled={busyStudentId === s.id}
                               onClick={() => void handleDeleteStudent(s.id, s.mockId)}
                               title="Delete mock operator"
-                              className="p-1.5 rounded bg-[#0B0D12] border border-[#232A38] hover:border-[#FF2A5F] text-slate-400 hover:text-[#FF5C85]"
+                              className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#FF2A5F] text-[#B8C4D4] hover:text-[#FF2A5F]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1870,7 +1870,7 @@ export function MockArenaPanel({
             <button
               type="button"
               onClick={() => setShowCreateBatch((v) => !v)}
-              className="px-3.5 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-semibold text-xs flex items-center gap-1.5 hover:bg-[#FBBF24]"
+              className="px-3.5 py-2 rounded-lg bg-[#FFB800] text-[#020408] font-semibold text-xs flex items-center gap-1.5 hover:bg-[#FFB800]"
             >
               <Plus className="w-3.5 h-3.5" />
               New Mock Batch
@@ -1880,44 +1880,44 @@ export function MockArenaPanel({
           {showCreateBatch && (
             <form
               onSubmit={handleCreateBatch}
-              className="bg-[#06070A] border border-[#F59E0B]/45 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+              className="bg-[#020408] border border-[#FFB800]/45 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
             >
               <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">Batch Code</label>
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Batch Code</label>
                 <input
                   required
                   value={batchCode}
                   onChange={(e) => setBatchCode(e.target.value)}
                   placeholder="MOCK-02"
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] font-mono text-xs uppercase text-white"
+                  className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] font-mono text-xs uppercase text-white"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">Batch Name</label>
+                <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Batch Name</label>
                 <input
                   required
                   value={batchName}
                   onChange={(e) => setBatchName(e.target.value)}
                   placeholder="Mock Practice Trial — Group B"
-                  className="w-full px-3 py-2 rounded-lg bg-[#000000] border border-[#232A38] text-xs text-white"
+                  className="w-full px-3 py-2 rounded-lg bg-[#020408] border border-[#212B3B] text-xs text-white"
                 />
               </div>
               <div className="flex gap-2">
                 <div className="w-24">
-                  <label className="block text-[11px] font-mono text-slate-400 mb-1">Mins</label>
+                  <label className="block text-[11px] font-mono text-[#B8C4D4] mb-1">Mins</label>
                   <input
                     type="number"
                     min={5}
                     max={240}
                     value={batchDuration}
                     onChange={(e) => setBatchDuration(Number(e.target.value))}
-                    className="w-full px-2.5 py-2 rounded-lg bg-[#000000] border border-[#232A38] font-mono text-xs text-white"
+                    className="w-full px-2.5 py-2 rounded-lg bg-[#020408] border border-[#212B3B] font-mono text-xs text-white"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={createBatchBusy}
-                  className="flex-1 px-3 py-2 rounded-lg bg-[#F59E0B] text-[#050810] font-bold text-xs hover:bg-[#FBBF24] disabled:opacity-50"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#FFB800] text-[#020408] font-bold text-xs hover:bg-[#FFB800] disabled:opacity-50"
                 >
                   {createBatchBusy ? 'Creating...' : 'Create'}
                 </button>
@@ -1929,26 +1929,26 @@ export function MockArenaPanel({
             {batches.map((b) => (
               <div
                 key={b.id}
-                className="bg-[#06070A] border border-[#1E2430] rounded-xl p-5 space-y-4"
+                className="bg-[#020408] border border-[#212B3B] rounded-xl p-5 space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-[#FCD34D]">{b.batchCode}</span>
+                      <span className="font-mono text-sm font-bold text-[#FFB800]">{b.batchCode}</span>
                       <span
                         className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
                           b.status === 'RUNNING'
                             ? 'bg-[#00FF9D]/15 text-[#00FF9D]'
                             : b.status === 'LOGIN_OPEN'
-                              ? 'bg-[#00F0FF]/15 text-[#00F0FF]'
-                              : 'bg-white/10 text-slate-300'
+                              ? 'bg-[#00F0FF]/15 text-[#35D9FF]'
+                              : 'bg-white/10 text-[#F5F8FC]'
                         }`}
                       >
                         {b.status}
                       </span>
                     </div>
                     <div className="text-sm font-semibold text-white mt-1">{b.name}</div>
-                    <div className="text-xs text-slate-400 mt-1 font-mono">
+                    <div className="text-xs text-[#B8C4D4] mt-1 font-mono">
                       {b.durationMinutes} min · {b.studentCount} operators · {b.onlineCount} online ·{' '}
                       {b.completedCount} completed
                     </div>
@@ -1958,7 +1958,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => openEditBatchModal(b)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[#FCD34D] hover:bg-white/5"
+                      className="p-1.5 rounded-lg text-[#B8C4D4] hover:text-[#FFB800] hover:bg-white/5"
                       title="Edit mock batch code, name, or duration"
                     >
                       <Pencil className="w-4 h-4" />
@@ -1967,7 +1967,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => void handleDeleteBatch(b.id, b.batchCode)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-[#FF5C85] hover:bg-white/5"
+                      className="p-1.5 rounded-lg text-[#B8C4D4] hover:text-[#FF2A5F] hover:bg-white/5"
                       title="Delete mock batch"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1981,7 +1981,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => void handleBatchAction(b.id, 'open-login')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/45 text-[#00F0FF] text-xs font-semibold"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/45 text-[#35D9FF] text-xs font-semibold"
                     >
                       Open Login
                     </button>
@@ -1991,7 +1991,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => void handleBatchAction(b.id, 'start')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020509] text-xs font-bold flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-lg bg-[#00FF9D] text-[#020408] text-xs font-bold flex items-center gap-1"
                     >
                       <Play className="w-3 h-3" /> Start Mock
                     </button>
@@ -2001,7 +2001,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => void handleBatchAction(b.id, 'lock')}
-                      className="px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D] text-xs font-semibold"
+                      className="px-3 py-1.5 rounded-lg bg-[#FFB800]/15 border border-[#FFB800]/45 text-[#FFB800] text-xs font-semibold"
                     >
                       Lock Login
                     </button>
@@ -2011,7 +2011,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => void handleBatchAction(b.id, 'restart')}
-                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF] text-[#020509] text-xs font-bold"
+                      className="px-3 py-1.5 rounded-lg bg-[#00F0FF] text-[#020408] text-xs font-bold"
                     >
                       Restart Batch
                     </button>
@@ -2021,7 +2021,7 @@ export function MockArenaPanel({
                       type="button"
                       disabled={busyBatchId === b.id}
                       onClick={() => void handleBatchAction(b.id, 'close')}
-                      className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/15 border border-[#FF2A5F]/45 text-[#FF6B8E] text-xs font-semibold flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-lg bg-[#FF2A5F]/15 border border-[#FF2A5F]/45 text-[#FF2A5F] text-xs font-semibold flex items-center gap-1"
                     >
                       <Square className="w-3 h-3" /> Close
                     </button>
@@ -2043,7 +2043,7 @@ export function MockArenaPanel({
               <h3 className="font-display text-base font-bold text-white">
                 Mock Arena Live Leaderboard (Out of {MOCK_TOTAL_CHALLENGES})
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#B8C4D4]">
                 Ranked by Correct answers first, then Total Completed, then fastest stopwatch time.
               </p>
             </div>
@@ -2056,17 +2056,17 @@ export function MockArenaPanel({
                   'chronosphere-mock-results-timing.csv'
                 )
               }
-              className="px-3.5 py-2 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:bg-[#00FF9D]/22 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
+              className="px-3.5 py-2 rounded-lg bg-[#00FF9D]/12 border border-[#00FF9D]/45 hover:brightness-110/22 text-xs font-semibold text-[#00FF9D] flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>{csvBusy ? 'Exporting CSV...' : 'Export Scores & Timing CSV'}</span>
             </button>
           </div>
 
-          <div className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-x-auto">
+          <div className="bg-[#020408] border border-[#212B3B] rounded-xl overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#1E2430] bg-[#000000] font-mono text-[11px] text-[#8B97AB]">
+                <tr className="border-b border-[#212B3B] bg-[#020408] font-mono text-[11px] text-[#B8C4D4]">
                   <th className="py-3 px-4">Rank</th>
                   <th className="py-3 px-4">Mock Operator</th>
                   <th className="py-3 px-4">Batch</th>
@@ -2077,26 +2077,26 @@ export function MockArenaPanel({
                   {isSuperAdmin && <th className="py-3 px-4 text-right">X-Ray</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#141923]">
+              <tbody className="divide-y divide-[#070A11]">
                 {leaderboard.length === 0 ? (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 8 : 7} className="py-8 text-center text-slate-500">
+                    <td colSpan={isSuperAdmin ? 8 : 7} className="py-8 text-center text-[#B8C4D4]">
                       No mock runs recorded yet. Switch to Mock Mode and sign in with any Mock Operator ID.
                     </td>
                   </tr>
                 ) : (
                   leaderboard.map((row) => (
                     <tr key={row.id} className="hover:bg-white/[0.02]">
-                      <td className="py-3 px-4 font-mono font-bold text-[#FCD34D]">#{row.rank}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-[#FFB800]">#{row.rank}</td>
                       <td className="py-3 px-4">
                         <div className="font-semibold text-white">{row.fullName}</div>
-                        <div className="font-mono text-[11px] text-slate-400">{row.mockId}</div>
+                        <div className="font-mono text-[11px] text-[#B8C4D4]">{row.mockId}</div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-300">{row.batchCode}</td>
+                      <td className="py-3 px-4 font-mono text-[#F5F8FC]">{row.batchCode}</td>
                       <td className="py-3 px-4 font-mono font-bold text-[#00FF9D] tabular-nums">
                         {row.correctChallenges} / {MOCK_TOTAL_CHALLENGES}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-300 tabular-nums">
+                      <td className="py-3 px-4 font-mono text-[#F5F8FC] tabular-nums">
                         {row.completedChallenges} / {MOCK_TOTAL_CHALLENGES}
                       </td>
                       <td className="py-3 px-4 font-mono text-white tabular-nums whitespace-nowrap">
@@ -2106,7 +2106,7 @@ export function MockArenaPanel({
                             : row.liveElapsedMs;
                           return (
                             <span className="inline-flex items-center gap-1.5">
-                              <span className={row.isTimerRunning ? 'text-[#00F0FF] font-bold' : 'text-white'}>
+                              <span className={row.isTimerRunning ? 'text-[#35D9FF] font-bold' : 'text-white'}>
                                 {formatDurationMs(liveMs)}
                               </span>
                               {row.isTimerRunning && (
@@ -2127,7 +2127,7 @@ export function MockArenaPanel({
                             {busyStudentId === row.id ? 'Unlocking...' : 'LOCKED · Click to Unlock'}
                           </button>
                         ) : (
-                          <span className="font-mono text-slate-400">
+                          <span className="font-mono text-[#B8C4D4]">
                             {row.proctorWarningsCount}/{PROCTOR_MAX_WARNINGS} warnings
                           </span>
                         )}
@@ -2138,7 +2138,7 @@ export function MockArenaPanel({
                             type="button"
                             onClick={() => setXrayMockStudentId(row.id)}
                             title="Open Mock Operator X-Ray & Live Overrides"
-                            className="px-2.5 py-1 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/55 hover:bg-[#F59E0B] text-[#FCD34D] hover:text-[#050810] font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
+                            className="px-2.5 py-1 rounded bg-[#FFB800]/15 border border-[#FFB800]/55 hover:bg-[#FFB800] text-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
                           >
                             <Crosshair className="w-3 h-3" /> X-Ray
                           </button>
@@ -2157,13 +2157,13 @@ export function MockArenaPanel({
        * SUB-TAB 4: 20 MOCK QUESTIONS & ANSWER KEYS (SUPER ADMIN ONLY)
        * ===================================================================== */}
       {subTab === 'QUESTIONS' && (
-        <div className="bg-[#06070A] border border-[#1E2430] rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#1E2430] bg-[#000000] flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#212B3B] bg-[#020408] flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-base font-bold text-white">
                 Mock Practice Catalog — {MOCK_TOTAL_CHALLENGES} Questions (M01–M20) + 3 Gate Mini-Games
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#B8C4D4] mt-0.5">
                 Zero overlap with the 100 official competition questions. Illustrated PDF includes chamber images, visual station screens, all 3 Gate-Breaker mini-games, and complete answer keys.
               </p>
             </div>
@@ -2172,7 +2172,7 @@ export function MockArenaPanel({
                 type="button"
                 disabled={pdfBusy !== null}
                 onClick={() => void handleDownloadMockQuestionsPdf(false)}
-                className="px-3.5 py-2 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/50 hover:bg-[#00F0FF]/25 text-xs font-semibold text-[#8BF7FF] inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3.5 py-2 rounded-lg bg-[#00F0FF]/14 border border-[#00F0FF]/50 hover:bg-[#35D9FF]/25 text-xs font-semibold text-[#35D9FF] inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <FileText className="w-3.5 h-3.5" />
                 {pdfBusy === 'BOOKLET' ? 'Generating Illustrated PDF...' : '20Q + Mini-Games Booklet PDF (With Images)'}
@@ -2181,7 +2181,7 @@ export function MockArenaPanel({
                 type="button"
                 disabled={pdfBusy !== null}
                 onClick={() => void handleDownloadMockQuestionsPdf(true)}
-                className="px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#050810] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3.5 py-2 rounded-lg bg-[#FFB800] hover:bg-[#FFB800] text-[#020408] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 {pdfBusy === 'KEY' ? 'Generating Master Key...' : '20Q + Mini-Games Master Key PDF (With Images)'}
@@ -2191,7 +2191,7 @@ export function MockArenaPanel({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#1E2430] bg-[#04060B] font-mono text-[11px] text-[#8B97AB]">
+                <tr className="border-b border-[#212B3B] bg-[#020408] font-mono text-[11px] text-[#B8C4D4]">
                   <th className="py-3 px-4">ID</th>
                   <th className="py-3 px-4">Chamber</th>
                   <th className="py-3 px-4">Engine</th>
@@ -2200,12 +2200,12 @@ export function MockArenaPanel({
                   <th className="py-3 px-4">Server Answer Key</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#141923]">
+              <tbody className="divide-y divide-[#070A11]">
                 {questions.map((q) => (
                   <tr key={q.id} className="hover:bg-white/[0.02]">
-                    <td className="py-3 px-4 font-mono font-bold text-[#FCD34D]">{q.id}</td>
-                    <td className="py-3 px-4 text-slate-300">{q.obstacleTitle}</td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-[#00F0FF]">{q.category}</td>
+                    <td className="py-3 px-4 font-mono font-bold text-[#FFB800]">{q.id}</td>
+                    <td className="py-3 px-4 text-[#F5F8FC]">{q.obstacleTitle}</td>
+                    <td className="py-3 px-4 font-mono text-[11px] text-[#35D9FF]">{q.category}</td>
                     <td className="py-3 px-4">
                       <div className="font-semibold text-white">{q.title}</div>
                       {q.rewardItem && (
@@ -2214,7 +2214,7 @@ export function MockArenaPanel({
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-400">{q.difficulty}</td>
+                    <td className="py-3 px-4 font-mono text-[11px] text-[#B8C4D4]">{q.difficulty}</td>
                     <td className="py-3 px-4 font-mono text-[11px] text-[#00FF9D] max-w-xs break-words">
                       {q.answerPreview}
                     </td>
@@ -2229,20 +2229,20 @@ export function MockArenaPanel({
       {/* Edit Mock Operator Modal */}
       {editingStudent && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/85 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#020408]/85 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleSaveEditStudent}
-            className="w-full max-w-md bg-[#06070A] border border-[#F59E0B]/55 rounded-xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-[#020408] border border-[#FFB800]/55 rounded-xl p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-white">Edit Mock Operator</h3>
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-[#B8C4D4] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2250,45 +2250,45 @@ export function MockArenaPanel({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs text-slate-300 mb-1">Mock Operator ID</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Mock Operator ID</label>
                 <input
                   required
                   value={editMockId}
                   onChange={(e) => setEditMockId(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase text-[#FCD34D]"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-sm uppercase text-[#FFB800]"
                 />
               </div>
               <div className="col-span-2">
-                <label className="block text-xs text-slate-300 mb-1">Full Name</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Full Name</label>
                 <input
                   required
                   value={editFullName}
                   onChange={(e) => setEditFullName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm text-white"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Class</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Class</label>
                 <input
                   value={editClassName}
                   onChange={(e) => setEditClassName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm text-white"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Section</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Section</label>
                 <input
                   value={editSection}
                   onChange={(e) => setEditSection(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm uppercase text-white"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm uppercase text-white"
                 />
               </div>
               <div className="col-span-2">
-                <label className="block text-xs text-slate-300 mb-1">Mock Batch</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Mock Batch</label>
                 <select
                   value={editBatchId}
                   onChange={(e) => setEditBatchId(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm text-white"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm text-white"
                 >
                   {batches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -2298,7 +2298,7 @@ export function MockArenaPanel({
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className="block text-xs text-[#F5F8FC] mb-1">
                   Mock Access Code (leave blank to keep current)
                 </label>
                 <div className="flex gap-2">
@@ -2307,30 +2307,30 @@ export function MockArenaPanel({
                     onChange={(e) => setEditAccessCode(e.target.value.toUpperCase())}
                     maxLength={32}
                     placeholder="e.g. MOCK-2026"
-                    className="flex-1 px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase text-[#00FF9D]"
+                    className="flex-1 px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-sm uppercase text-[#00FF9D]"
                   />
                   <button
                     type="button"
                     onClick={() => setEditAccessCode(generateRandomCodeDraft())}
-                    className="px-3 py-2 rounded-md bg-[#0B0D12] border border-[#232A38] hover:border-[#F59E0B] text-xs font-mono text-[#FCD34D] inline-flex items-center gap-1"
+                    className="px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-xs font-mono text-[#FFB800] inline-flex items-center gap-1"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> Random
                   </button>
                 </div>
               </div>
-              <label className="col-span-2 flex items-center justify-between text-xs text-slate-300 pt-1 cursor-pointer">
+              <label className="col-span-2 flex items-center justify-between text-xs text-[#F5F8FC] pt-1 cursor-pointer">
                 <span>Account Active (Allowed to Sign In)</span>
                 <input
                   type="checkbox"
                   checked={editIsActive}
                   onChange={(e) => setEditIsActive(e.target.checked)}
-                  className="w-4 h-4 accent-[#F59E0B]"
+                  className="w-4 h-4 accent-[#FFB800]"
                 />
               </label>
             </div>
 
             {editStudentError && (
-              <div className="rounded-md bg-[#FF2A5F]/15 border border-[#FF2A5F]/50 px-3 py-2 text-xs text-[#FFD5E0]">
+              <div className="rounded-md bg-[#FF2A5F]/15 border border-[#FF2A5F]/50 px-3 py-2 text-xs text-[#F5F8FC]">
                 {editStudentError}
               </div>
             )}
@@ -2339,14 +2339,14 @@ export function MockArenaPanel({
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="px-4 py-2 rounded-md bg-[#000000] border border-[#232A38] text-xs text-slate-300"
+                className="px-4 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={editStudentBusy}
-                className="px-5 py-2 rounded-md bg-[#F59E0B] text-[#050810] text-xs font-bold hover:bg-[#FBBF24] disabled:opacity-50"
+                className="px-5 py-2 rounded-md bg-[#FFB800] text-[#020408] text-xs font-bold hover:bg-[#FFB800] disabled:opacity-50"
               >
                 {editStudentBusy ? 'Saving...' : 'Save Changes'}
               </button>
@@ -2358,20 +2358,20 @@ export function MockArenaPanel({
       {/* Edit Mock Batch Modal */}
       {editingBatch && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/85 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#020408]/85 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleSaveEditBatch}
-            className="w-full max-w-md bg-[#06070A] border border-[#F59E0B]/55 rounded-xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-[#020408] border border-[#FFB800]/55 rounded-xl p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-white">Edit Mock Batch</h3>
               <button
                 type="button"
                 onClick={() => setEditingBatch(null)}
-                className="text-slate-400 hover:text-white"
+                className="text-[#B8C4D4] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2379,27 +2379,27 @@ export function MockArenaPanel({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Batch Code</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Batch Code</label>
                 <input
                   required
                   value={editBatchCode}
                   onChange={(e) => setEditBatchCode(e.target.value.toUpperCase())}
                   maxLength={32}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm uppercase text-[#FCD34D]"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-sm uppercase text-[#FFB800]"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Batch Name</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Batch Name</label>
                 <input
                   required
                   value={editBatchName}
                   onChange={(e) => setEditBatchName(e.target.value)}
                   maxLength={120}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] text-sm text-white"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-300 mb-1">Duration (minutes · 5–240)</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Duration (minutes · 5–240)</label>
                 <input
                   type="number"
                   required
@@ -2407,13 +2407,13 @@ export function MockArenaPanel({
                   max={240}
                   value={editBatchDuration}
                   onChange={(e) => setEditBatchDuration(Number(e.target.value) || MOCK_DEFAULT_DURATION_MINUTES)}
-                  className="w-full px-3 py-2 rounded-md bg-[#000000] border border-[#232A38] font-mono text-sm text-white"
+                  className="w-full px-3 py-2 rounded-md bg-[#020408] border border-[#212B3B] font-mono text-sm text-white"
                 />
               </div>
             </div>
 
             {editBatchError && (
-              <div className="rounded-md bg-[#FF2A5F]/15 border border-[#FF2A5F]/50 px-3 py-2 text-xs text-[#FFD5E0]">
+              <div className="rounded-md bg-[#FF2A5F]/15 border border-[#FF2A5F]/50 px-3 py-2 text-xs text-[#F5F8FC]">
                 {editBatchError}
               </div>
             )}
@@ -2422,14 +2422,14 @@ export function MockArenaPanel({
               <button
                 type="button"
                 onClick={() => setEditingBatch(null)}
-                className="px-4 py-2 rounded-md bg-[#000000] border border-[#232A38] text-xs text-slate-300"
+                className="px-4 py-2 rounded-md bg-[#020408] border border-[#212B3B] text-xs text-[#F5F8FC]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={editBatchBusy}
-                className="px-5 py-2 rounded-md bg-[#F59E0B] text-[#050810] text-xs font-bold hover:bg-[#FBBF24] disabled:opacity-50"
+                className="px-5 py-2 rounded-md bg-[#FFB800] text-[#020408] text-xs font-bold hover:bg-[#FFB800] disabled:opacity-50"
               >
                 {editBatchBusy ? 'Saving...' : 'Save Batch'}
               </button>

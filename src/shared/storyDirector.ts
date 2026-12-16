@@ -653,7 +653,7 @@ const MOCK_SHARDS: ShardTemplate[] = [
     chapterNumber: 1,
     author: 'DIRECTOR',
     timestamp: 'SIM COMPLETE',
-    title: 'Operator Readiness Certification',
+    title: 'Operator Readiness Verification',
     body: 'All 20 Mock Arena practice stations cleared. You are fully ready for the official 100-station Chronosphere: Zero Hour mission.',
     unlockRequirement: 'Complete all 20 Mock Stations',
     minObstacles: 4,

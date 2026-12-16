@@ -139,7 +139,7 @@ function PeakRushCanvas({
       y: ((i * 419) % 1000) / 1000,
       len: 14 + (i % 5) * 14,
       speed: 0.14 + (i % 6) * 0.07,
-      tone: i % 4 === 0 ? '#00F0FF' : i % 7 === 0 ? '#FBBF24' : '#7DD3FC',
+      tone: i % 4 === 0 ? "#00F0FF" : i % 7 === 0 ? "#FFB800" : "#35D9FF",
     }));
 
     const resize = () => {
@@ -166,17 +166,17 @@ function PeakRushCanvas({
       // Deep space-spire vertical gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
       if (st.frozen) {
-        bg.addColorStop(0, '#020B18');
-        bg.addColorStop(0.55, '#041428');
-        bg.addColorStop(1, '#061D36');
+        bg.addColorStop(0, '#020712');
+        bg.addColorStop(0.55, '#041222');
+        bg.addColorStop(1, '#020408');
       } else if (st.overdrive) {
-        bg.addColorStop(0, '#090314');
-        bg.addColorStop(0.55, '#060918');
-        bg.addColorStop(1, '#1A0814');
+        bg.addColorStop(0, '#08050D');
+        bg.addColorStop(0.55, '#120906');
+        bg.addColorStop(1, '#070A11');
       } else {
-        bg.addColorStop(0, '#02040A');
-        bg.addColorStop(0.6, '#050A14');
-        bg.addColorStop(1, '#10070D');
+        bg.addColorStop(0, '#020408');
+        bg.addColorStop(0.6, '#050914');
+        bg.addColorStop(1, '#020408');
       }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
@@ -184,10 +184,10 @@ function PeakRushCanvas({
       // Parallax hexagonal spire ribs
       const scrollY = (st.altitude * 2.2) % 64;
       ctx.strokeStyle = st.overdrive
-        ? 'rgba(255, 184, 0, 0.08)'
+        ? 'rgba(255,184,0, 0.08)'
         : st.frozen
-          ? 'rgba(56, 189, 248, 0.1)'
-          : 'rgba(0, 240, 255, 0.06)';
+          ? 'rgba(0,240,255, 0.1)'
+          : 'rgba(0,240,255, 0.06)';
       ctx.lineWidth = 1;
       for (let y = -64 + scrollY; y < h + 64; y += 64) {
         ctx.beginPath();
@@ -203,7 +203,7 @@ function PeakRushCanvas({
         const px = s.x * w;
         const py = s.y * h;
         const streakLen = st.overdrive ? s.len * 2.8 : s.len * 0.7;
-        ctx.strokeStyle = st.overdrive ? (Math.random() > 0.5 ? '#FFB800' : '#00F0FF') : s.tone;
+        ctx.strokeStyle = st.overdrive ? (Math.random() > 0.5 ? "#FFB800" : "#00F0FF") : s.tone;
         ctx.globalAlpha = st.overdrive ? 0.42 : 0.22;
         ctx.lineWidth = st.overdrive ? 1.8 : 1.1;
         ctx.beginPath();
@@ -218,14 +218,14 @@ function PeakRushCanvas({
       const dangerRatio = Math.max(0, Math.min(1, 1 - gap / 160));
       const stormHeight = 56 + dangerRatio * 135;
       const stormGrad = ctx.createLinearGradient(0, h - stormHeight, 0, h);
-      stormGrad.addColorStop(0, 'rgba(255, 42, 95, 0)');
+      stormGrad.addColorStop(0, 'rgba(255,42,95, 0)');
       stormGrad.addColorStop(
         0.55,
-        st.frozen ? 'rgba(56, 189, 248, 0.14)' : `rgba(255, 42, 95, ${(0.12 + dangerRatio * 0.28).toFixed(3)})`
+        st.frozen ? 'rgba(0,240,255, 0.14)' : `rgba(255,42,95, ${(0.12 + dangerRatio * 0.28).toFixed(3)})`
       );
       stormGrad.addColorStop(
         1,
-        st.frozen ? 'rgba(56, 189, 248, 0.34)' : `rgba(255, 42, 95, ${(0.34 + dangerRatio * 0.42).toFixed(3)})`
+        st.frozen ? 'rgba(0,240,255, 0.34)' : `rgba(255,42,95, ${(0.34 + dangerRatio * 0.42).toFixed(3)})`
       );
       ctx.fillStyle = stormGrad;
       ctx.fillRect(0, h - stormHeight, w, stormHeight);
@@ -349,9 +349,9 @@ function HexPathWidget({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs font-mono text-[#A9BCD4]">
+      <div className="flex items-center justify-between text-xs font-mono text-[#35D9FF]">
         <span>{challenge.instruction}</span>
-        <span className="text-[#FCD34D] shrink-0 ml-2">
+        <span className="text-[#FFB800] shrink-0 ml-2">
           Relays {relaysHit}/{challenge.relayIndices.length}
         </span>
       </div>
@@ -373,26 +373,26 @@ function HexPathWidget({
               onClick={() => handleCellClick(idx)}
               className={`h-16 sm:h-[72px] rounded-xl border font-mono text-xs font-bold transition-all flex flex-col items-center justify-center relative ${
                 isBlocked
-                  ? 'bg-[#22070F] border-[#FF2A5F]/65 text-[#FF5C85] cursor-pointer hover:bg-[#330A16]'
+                  ? 'bg-[#020408] border-[#FF2A5F]/65 text-[#FF2A5F] cursor-pointer hover:bg-[#020408]'
                   : isCore
                     ? inPath
-                      ? 'bg-[#00FF9D] border-[#00FF9D] text-[#02080A] shadow-[0_0_24px_rgba(0,255,157,0.65)] scale-[1.04]'
+                      ? 'bg-[#00FF9D] border-[#00FF9D] text-[#020408] shadow-[0_0_22px_rgba(0,240,255,0.22)] scale-[1.04]'
                       : canStep
-                        ? 'bg-[#00FF9D]/20 border-[#00FF9D] text-[#00FF9D] shadow-[0_0_20px_rgba(0,255,157,0.35)] hover:scale-[1.04]'
-                        : 'bg-[#061812] border-[#00FF9D]/55 text-[#00FF9D]'
+                        ? 'bg-[#00FF9D]/20 border-[#00FF9D] text-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)] hover:scale-[1.04]'
+                        : 'bg-[#020408] border-[#00FF9D]/55 text-[#00FF9D]'
                     : isStart
-                      ? 'bg-[#00F0FF] border-[#00F0FF] text-[#02080D] shadow-[0_0_20px_rgba(0,240,255,0.5)]'
+                      ? 'bg-[#00F0FF] border-[#00F0FF] text-[#020408] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                       : inPath
                         ? isHead
-                          ? 'bg-[#00F0FF]/85 border-white text-[#02080D] shadow-[0_0_22px_rgba(0,240,255,0.65)] scale-[1.03]'
+                          ? 'bg-[#00F0FF]/85 border-white text-[#020408] shadow-[0_0_22px_rgba(0,240,255,0.22)] scale-[1.03]'
                           : 'bg-[#00F0FF]/35 border-[#00F0FF] text-white'
                         : isRelay
                           ? canStep
-                            ? 'bg-[#F59E0B]/30 border-[#FCD34D] text-[#FCD34D] shadow-[0_0_18px_rgba(251,191,36,0.4)] hover:scale-[1.04]'
-                            : 'bg-[#1D1405] border-[#F59E0B]/65 text-[#FCD34D]'
+                            ? 'bg-[#FFB800]/30 border-[#FFB800] text-[#FFB800] shadow-[0_0_24px_rgba(255,184,0,0.28)] hover:scale-[1.04]'
+                            : 'bg-[#070A11] border-[#FFB800]/65 text-[#FFB800]'
                           : canStep
-                            ? 'bg-[#0D1A2B] border-[#00F0FF]/70 text-[#9AEFFF] hover:bg-[#00F0FF]/20 hover:scale-[1.03]'
-                            : 'bg-[#070B14] border-white/10 text-slate-600'
+                            ? 'bg-[#070A11] border-[#00F0FF]/70 text-[#35D9FF] hover:bg-[#00F0FF]/20 hover:scale-[1.03]'
+                            : 'bg-[#020408] border-white/10 text-[#B8C4D4]'
               }`}
             >
               <span>
@@ -419,7 +419,7 @@ function HexPathWidget({
         <button
           type="button"
           onClick={() => setPath([challenge.startIndex])}
-          className="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/15 text-xs font-mono text-slate-300 hover:text-white"
+          className="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/15 text-xs font-mono text-[#F5F8FC] hover:text-white"
         >
           Reset Circuit
         </button>
@@ -499,9 +499,9 @@ function FrequencySnapWidget({
 
   return (
     <div className="space-y-6 py-2">
-      <p className="text-sm text-[#C7D7EA] text-center">{challenge.instruction}</p>
+      <p className="text-sm text-[#35D9FF] text-center">{challenge.instruction}</p>
 
-      <div className="relative h-20 rounded-xl bg-[#04070F] border border-[#00F0FF]/35 overflow-hidden px-2">
+      <div className="relative h-20 rounded-xl bg-[#020408] border border-[#00F0FF]/35 overflow-hidden px-2">
         {/* Harmonic Grid Ticks */}
         <div className="absolute inset-0 flex justify-between px-4 pointer-events-none opacity-25">
           {Array.from({ length: 19 }, (_, i) => (
@@ -511,19 +511,19 @@ function FrequencySnapWidget({
 
         {/* Neon Target Lock Window */}
         <div
-          className="absolute top-2 bottom-2 rounded-lg bg-[#00FF9D]/25 border-2 border-[#00FF9D] shadow-[0_0_24px_rgba(0,255,157,0.4)]"
+          className="absolute top-2 bottom-2 rounded-lg bg-[#00FF9D]/25 border-2 border-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]"
           style={{
             left: `${challenge.targetStart}%`,
             width: `${challenge.targetEnd - challenge.targetStart}%`,
           }}
         >
           {/* Bullseye Core Hairline */}
-          <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-1 bg-[#FCD34D] shadow-[0_0_12px_#FCD34D]" />
+          <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-1 bg-[#FFB800] " />
         </div>
 
         {/* Oscillating Scanner Needle */}
         <div
-          className="absolute top-0 bottom-0 w-2 -ml-1 rounded-full bg-white shadow-[0_0_18px_#00F0FF,0_0_32px_#00F0FF]"
+          className="absolute top-0 bottom-0 w-2 -ml-1 rounded-full bg-white border border-[#00F0FF]"
           style={{ left: `${cursor}%` }}
         />
       </div>
@@ -602,12 +602,12 @@ function NeuralFlashWidget({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs font-mono">
-        <span className={ready ? 'text-[#00FF9D] font-bold' : 'text-[#FCD34D] font-bold'}>
+        <span className={ready ? 'text-[#00FF9D] font-bold' : 'text-[#FFB800] font-bold'}>
           {ready
             ? `TAP SEQUENCE (${inputSeq.length}/${challenge.sequence.length})`
             : 'SCANNING NEURAL PATTERN — WATCH CLOSELY'}
         </span>
-        <span className="text-slate-400">3×3 Matrix</span>
+        <span className="text-[#B8C4D4]">3×3 Matrix</span>
       </div>
 
       <div className="grid grid-cols-3 gap-3 max-w-[280px] mx-auto">
@@ -623,12 +623,12 @@ function NeuralFlashWidget({
               onClick={() => handleTap(cell)}
               className={`h-20 rounded-xl border font-mono text-lg font-extrabold transition-all ${
                 isFlashing
-                  ? 'bg-[#00F0FF] border-white text-[#02070C] scale-105 shadow-[0_0_30px_rgba(0,240,255,0.85)]'
+                  ? 'bg-[#00F0FF] border-white text-[#020408] scale-105 shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                   : isHit
-                    ? 'bg-[#00FF9D]/30 border-[#00FF9D] text-[#00FF9D] shadow-[0_0_18px_rgba(0,255,157,0.4)]'
+                    ? 'bg-[#00FF9D]/30 border-[#00FF9D] text-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                     : ready
-                      ? 'bg-[#09101D] border-[#253247] text-slate-400 hover:border-[#00F0FF] hover:text-white active:scale-95'
-                      : 'bg-[#060911] border-white/10 text-slate-700'
+                      ? 'bg-[#070A11] border-[#212B3B] text-[#B8C4D4] hover:border-[#00F0FF] hover:text-white active:scale-95'
+                      : 'bg-[#020408] border-white/10 text-[#0E131E]'
               }`}
             >
               {isFlashing ? revealIndex + 1 : isHit ? hitPos + 1 : `N${cell + 1}`}
@@ -672,13 +672,13 @@ function BitGateWidget({
   return (
     <div className="space-y-5 py-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-[#C7D7EA]">{challenge.instruction}</p>
+        <p className="text-sm text-[#35D9FF]">{challenge.instruction}</p>
         <div className="font-mono text-sm font-bold tabular-nums">
-          <span className="text-slate-400">OUTPUT </span>
-          <span className={currentSum > challenge.targetValue ? 'text-[#FF5C85]' : 'text-[#00F0FF]'}>
+          <span className="text-[#B8C4D4]">OUTPUT </span>
+          <span className={currentSum > challenge.targetValue ? 'text-[#FF2A5F]' : 'text-[#35D9FF]'}>
             {currentSum}
           </span>
-          <span className="text-slate-500"> / </span>
+          <span className="text-[#B8C4D4]"> / </span>
           <span className="text-[#00FF9D]">{challenge.targetValue} MW</span>
         </div>
       </div>
@@ -693,8 +693,8 @@ function BitGateWidget({
               onClick={() => toggleBit(idx)}
               className={`py-6 rounded-xl border font-mono transition-all flex flex-col items-center justify-center gap-2 ${
                 on
-                  ? 'bg-[#00FF9D]/20 border-[#00FF9D] text-[#00FF9D] shadow-[0_0_24px_rgba(0,255,157,0.35)] -translate-y-0.5'
-                  : 'bg-[#070B14] border-white/15 text-slate-400 hover:border-[#00F0FF] hover:text-white'
+                  ? 'bg-[#00FF9D]/20 border-[#00FF9D] text-[#00FF9D] shadow-[0_0_22px_rgba(0,240,255,0.22)] -translate-y-0.5'
+                  : 'bg-[#020408] border-white/15 text-[#B8C4D4] hover:border-[#00F0FF] hover:text-white'
               }`}
             >
               <span className="text-2xl font-extrabold tabular-nums">+{weight}</span>
@@ -741,7 +741,7 @@ function QuantumSnapWidget({
 
   return (
     <div className="space-y-5 py-1">
-      <div className="rounded-xl bg-[#04070F] border border-[#00F0FF]/25 px-5 py-5 text-center">
+      <div className="rounded-xl bg-[#020408] border border-[#00F0FF]/25 px-5 py-5 text-center">
         <p className="font-mono text-base sm:text-lg font-bold text-white tracking-wide">
           {challenge.prompt}
         </p>
@@ -753,9 +753,9 @@ function QuantumSnapWidget({
             key={idx}
             type="button"
             onClick={() => handlePick(idx)}
-            className="group px-5 py-4 rounded-xl bg-[#080E1A] border border-white/15 hover:border-[#00F0FF] hover:bg-[#00F0FF]/12 text-left transition-all flex items-center gap-3.5 active:scale-[0.98]"
+            className="group px-5 py-4 rounded-xl bg-[#070A11] border border-white/15 hover:border-[#00F0FF] hover:bg-[#00F0FF]/12 text-left transition-all flex items-center gap-3.5 active:scale-[0.98]"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/45 font-mono text-xs font-bold text-[#00F0FF] flex items-center justify-center shrink-0 group-hover:bg-[#00F0FF] group-hover:text-[#02070C] transition-colors">
+            <span className="w-8 h-8 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/45 font-mono text-xs font-bold text-[#35D9FF] flex items-center justify-center shrink-0 group-hover:bg-[#35D9FF] group-hover:text-[#020408] transition-colors">
               {idx + 1}
             </span>
             <span className="font-mono text-sm sm:text-base font-bold text-white">{opt}</span>
@@ -894,8 +894,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
       setChallenge(first);
       setBreachTimerPct(100);
       setPhase('PLAYING');
-      canvasHandleRef.current?.burst('#00F0FF', 55, true);
-      triggerCallout('SPIRE LAUNCH!', '#00F0FF', 'OUTRUN THE ZERO-HOUR STORM');
+      canvasHandleRef.current?.burst("#00F0FF", 55, true);
+      triggerCallout('SPIRE LAUNCH!', "#00F0FF", 'OUTRUN THE ZERO-HOUR STORM');
     },
     [triggerCallout]
   );
@@ -955,8 +955,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
     if (phase !== 'PLAYING') return;
     if (currentRank < prevRankRef.current) {
       soundEngine.playOvertake();
-      triggerCallout(`OVERTAKE! RANK #${currentRank}`, '#FCD34D', 'CLIMBING PAST RIVALS');
-      canvasHandleRef.current?.burst('#FCD34D', 26, false);
+      triggerCallout(`OVERTAKE! RANK #${currentRank}`, "#FFB800", 'CLIMBING PAST RIVALS');
+      canvasHandleRef.current?.burst("#FFB800", 26, false);
     }
     prevRankRef.current = currentRank;
   }, [currentRank, phase, triggerCallout]);
@@ -998,23 +998,23 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
         if (nextStreak === 3) {
           soundEngine.playOverdriveIgnite();
-          canvasHandleRef.current?.burst('#FFB800', 70, true);
-          triggerCallout(`OVERDRIVE x${mult}!`, '#FFB800', `+${gain}m · POWER-UP CHARGED`);
+          canvasHandleRef.current?.burst("#FFB800", 70, true);
+          triggerCallout(`OVERDRIVE x${mult}!`, "#FFB800", `+${gain}m · POWER-UP CHARGED`);
         } else if (nextStreak >= 5) {
           soundEngine.playComboHit(nextStreak);
-          canvasHandleRef.current?.burst('#00FF9D', 62, true);
-          triggerCallout(`HYPER STREAK x${mult}!`, '#00FF9D', `+${gain}m · ${bonusLabel || 'BREACHED'}`);
+          canvasHandleRef.current?.burst("#00FF9D", 62, true);
+          triggerCallout(`HYPER STREAK x${mult}!`, "#00FF9D", `+${gain}m · ${bonusLabel || 'BREACHED'}`);
         } else {
           soundEngine.playComboHit(nextStreak);
-          canvasHandleRef.current?.burst('#00F0FF', 40, true);
-          triggerCallout(`+${gain}m`, '#00F0FF', bonusLabel || `STREAK ${nextStreak}`);
+          canvasHandleRef.current?.burst("#00F0FF", 40, true);
+          triggerCallout(`+${gain}m`, "#00F0FF", bonusLabel || `STREAK ${nextStreak}`);
         }
 
         if (mode === 'SPRINT_1000' && nextAlt >= SUMMIT_TARGET_METERS) {
           setAltitude(SUMMIT_TARGET_METERS);
           setWonSummit(true);
           soundEngine.playPeakSummitFanfare();
-          canvasHandleRef.current?.burst('#00FF9D', 95, true);
+          canvasHandleRef.current?.burst("#00FF9D", 95, true);
           setPhase('SUMMARY');
           return;
         }
@@ -1025,8 +1025,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
         if (shieldArmed) {
           setShieldArmed(false);
           soundEngine.playPowerupActivate('SHIELD');
-          canvasHandleRef.current?.burst('#A78BFA', 32, true);
-          triggerCallout('SHIELD ABSORBED!', '#C4B5FD', 'OVERDRIVE STREAK PROTECTED');
+          canvasHandleRef.current?.burst("#00F0FF", 32, true);
+          triggerCallout('SHIELD ABSORBED!', "#00F0FF", 'OVERDRIVE STREAK PROTECTED');
           spawnNextChallenge(altitude);
           return;
         }
@@ -1034,8 +1034,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
         setStreak(0);
         triggerGlitch();
         setStormAltitude((s) => Math.min(altitude - 8, s + 22));
-        canvasHandleRef.current?.burst('#FF2A5F', 28, false);
-        triggerCallout('BREACH MISSED!', '#FF4D79', 'STREAK RESET · STORM SURGING');
+        canvasHandleRef.current?.burst("#FF2A5F", 28, false);
+        triggerCallout('BREACH MISSED!', "#FF2A5F", 'STREAK RESET · STORM SURGING');
         spawnNextChallenge(altitude);
       }
     },
@@ -1051,8 +1051,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
     setBestAltitude((b) => Math.max(b, Math.round(nextAlt)));
     triggerShake();
     soundEngine.playPowerupActivate('BOOST');
-    canvasHandleRef.current?.burst('#FFB800', 75, true);
-    triggerCallout('PHASE JET +140m!', '#FFB800', 'ROCKET THRUST ENGAGED');
+    canvasHandleRef.current?.burst("#FFB800", 75, true);
+    triggerCallout('PHASE JET +140m!', "#FFB800", 'ROCKET THRUST ENGAGED');
     if (mode === 'SPRINT_1000' && nextAlt >= SUMMIT_TARGET_METERS) {
       setAltitude(SUMMIT_TARGET_METERS);
       setWonSummit(true);
@@ -1066,8 +1066,8 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
     setFreezeCharges((c) => c - 1);
     setFreezeRemainingSec((s) => s + 8);
     soundEngine.playPowerupActivate('FREEZE');
-    canvasHandleRef.current?.burst('#38BDF8', 56, true);
-    triggerCallout('CRYO FREEZE · 8s!', '#38BDF8', 'STORM HALTED & SLOW-MO SCANNER');
+    canvasHandleRef.current?.burst("#00F0FF", 56, true);
+    triggerCallout('CRYO FREEZE · 8s!', "#00F0FF", 'STORM HALTED & SLOW-MO SCANNER');
   }, [freezeCharges, phase, triggerCallout]);
 
   const useShield = useCallback(() => {
@@ -1076,7 +1076,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
     setShieldArmed(true);
     soundEngine.playPowerupActivate('SHIELD');
     canvasHandleRef.current?.burst('#A78BFA', 42, true);
-    triggerCallout('AEGIS SHIELD ARMED!', '#C4B5FD', 'NEXT MISTAKE ABSORBED');
+    triggerCallout('AEGIS SHIELD ARMED!', '#A78BFA', 'NEXT MISTAKE ABSORBED');
   }, [phase, shieldArmed, shieldCharges, triggerCallout]);
 
   useEffect(() => {
@@ -1122,7 +1122,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
   return (
     <div
-      className={`relative min-h-screen w-full overflow-hidden bg-[#02040A] text-[#F5F8FC] flex flex-col justify-between ${
+      className={`relative min-h-screen w-full overflow-hidden bg-[#020408] text-[#F5F8FC] flex flex-col justify-between ${
         isShaking ? 'kinetic-screen-shake' : ''
       }`}
     >
@@ -1142,23 +1142,23 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
           aria-hidden="true"
           className={`pointer-events-none fixed inset-0 z-10 kinetic-overdrive-aura border-4 ${
             freezeRemainingSec > 0
-              ? 'border-[#38BDF8]/65 shadow-[inset_0_0_70px_rgba(56,189,248,0.28)]'
+              ? 'border-[#00F0FF]/65 shadow-[inset_0_0_70px_rgba(0,240,255,0.28)]'
               : 'border-[#FFB800]/65 shadow-[inset_0_0_85px_rgba(255,184,0,0.26)]'
           }`}
         />
       )}
 
       {/* Top Arcade Command Bar */}
-      <header className="relative z-20 px-5 sm:px-8 py-3.5 border-b border-white/10 bg-[#02040A]/80 backdrop-blur-md flex items-center justify-between gap-4">
+      <header className="relative z-20 px-5 sm:px-8 py-3.5 border-b border-white/10 bg-[#020408]/80 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => {
             soundEngine.playUiClick();
             onExit();
           }}
-          className="px-3.5 py-2 rounded-lg chrono-btn-ghost text-xs sm:text-sm font-semibold text-slate-200 flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="px-3.5 py-2 rounded-lg chrono-btn-ghost text-xs sm:text-sm font-semibold text-[#F5F8FC] flex items-center gap-2 whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="w-4 h-4 text-[#00F0FF]" />
+          <ArrowLeft className="w-4 h-4 text-[#35D9FF]" />
           <span>Back to Title</span>
         </button>
 
@@ -1166,7 +1166,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
           <Mountain className="w-5 h-5 text-[#FFB800]" />
           <span className="text-white">PEAK RUSH</span>
           <span className="text-white/25" aria-hidden="true">·</span>
-          <span className="font-mono text-xs text-[#FCD34D]">
+          <span className="font-mono text-xs text-[#FFB800]">
             {mode === 'SPRINT_1000' ? '1,000m Spire Sprint' : 'Endless Ascent'}
           </span>
         </div>
@@ -1174,16 +1174,16 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
         <button
           type="button"
           onClick={toggleMute}
-          className="px-3.5 py-2 rounded-lg chrono-btn-ghost text-xs font-mono font-semibold text-slate-200 flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="px-3.5 py-2 rounded-lg chrono-btn-ghost text-xs font-mono font-semibold text-[#F5F8FC] flex items-center gap-2 whitespace-nowrap shrink-0"
         >
           {isMuted ? (
             <>
-              <VolumeX className="w-4 h-4 text-[#FF4D79]" />
+              <VolumeX className="w-4 h-4 text-[#FF2A5F]" />
               <span>Muted</span>
             </>
           ) : (
             <>
-              <Volume2 className="w-4 h-4 text-[#00F0FF]" />
+              <Volume2 className="w-4 h-4 text-[#35D9FF]" />
               <span>Sound On</span>
             </>
           )}
@@ -1207,7 +1207,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
               <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-white tracking-tight">
                 PEAK RUSH
               </h1>
-              <p className="text-sm sm:text-base text-[#C4D4E8] max-w-2xl mx-auto">
+              <p className="text-sm sm:text-base text-[#35D9FF] max-w-2xl mx-auto">
                 Race four rival drones up the 1,000m Chrono-Spire by cracking rapid-fire cyber breaches. Chain 3+ fast solves to ignite{' '}
                 <strong className="text-[#FFB800]">Overdrive</strong>, fire tactical power-ups, and outrun the rising Zero-Hour Storm.
               </p>
@@ -1223,15 +1223,15 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 }}
                 className={`p-5 rounded-xl border text-left transition-all ${
                   mode === 'SPRINT_1000'
-                    ? 'bg-[#FFB800]/14 border-[#FFB800] shadow-[0_0_28px_rgba(255,184,0,0.2)]'
-                    : 'bg-[#060912] border-white/12 hover:border-white/30'
+                    ? 'bg-[#FFB800]/14 border-[#FFB800] shadow-[0_0_24px_rgba(255,184,0,0.28)]'
+                    : 'bg-[#020408] border-white/12 hover:border-white/30'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-display text-lg font-bold text-white">1,000m Apex Sprint</span>
                   <Trophy className="w-5 h-5 text-[#FFB800]" />
                 </div>
-                <p className="text-xs sm:text-sm text-[#B8C7DC] mt-1.5">
+                <p className="text-xs sm:text-sm text-[#35D9FF] mt-1.5">
                   Overtake ARIA-7, VEX-09, NOVA-X, and KRONOS to reach the 1,000m summit first.
                 </p>
               </button>
@@ -1244,47 +1244,47 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 }}
                 className={`p-5 rounded-xl border text-left transition-all ${
                   mode === 'ENDLESS'
-                    ? 'bg-[#00F0FF]/14 border-[#00F0FF] shadow-[0_0_28px_rgba(0,240,255,0.2)]'
-                    : 'bg-[#060912] border-white/12 hover:border-white/30'
+                    ? 'bg-[#00F0FF]/14 border-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.22)]'
+                    : 'bg-[#020408] border-white/12 hover:border-white/30'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-display text-lg font-bold text-white">Endless Overdrive</span>
-                  <Flame className="w-5 h-5 text-[#00F0FF]" />
+                  <Flame className="w-5 h-5 text-[#35D9FF]" />
                 </div>
-                <p className="text-xs sm:text-sm text-[#B8C7DC] mt-1.5">
+                <p className="text-xs sm:text-sm text-[#35D9FF] mt-1.5">
                   No altitude ceiling. The Zero-Hour Storm accelerates forever—see how high you can climb.
                 </p>
               </button>
             </div>
 
             {/* Power-ups & Minigames Quick Briefing */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#03060D]/80 border border-white/10 rounded-xl p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#020408]/80 border border-white/10 rounded-xl p-4">
               <div className="flex items-start gap-2.5">
                 <Zap className="w-4 h-4 text-[#FFB800] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-white">Phase Jet (Key Q)</div>
-                  <div className="text-slate-400">Instant +140m rocket surge up the spire.</div>
+                  <div className="text-[#B8C4D4]">Instant +140m rocket surge up the spire.</div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Snowflake className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
+                <Snowflake className="w-4 h-4 text-[#35D9FF] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-white">Cryo Freeze (Key E)</div>
-                  <div className="text-slate-400">Halts the storm &amp; slows scanners for 8s.</div>
+                  <div className="text-[#B8C4D4]">Halts the storm &amp; slows scanners for 8s.</div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Shield className="w-4 h-4 text-[#C4B5FD] shrink-0 mt-0.5" />
+                <Shield className="w-4 h-4 text-[#35D9FF] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-white">Aegis Shield (Key R)</div>
-                  <div className="text-slate-400">Absorbs 1 miss without losing Overdrive.</div>
+                  <div className="text-[#B8C4D4]">Absorbs 1 miss without losing Overdrive.</div>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <div className="text-xs font-mono text-slate-400">
+              <div className="text-xs font-mono text-[#B8C4D4]">
                 {bestAltitude > 0 ? (
                   <>
                     Session Best: <strong className="text-[#00FF9D]">{bestAltitude}m</strong>
@@ -1315,14 +1315,14 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
           {/* LEFT RAIL: LIVE VERTICAL CHRONO-SPIRE MOUNTAIN TRACK */}
           <aside className="chrono-glass rounded-2xl p-4 flex flex-col justify-between min-h-[260px] lg:min-h-[540px] relative overflow-hidden">
             <div className="flex items-center justify-between text-xs font-mono pb-2 border-b border-white/10">
-              <span className="text-[#00F0FF] font-bold">SPIRE ASCENT</span>
+              <span className="text-[#35D9FF] font-bold">SPIRE ASCENT</span>
               <span className="text-white font-bold tabular-nums">
                 {Math.round(altitude)}m{mode === 'SPRINT_1000' ? ` / ${SUMMIT_TARGET_METERS}m` : ''}
               </span>
             </div>
 
             {/* Vertical Summit Shaft */}
-            <div className="relative flex-1 my-3 rounded-xl bg-[#03060E] border border-white/10 overflow-hidden min-h-[190px]">
+            <div className="relative flex-1 my-3 rounded-xl bg-[#020408] border border-white/10 overflow-hidden min-h-[190px]">
               {/* Summit Finish Banner */}
               <div className="absolute top-0 inset-x-0 px-2.5 py-1.5 bg-[#00FF9D]/15 border-b border-[#00FF9D]/50 text-[10px] font-mono font-bold text-[#00FF9D] flex items-center justify-between">
                 <span>APEX SUMMIT</span>
@@ -1333,7 +1333,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
               {[25, 50, 75].map((pct) => (
                 <div
                   key={pct}
-                  className="absolute inset-x-2 border-t border-dashed border-white/10 text-[9px] font-mono text-slate-600 pl-1"
+                  className="absolute inset-x-2 border-t border-dashed border-white/10 text-[9px] font-mono text-[#B8C4D4] pl-1"
                   style={{ bottom: `${pct}%` }}
                 >
                   {Math.round((spireMax * pct) / 100)}m
@@ -1344,7 +1344,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
               <div
                 className={`absolute bottom-0 inset-x-0 transition-all duration-150 ${
                   freezeRemainingSec > 0
-                    ? 'bg-gradient-to-t from-[#0EA5E9]/55 to-[#38BDF8]/15 border-t-2 border-[#38BDF8]'
+                    ? 'bg-gradient-to-t from-[#00F0FF]/55 to-[#00F0FF]/15 border-t-2 border-[#00F0FF]'
                     : 'bg-gradient-to-t from-[#FF2A5F]/65 via-[#FF2A5F]/35 to-[#FF2A5F]/10 border-t-2 border-[#FF2A5F]'
                 }`}
                 style={{ height: `${Math.max(0, toSpirePct(Math.max(0, stormAltitude)))}%` }}
@@ -1362,9 +1362,9 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: r.color, boxShadow: `0 0 10px ${r.color}` }}
                     />
-                    <span className="font-mono text-[10px] font-semibold text-slate-300">{r.name}</span>
+                    <span className="font-mono text-[10px] font-semibold text-[#F5F8FC]">{r.name}</span>
                   </div>
-                  <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                  <span className="font-mono text-[10px] text-[#B8C4D4] tabular-nums">
                     {Math.round(r.altitude)}m
                   </span>
                 </div>
@@ -1372,11 +1372,11 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
               {/* YOUR GLOWING CLIMBER DRONE */}
               <div
-                className="absolute left-2 right-2 flex items-center justify-between px-2 py-1 rounded-lg bg-[#041422]/95 border border-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.55)] transition-all duration-200"
+                className="absolute left-2 right-2 flex items-center justify-between px-2 py-1 rounded-lg bg-[#020408]/95 border border-[#00F0FF] shadow-[0_0_22px_rgba(0,240,255,0.22)] transition-all duration-200"
                 style={{ bottom: `${toSpirePct(altitude)}%` }}
               >
                 <div className="flex items-center gap-1.5">
-                  <Sparkles className={`w-3.5 h-3.5 ${isOverdrive ? 'text-[#FFB800]' : 'text-[#00F0FF]'}`} />
+                  <Sparkles className={`w-3.5 h-3.5 ${isOverdrive ? 'text-[#FFB800]' : 'text-[#35D9FF]'}`} />
                   <span className="font-mono text-[11px] font-extrabold text-white">YOU</span>
                 </div>
                 <span className="font-mono text-[11px] font-bold text-[#00FF9D] tabular-nums">
@@ -1387,10 +1387,10 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
 
             {/* Storm Margin Footer */}
             <div className="flex items-center justify-between text-xs font-mono pt-2 border-t border-white/10">
-              <span className={freezeRemainingSec > 0 ? 'text-[#38BDF8]' : stormLead < 65 ? 'text-[#FF5C85] font-bold' : 'text-slate-400'}>
+              <span className={freezeRemainingSec > 0 ? 'text-[#35D9FF]' : stormLead < 65 ? 'text-[#FF2A5F] font-bold' : 'text-[#B8C4D4]'}>
                 {freezeRemainingSec > 0 ? `FROZEN ${freezeRemainingSec.toFixed(1)}s` : `STORM GAP`}
               </span>
-              <span className={stormLead < 65 ? 'text-[#FF5C85] font-bold tabular-nums' : 'text-[#00FF9D] font-bold tabular-nums'}>
+              <span className={stormLead < 65 ? 'text-[#FF2A5F] font-bold tabular-nums' : 'text-[#00FF9D] font-bold tabular-nums'}>
                 +{stormLead}m
               </span>
             </div>
@@ -1401,9 +1401,9 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
             {/* Live Telemetry Row */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="chrono-glass rounded-xl px-4 py-3">
-                <div className="font-mono text-[11px] text-slate-400">Race Rank</div>
-                <div className="font-display text-2xl font-extrabold text-[#FCD34D] tabular-nums">
-                  #{currentRank} <span className="text-xs text-slate-400 font-mono">/ 5</span>
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Race Rank</div>
+                <div className="font-display text-2xl font-extrabold text-[#FFB800] tabular-nums">
+                  #{currentRank} <span className="text-xs text-[#B8C4D4] font-mono">/ 5</span>
                 </div>
               </div>
               <div
@@ -1411,24 +1411,24 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                   isOverdrive ? '!border-[#FFB800]/80 bg-[#FFB800]/10' : ''
                 }`}
               >
-                <div className="font-mono text-[11px] text-slate-400">Streak Thrust</div>
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Streak Thrust</div>
                 <div
                   className={`font-display text-2xl font-extrabold tabular-nums ${
-                    isOverdrive ? 'text-[#FFB800]' : 'text-[#00F0FF]'
+                    isOverdrive ? 'text-[#FFB800]' : 'text-[#35D9FF]'
                   }`}
                 >
                   ×{multiplier}
-                  <span className="text-xs font-mono ml-1.5 text-slate-300">({streak})</span>
+                  <span className="text-xs font-mono ml-1.5 text-[#F5F8FC]">({streak})</span>
                 </div>
               </div>
               <div className="chrono-glass rounded-xl px-4 py-3">
-                <div className="font-mono text-[11px] text-slate-400">Breaches</div>
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Breaches</div>
                 <div className="font-display text-2xl font-extrabold text-[#00FF9D] tabular-nums">
                   {breachesCleared}
                 </div>
               </div>
               <div className="chrono-glass rounded-xl px-4 py-3">
-                <div className="font-mono text-[11px] text-slate-400">Clock</div>
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Clock</div>
                 <div className="font-mono text-2xl font-extrabold text-white tabular-nums">
                   {elapsedSec.toFixed(1)}s
                 </div>
@@ -1441,7 +1441,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 isGlitching ? 'kinetic-glitch-hit' : ''
               } ${
                 isOverdrive
-                  ? '!border-[#FFB800]/65 shadow-[0_0_45px_rgba(255,184,0,0.16)]'
+                  ? '!border-[#FFB800]/65 shadow-[0_0_24px_rgba(255,184,0,0.28)]'
                   : '!border-[#00F0FF]/40'
               }`}
             >
@@ -1456,16 +1456,16 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
                     className={`font-mono text-xs font-bold tracking-[0.2em] ${
-                      isOverdrive ? 'text-[#FFB800]' : 'text-[#00F0FF]'
+                      isOverdrive ? 'text-[#FFB800]' : 'text-[#35D9FF]'
                     }`}
                   >
                     {challenge.label}
                   </span>
                   <div className="flex items-center gap-2 font-mono text-xs">
                     {shieldArmed && (
-                      <span className="text-[#C4B5FD] font-bold">SHIELD ACTIVE ·</span>
+                      <span className="text-[#35D9FF] font-bold">SHIELD ACTIVE ·</span>
                     )}
-                    <span className="text-slate-400">
+                    <span className="text-[#B8C4D4]">
                       Speed Bonus: <strong className="text-[#00FF9D]">{Math.round(breachTimerPct)}%</strong>
                     </span>
                   </div>
@@ -1474,7 +1474,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                   <div
                     className={`h-full transition-all duration-100 ${
                       isOverdrive
-                        ? 'bg-gradient-to-r from-[#FF5E1A] via-[#FFB800] to-[#00FF9D]'
+                        ? 'bg-gradient-to-r from-[#FF2A5F] via-[#FFB800] to-[#00FF9D]'
                         : 'bg-gradient-to-r from-[#00F0FF] to-[#00FF9D]'
                     }`}
                     style={{ width: `${breachTimerPct}%` }}
@@ -1512,7 +1512,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                   className="pointer-events-none absolute inset-x-0 top-14 flex flex-col items-center justify-center z-30 kinetic-combo-slam"
                 >
                   <div
-                    className="font-display text-3xl sm:text-4xl font-black tracking-wider drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]"
+                    className="font-display text-3xl sm:text-4xl font-black tracking-wider drop-shadow-[0_0_22px_rgba(0,240,255,0.22)]"
                     style={{ color: callout.color }}
                   >
                     {callout.text}
@@ -1535,7 +1535,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 className={`px-4 py-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                   boostCharges > 0
                     ? 'bg-[#FFB800]/14 border-[#FFB800]/70 hover:bg-[#FFB800]/24 text-white'
-                    : 'bg-[#060911]/80 border-white/10 text-slate-500 cursor-not-allowed'
+                    : 'bg-[#020408]/80 border-white/10 text-[#B8C4D4] cursor-not-allowed'
                 }`}
               >
                 <div className="min-w-0">
@@ -1543,7 +1543,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                     <Zap className="w-4 h-4 text-[#FFB800] shrink-0" />
                     <span className="truncate">Phase Jet</span>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-300">+140m · Key Q</div>
+                  <div className="font-mono text-[11px] text-[#F5F8FC]">+140m · Key Q</div>
                 </div>
                 <span className="font-mono text-base font-extrabold text-[#FFB800] tabular-nums">
                   ×{boostCharges}
@@ -1556,18 +1556,18 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 onClick={useFreeze}
                 className={`px-4 py-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                   freezeCharges > 0
-                    ? 'bg-[#38BDF8]/14 border-[#38BDF8]/70 hover:bg-[#38BDF8]/24 text-white'
-                    : 'bg-[#060911]/80 border-white/10 text-slate-500 cursor-not-allowed'
+                    ? 'bg-[#00F0FF]/14 border-[#00F0FF]/70 hover:bg-[#35D9FF]/24 text-white'
+                    : 'bg-[#020408]/80 border-white/10 text-[#B8C4D4] cursor-not-allowed'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="font-display text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                    <Snowflake className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                    <Snowflake className="w-4 h-4 text-[#35D9FF] shrink-0" />
                     <span className="truncate">Cryo Freeze</span>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-300">8s Halt · Key E</div>
+                  <div className="font-mono text-[11px] text-[#F5F8FC]">8s Halt · Key E</div>
                 </div>
-                <span className="font-mono text-base font-extrabold text-[#38BDF8] tabular-nums">
+                <span className="font-mono text-base font-extrabold text-[#35D9FF] tabular-nums">
                   ×{freezeCharges}
                 </span>
               </button>
@@ -1578,20 +1578,20 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 onClick={useShield}
                 className={`px-4 py-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                   shieldArmed
-                    ? 'bg-[#A78BFA]/25 border-[#C4B5FD] text-white shadow-[0_0_20px_rgba(167,139,250,0.3)]'
+                    ? 'bg-[#00F0FF]/25 border-[#00F0FF] text-white shadow-[0_0_22px_rgba(0,240,255,0.22)]'
                     : shieldCharges > 0
-                      ? 'bg-[#A78BFA]/14 border-[#A78BFA]/70 hover:bg-[#A78BFA]/24 text-white'
-                      : 'bg-[#060911]/80 border-white/10 text-slate-500 cursor-not-allowed'
+                      ? 'bg-[#00F0FF]/14 border-[#00F0FF]/70 hover:bg-[#35D9FF]/24 text-white'
+                      : 'bg-[#020408]/80 border-white/10 text-[#B8C4D4] cursor-not-allowed'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="font-display text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                    <Shield className="w-4 h-4 text-[#C4B5FD] shrink-0" />
+                    <Shield className="w-4 h-4 text-[#35D9FF] shrink-0" />
                     <span className="truncate">{shieldArmed ? 'Armed' : 'Aegis Shield'}</span>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-300">Guard · Key R</div>
+                  <div className="font-mono text-[11px] text-[#F5F8FC]">Guard · Key R</div>
                 </div>
-                <span className="font-mono text-base font-extrabold text-[#C4B5FD] tabular-nums">
+                <span className="font-mono text-base font-extrabold text-[#35D9FF] tabular-nums">
                   ×{shieldCharges}
                 </span>
               </button>
@@ -1620,29 +1620,29 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-              <div className="rounded-xl bg-[#04070F] border border-white/10 p-3.5">
-                <div className="font-mono text-[11px] text-slate-400">Altitude</div>
-                <div className="font-mono text-2xl font-extrabold text-[#00F0FF] tabular-nums mt-0.5">
+              <div className="rounded-xl bg-[#020408] border border-white/10 p-3.5">
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Altitude</div>
+                <div className="font-mono text-2xl font-extrabold text-[#35D9FF] tabular-nums mt-0.5">
                   {Math.round(altitude)}m
                 </div>
               </div>
-              <div className="rounded-xl bg-[#04070F] border border-white/10 p-3.5">
-                <div className="font-mono text-[11px] text-slate-400">Race Rank</div>
-                <div className="font-mono text-2xl font-extrabold text-[#FCD34D] tabular-nums mt-0.5">
+              <div className="rounded-xl bg-[#020408] border border-white/10 p-3.5">
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Race Rank</div>
+                <div className="font-mono text-2xl font-extrabold text-[#FFB800] tabular-nums mt-0.5">
                   #{currentRank} / 5
                 </div>
               </div>
-              <div className="rounded-xl bg-[#04070F] border border-white/10 p-3.5">
-                <div className="font-mono text-[11px] text-slate-400">Max Streak</div>
+              <div className="rounded-xl bg-[#020408] border border-white/10 p-3.5">
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Max Streak</div>
                 <div className="font-mono text-2xl font-extrabold text-[#00FF9D] tabular-nums mt-0.5">
                   {maxStreak}×
                 </div>
               </div>
-              <div className="rounded-xl bg-[#04070F] border border-white/10 p-3.5">
-                <div className="font-mono text-[11px] text-slate-400">Breaches</div>
+              <div className="rounded-xl bg-[#020408] border border-white/10 p-3.5">
+                <div className="font-mono text-[11px] text-[#B8C4D4]">Breaches</div>
                 <div className="font-mono text-2xl font-extrabold text-white tabular-nums mt-0.5">
                   {breachesCleared}
-                  <span className="text-xs text-slate-500 ml-1">({mistakes} miss)</span>
+                  <span className="text-xs text-[#B8C4D4] ml-1">({mistakes} miss)</span>
                 </div>
               </div>
             </div>
@@ -1664,7 +1664,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                 }}
                 className="px-6 py-3.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-white flex items-center gap-2"
               >
-                <Award className="w-4 h-4 text-[#00F0FF]" />
+                <Award className="w-4 h-4 text-[#35D9FF]" />
                 <span>Change Mode</span>
               </button>
               <button
@@ -1673,7 +1673,7 @@ export function PeakRushArena({ onExit }: { onExit: () => void }) {
                   soundEngine.playUiClick();
                   onExit();
                 }}
-                className="px-6 py-3.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-slate-300"
+                className="px-6 py-3.5 rounded-xl chrono-btn-ghost text-sm font-semibold text-[#F5F8FC]"
               >
                 Back to Title
               </button>

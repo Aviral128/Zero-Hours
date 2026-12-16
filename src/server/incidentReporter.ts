@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { db } from '../db/index.ts';
+import { db, isTransientDbError } from '../db/index.ts';
 import { technicalIncidents } from '../db/schema.ts';
 import { realtimeHub } from './realtime.ts';
 import { resolveStudentSession } from './auth.ts';
@@ -157,6 +157,16 @@ incidentsPublicRouter.post('/report', async (req: Request, res: Response) => {
       return res.status(400).json({ ok: false, error: 'Error message is required.' });
     }
 
+    const lowerMsg = message.toLowerCase();
+    if (
+      lowerMsg.includes('websocket closed without opened') ||
+      lowerMsg.includes('failed to connect to websocket') ||
+      lowerMsg.includes('resizeobserver loop') ||
+      (lowerMsg.includes('websocket') && (lowerMsg.includes('hmr') || lowerMsg.includes('vite')))
+    ) {
+      return res.status(202).json({ ok: true, ignored: true });
+    }
+
     // Best-effort actor identification without blocking unauthenticated crash reports
     let actorTag = modeTag === 'MOCK' ? 'MOCK-CLIENT' : modeTag === 'ADMIN' ? 'ADMIN-CLIENT' : 'CLIENT';
     let studentId: number | null = null;
@@ -203,6 +213,9 @@ incidentsPublicRouter.post('/report', async (req: Request, res: Response) => {
 
     return res.status(202).json({ ok: true });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ ok: false, retryable: true });
+    }
     console.error('Client incident report handler error:', err);
     return res.status(500).json({ ok: false });
   }

@@ -309,3 +309,72 @@ export interface SectorMapDef {
     label: string;
   };
 }
+
+export type LeaderboardEdition = GameMode;
+
+export type LeaderboardTimerStatus = 'FINAL' | 'LIVE' | 'PAUSED' | 'IDLE';
+
+export interface LeaderboardEntry {
+  rank: number;
+  batchRank: number | null;
+  inQualifierZone: boolean;
+  studentId: number;
+  operatorId: string;
+  fullName: string;
+  className: string;
+  section: string;
+  batchId: number | null;
+  batchCode: string;
+  batchName: string;
+  batchStatus: string;
+  currentChapter: number;
+  currentSector: string;
+  correctChallenges: number;
+  incorrectChallenges: number;
+  completedChallenges: number;
+  totalChallenges: number;
+  accuracyPct: number;
+  incorrectSubmissions: number;
+  minigameBonusPoints: number;
+  elapsedMs: number;
+  isTimerRunning: boolean;
+  timerStatus: LeaderboardTimerStatus;
+  online: boolean;
+  startedPlayingAt: string | null;
+  completedGameAt: string | null;
+  proctorLocked: boolean;
+  hasActivity: boolean;
+}
+
+export interface LeaderboardBatchOption {
+  id: number;
+  batchCode: string;
+  name: string;
+  status: string;
+  studentCount: number;
+  onlineCount: number;
+  completedCount: number;
+}
+
+export interface LeaderboardSummary {
+  totalRoster: number;
+  rankedCount: number;
+  activeNow: number;
+  completedCount: number;
+  topScore: number;
+  fastestFinishMs: number | null;
+  avgScore: number | null;
+}
+
+export interface LeaderboardSnapshot {
+  edition: LeaderboardEdition;
+  activeSystemMode: GameMode;
+  totalChallenges: number;
+  qualifiersPerBatch: number;
+  batches: LeaderboardBatchOption[];
+  classes: string[];
+  summary: LeaderboardSummary;
+  entries: LeaderboardEntry[];
+  serverNowMs: number;
+}
+

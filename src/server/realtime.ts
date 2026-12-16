@@ -66,6 +66,27 @@ class RealtimeHub {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
+    // Prevent reconnect-storm socket leaks by capping concurrent SSE streams per student
+    if ((channel === 'BATCH' || channel === 'MOCK_BATCH') && studentId !== undefined) {
+      const MAX_PER_STUDENT = 3;
+      const existingIds: string[] = [];
+      for (const [cid, c] of this.clients) {
+        if (c.channel === channel && c.studentId === studentId) {
+          existingIds.push(cid);
+        }
+      }
+      while (existingIds.length >= MAX_PER_STUDENT) {
+        const oldestId = existingIds.shift()!;
+        const oldClient = this.clients.get(oldestId);
+        this.clients.delete(oldestId);
+        try {
+          oldClient?.res.end();
+        } catch {
+          // ignore closed socket
+        }
+      }
+    }
+
     this.clients.set(id, {
       id,
       res,
@@ -81,6 +102,23 @@ class RealtimeHub {
     });
 
     return id;
+  }
+
+  closeAll() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    for (const [id, client] of this.clients) {
+      this.clients.delete(id);
+      try {
+        if (!client.res.writableEnded && !client.res.destroyed) {
+          client.res.end();
+        }
+      } catch {
+        // ignore
+      }
+    }
   }
 
   remove(id: string) {

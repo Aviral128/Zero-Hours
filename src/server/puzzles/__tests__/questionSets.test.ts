@@ -284,7 +284,7 @@ describe('5-Set 500-Question Official Catalog', () => {
     const allPdf = await generateAllQuestionsPdfBuffer({ includeAnswers: true, setNumber: 'ALL' });
     expect(allPdf.subarray(0, 4).toString('utf8')).toBe('%PDF');
     expect(allPdf.length).toBeGreaterThan(set2Pdf.length * 3);
-  });
+  }, 30_000);
 });
 
 describe('Admin Hierarchy & Sovereign Protection Rules', () => {

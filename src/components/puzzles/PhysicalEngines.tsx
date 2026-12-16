@@ -38,7 +38,7 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const wireColors = ['#35D9FF', '#8B5CF6', '#38BDF8', '#F472B6', '#FBBF24'];
+  const wireColors = ['#00F0FF', '#00FF9D', '#A78BFA', '#FF2A5F', '#FFB800'];
 
   const handleTargetClick = (targetId: string) => {
     if (disabled || submitting) return;
@@ -88,11 +88,11 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
 
   return (
     <div className="space-y-4">
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-[#B8C4D4]">
         Select a cable on the left, then select a target socket on the right to connect or reroute. Click a connected socket with no cable selected to unplug it.
       </div>
 
-      <div className="relative bg-[#070A12] border border-slate-800 rounded-lg p-5">
+      <div className="relative bg-[#020408] border border-[#212B3B] rounded-lg p-5">
         <div className="grid grid-cols-[1fr_140px_1fr] items-center gap-2 relative">
           {/* Sources column */}
           <div className="space-y-3 z-10">
@@ -106,10 +106,10 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
                   onClick={() => handleSourceClick(src.id)}
                   className={`w-full h-13 px-4 rounded-md border flex items-center justify-between transition-colors text-sm font-medium ${
                     isSelected
-                      ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#E5F1FF]'
+                      ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#F5F8FC]'
                       : connectedTarget
-                        ? 'bg-[#101827] border-[#35D9FF]/50 text-[#E5F1FF]'
-                        : 'bg-[#101827] border-slate-700 text-slate-300 hover:border-slate-500'
+                        ? 'bg-[#070A11] border-[#00F0FF]/50 text-[#F5F8FC]'
+                        : 'bg-[#070A11] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -168,22 +168,22 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
                   onClick={() => handleTargetClick(tgt.id)}
                   className={`w-full h-13 px-4 rounded-md border flex items-center justify-between transition-colors text-sm font-medium ${
                     selectedSource
-                      ? 'bg-[#101827] border-[#8B5CF6]/70 text-[#E5F1FF] hover:bg-[#8B5CF6]/15'
+                      ? 'bg-[#070A11] border-[#00F0FF]/70 text-[#F5F8FC] hover:bg-[#00F0FF]/15'
                       : isLinked
-                        ? 'bg-[#101827] border-[#35D9FF]/50 text-[#E5F1FF]'
-                        : 'bg-[#101827] border-slate-700 text-slate-300 hover:border-slate-500'
+                        ? 'bg-[#070A11] border-[#00F0FF]/50 text-[#F5F8FC]'
+                        : 'bg-[#070A11] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                   }`}
                 >
                   <span
                     className="w-3 h-3 rounded-full border"
                     style={{
                       backgroundColor: isLinked ? wireColors[linkedSrcIdx % wireColors.length] : 'transparent',
-                      borderColor: isLinked ? wireColors[linkedSrcIdx % wireColors.length] : '#64748B',
+                      borderColor: isLinked ? wireColors[linkedSrcIdx % wireColors.length] : "#B8C4D4",
                     }}
                   />
                   <span className="flex items-center gap-2.5">
                     <span>{tgt.label}</span>
-                    {tgt.symbol && <ShapeIcon shape={tgt.symbol} className="w-4 h-4 text-[#8B5CF6]" />}
+                    {tgt.symbol && <ShapeIcon shape={tgt.symbol} className="w-4 h-4 text-[#35D9FF]" />}
                   </span>
                 </button>
               );
@@ -196,7 +196,7 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
         <button
           type="button"
           onClick={handleClear}
-          className="px-4 py-2 text-xs font-medium text-slate-300 border border-slate-700 rounded-md hover:border-slate-500 transition-colors"
+          className="px-4 py-2 text-xs font-medium text-[#F5F8FC] border border-[#212B3B] rounded-md hover:border-[#B8C4D4] transition-colors"
         >
           Reset Cables
         </button>
@@ -205,7 +205,7 @@ export function WiringEngine({ challenge, onSubmit, disabled }: EngineProps) {
           data-challenge-submit="true"
           disabled={disabled || submitting}
           onClick={handleVerify}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-50 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-50 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Confirm Connections'}
         </button>
@@ -264,11 +264,11 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
                 }}
                 className={`p-4 rounded-lg border flex flex-col items-center gap-3 transition-colors ${
                   active
-                    ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#E5F1FF]'
-                    : 'bg-[#070A12] border-slate-800 text-slate-300 hover:border-slate-600'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#F5F8FC]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                 }`}
               >
-                <ShapeIcon shape={t.shape} className={`w-8 h-8 ${active ? 'text-[#35D9FF]' : 'text-slate-400'}`} />
+                <ShapeIcon shape={t.shape} className={`w-8 h-8 ${active ? 'text-[#35D9FF]' : 'text-[#B8C4D4]'}`} />
                 <span className="text-sm font-medium">{t.label}</span>
               </button>
             );
@@ -280,7 +280,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
             data-challenge-submit="true"
             disabled={disabled || submitting || !selectedSingle}
             onClick={handleSubmit}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Insert Token'}
           </button>
@@ -307,14 +307,14 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
                 onClick={() => toggle(t.id)}
                 className={`p-4 rounded-lg border flex items-center justify-between transition-colors ${
                   active
-                    ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#E5F1FF]'
-                    : 'bg-[#070A12] border-slate-800 text-slate-300 hover:border-slate-600'
+                    ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#F5F8FC]'
+                    : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                 }`}
               >
                 <span className="text-sm font-medium">{t.label}</span>
                 <span
                   className={`w-5 h-5 rounded border flex items-center justify-center ${
-                    active ? 'bg-[#35D9FF] border-[#35D9FF] text-[#070A12]' : 'border-slate-600'
+                    active ? 'bg-[#00F0FF] border-[#00F0FF] text-[#020408]' : 'border-[#B8C4D4]'
                   }`}
                 >
                   {active && <Check className="w-3.5 h-3.5" />}
@@ -329,7 +329,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
             data-challenge-submit="true"
             disabled={disabled || submitting || selectedMulti.length === 0}
             onClick={handleSubmit}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Engage Authorization Slots'}
           </button>
@@ -347,15 +347,15 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
     };
     return (
       <div className="space-y-5 max-w-sm mx-auto">
-        <div className="bg-[#070A12] border border-slate-800 rounded-lg p-4 text-center">
-          <div className="text-xs text-slate-400 mb-2">{String(cfg.prompt || 'Enter Code')}</div>
+        <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-4 text-center">
+          <div className="text-xs text-[#B8C4D4] mb-2">{String(cfg.prompt || 'Enter Code')}</div>
           <input
             type="text"
             inputMode="numeric"
             maxLength={digits}
             value={keypadValue}
             onChange={(e) => setKeypadValue(e.target.value.replace(/[^0-9]/g, '').slice(0, digits))}
-            className="w-full text-center font-mono text-3xl tracking-[0.4em] bg-[#101827] border border-slate-700 rounded-md py-3 text-[#35D9FF] focus:outline-none focus:border-[#35D9FF]"
+            className="w-full text-center font-mono text-3xl tracking-[0.4em] bg-[#070A11] border border-[#212B3B] rounded-md py-3 text-[#35D9FF] focus:outline-none focus:border-[#00F0FF]"
             placeholder={'•'.repeat(digits)}
           />
         </div>
@@ -369,7 +369,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
                 else if (key === 'DEL') setKeypadValue((v) => v.slice(0, -1));
                 else pushDigit(key);
               }}
-              className="py-3 rounded-md bg-[#101827] border border-slate-800 hover:border-[#35D9FF]/60 font-mono text-base text-[#E5F1FF] transition-colors"
+              className="py-3 rounded-md bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF]/60 font-mono text-base text-[#F5F8FC] transition-colors"
             >
               {key}
             </button>
@@ -380,7 +380,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
           data-challenge-submit="true"
           disabled={disabled || submitting || keypadValue.length !== digits}
           onClick={handleSubmit}
-          className="w-full py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="w-full py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Submit Authorization Code'}
         </button>
@@ -395,8 +395,8 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
       <div className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {chambers.map((ch) => (
-            <div key={ch.id} className="bg-[#070A12] border border-slate-800 rounded-lg p-4 space-y-3">
-              <div className="text-sm font-semibold text-[#E5F1FF]">{ch.label}</div>
+            <div key={ch.id} className="bg-[#020408] border border-[#212B3B] rounded-lg p-4 space-y-3">
+              <div className="text-sm font-semibold text-[#F5F8FC]">{ch.label}</div>
               <div className="space-y-2">
                 {keys.map((k) => {
                   const selected = assignments[ch.id] === k;
@@ -410,8 +410,8 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
                       }}
                       className={`w-full py-2 px-3 rounded border text-xs font-mono transition-colors ${
                         selected
-                          ? 'bg-[#35D9FF]/15 border-[#35D9FF] text-[#35D9FF]'
-                          : 'bg-[#101827] border-slate-800 text-slate-300 hover:border-slate-600'
+                          ? 'bg-[#00F0FF]/15 border-[#00F0FF] text-[#35D9FF]'
+                          : 'bg-[#070A11] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
                       }`}
                     >
                       {k} KEY
@@ -428,7 +428,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
             data-challenge-submit="true"
             disabled={disabled || submitting || Object.keys(assignments).length < chambers.length}
             onClick={handleSubmit}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Turn Archive Keys'}
           </button>
@@ -441,17 +441,17 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
   const sections = (cfg.sections as Array<{ id: 'section1' | 'section2' | 'section3'; label: string; description: string }>) || [];
   return (
     <div className="space-y-6">
-      <div className="relative bg-[#070A12] border border-[#35D9FF]/30 rounded-xl p-6 overflow-hidden">
+      <div className="relative bg-[#020408] border border-[#00F0FF]/30 rounded-xl p-6 overflow-hidden">
         {/* Decorative rotating temporal ring behind the 3 inputs */}
         <div className="flex flex-col lg:flex-row items-center gap-6">
           <div className="relative w-52 h-52 shrink-0 flex items-center justify-center">
             <svg viewBox="0 0 200 200" className="w-full h-full animate-ring-slow">
-              <circle cx="100" cy="100" r="90" fill="none" stroke="#35D9FF" strokeOpacity="0.35" strokeWidth="2" strokeDasharray="10 6" />
-              <circle cx="100" cy="100" r="70" fill="none" stroke="#8B5CF6" strokeOpacity="0.5" strokeWidth="2.5" strokeDasharray="24 10" />
-              <circle cx="100" cy="100" r="48" fill="none" stroke="#35D9FF" strokeOpacity="0.65" strokeWidth="1.5" />
+              <circle cx="100" cy="100" r="90" fill="none" stroke="#00F0FF" strokeOpacity="0.35" strokeWidth="2" strokeDasharray="10 6" />
+              <circle cx="100" cy="100" r="70" fill="none" stroke="#A78BFA" strokeOpacity="0.5" strokeWidth="2.5" strokeDasharray="24 10" />
+              <circle cx="100" cy="100" r="48" fill="none" stroke="#00FF9D" strokeOpacity="0.65" strokeWidth="1.5" />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[11px] font-mono text-slate-400">PROTOCOL</span>
+              <span className="text-[11px] font-mono text-[#B8C4D4]">PROTOCOL</span>
               <span className="text-2xl font-mono font-bold text-[#35D9FF] tracking-widest mt-1">
                 {`${ringParts.section1 || '·'}${ringParts.section2 || '··'}${ringParts.section3 || '·'}`}
               </span>
@@ -460,11 +460,11 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
 
           <div className="flex-1 w-full space-y-3">
             {sections.map((sec) => (
-              <div key={sec.id} className="bg-[#101827] border border-slate-800 rounded-lg p-3.5">
+              <div key={sec.id} className="bg-[#070A11] border border-[#212B3B] rounded-lg p-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-mono text-[#35D9FF]">{sec.label}</div>
-                    <div className="text-xs text-slate-300 mt-0.5">{sec.description}</div>
+                    <div className="text-xs text-[#F5F8FC] mt-0.5">{sec.description}</div>
                   </div>
                   <input
                     type="text"
@@ -477,7 +477,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
                         [sec.id]: e.target.value.replace(/[^0-9]/g, ''),
                       }))
                     }
-                    className="w-24 text-center font-mono text-xl bg-[#070A12] border border-slate-700 rounded-md py-2 text-[#E5F1FF] focus:outline-none focus:border-[#35D9FF]"
+                    className="w-24 text-center font-mono text-xl bg-[#020408] border border-[#212B3B] rounded-md py-2 text-[#F5F8FC] focus:outline-none focus:border-[#00F0FF]"
                     placeholder="—"
                   />
                 </div>
@@ -493,7 +493,7 @@ export function LockAndKeyEngine({ challenge, onSubmit, disabled }: EngineProps)
           data-challenge-submit="true"
           disabled={disabled || submitting || !ringParts.section1 || !ringParts.section2 || !ringParts.section3}
           onClick={handleSubmit}
-          className="px-6 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-6 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Validating Protocol...' : 'Activate Central Temporal Ring'}
         </button>
@@ -551,22 +551,22 @@ export function HiddenObjectEngine({ challenge, onSubmit, disabled }: EngineProp
               }}
               className={`p-4 rounded-lg border text-left transition-colors ${
                 isOpen
-                  ? 'bg-[#35D9FF]/12 border-[#35D9FF] text-[#E5F1FF]'
-                  : 'bg-[#070A12] border-slate-800 text-slate-300 hover:border-slate-600'
+                  ? 'bg-[#00F0FF]/12 border-[#00F0FF] text-[#F5F8FC]'
+                  : 'bg-[#020408] border-[#212B3B] text-[#F5F8FC] hover:border-[#B8C4D4]'
               }`}
             >
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-sm">{c.label}</span>
-                <Package className={`w-4 h-4 ${isOpen ? 'text-[#35D9FF]' : 'text-slate-500'}`} />
+                <Package className={`w-4 h-4 ${isOpen ? 'text-[#35D9FF]' : 'text-[#B8C4D4]'}`} />
               </div>
-              <div className="text-xs text-slate-400 mt-1">{c.subtitle}</div>
+              <div className="text-xs text-[#B8C4D4] mt-1">{c.subtitle}</div>
             </button>
           );
         })}
       </div>
 
       {activeContainer ? (
-        <div className="bg-[#070A12] border border-slate-800 rounded-lg p-4 space-y-3">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-4 space-y-3">
           <div className="text-xs font-mono text-[#35D9FF]">
             Inspecting {activeContainer.label} — {activeContainer.subtitle}
           </div>
@@ -576,23 +576,23 @@ export function HiddenObjectEngine({ challenge, onSubmit, disabled }: EngineProp
               return (
                 <div
                   key={comp.id}
-                  className="bg-[#101827] border border-slate-800 rounded-md p-3.5 flex flex-col justify-between gap-3"
+                  className="bg-[#070A11] border border-[#212B3B] rounded-md p-3.5 flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[#E5F1FF]">{comp.label}</span>
+                    <span className="text-sm font-medium text-[#F5F8FC]">{comp.label}</span>
                     {!revealed && (
                       <button
                         type="button"
                         onClick={() => handleOpenCompartment(comp.id)}
-                        className="px-3 py-1 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-[#E5F1FF] rounded transition-colors"
+                        className="px-3 py-1 text-xs font-medium bg-[#0E131E] hover:bg-[#192233] text-[#F5F8FC] rounded transition-colors"
                       >
                         Open
                       </button>
                     )}
                   </div>
                   {revealed ? (
-                    <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
-                      <span className="text-xs text-slate-300">{comp.item}</span>
+                    <div className="pt-2 border-t border-[#212B3B] flex items-center justify-between gap-2">
+                      <span className="text-xs text-[#F5F8FC]">{comp.item}</span>
                       {comp.collectId && (
                         <button
                           type="button"
@@ -600,8 +600,8 @@ export function HiddenObjectEngine({ challenge, onSubmit, disabled }: EngineProp
                           onClick={() => handleCollect(comp.collectId!)}
                           className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 ${
                             selectedCollectId === comp.collectId
-                              ? 'bg-[#35D9FF] text-[#070A12]'
-                              : 'bg-[#35D9FF]/20 text-[#35D9FF] border border-[#35D9FF]/40 hover:bg-[#35D9FF] hover:text-[#070A12]'
+                              ? 'bg-[#00F0FF] text-[#020408]'
+                              : 'bg-[#00F0FF]/20 text-[#35D9FF] border border-[#00F0FF]/40 hover:bg-[#35D9FF] hover:text-[#020408]'
                           }`}
                         >
                           Collect
@@ -609,7 +609,7 @@ export function HiddenObjectEngine({ challenge, onSubmit, disabled }: EngineProp
                       )}
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-500">Compartment closed.</div>
+                    <div className="text-xs text-[#B8C4D4]">Compartment closed.</div>
                   )}
                 </div>
               );
@@ -617,7 +617,7 @@ export function HiddenObjectEngine({ challenge, onSubmit, disabled }: EngineProp
           </div>
         </div>
       ) : (
-        <div className="bg-[#070A12] border border-slate-800 rounded-lg p-6 text-center text-sm text-slate-400">
+        <div className="bg-[#020408] border border-[#212B3B] rounded-lg p-6 text-center text-sm text-[#B8C4D4]">
           Select a station or compartment above to inspect its contents.
         </div>
       )}
@@ -641,12 +641,12 @@ const PIPE_OPENINGS: Record<string, number[]> = {
 function PipeTileSvg({ type, rotation, energized }: { type: string; rotation: number; energized: boolean }) {
   if (type === 'BLOCK') {
     return (
-      <div className="w-full h-full bg-slate-900/90 flex items-center justify-center text-slate-700 font-mono text-xs">
+      <div className="w-full h-full bg-[#070A11]/90 flex items-center justify-center text-[#0E131E] font-mono text-xs">
         #
       </div>
     );
   }
-  const stroke = energized ? '#35D9FF' : '#64748B';
+  const stroke = energized ? "#00F0FF" : "#B8C4D4";
   return (
     <svg
       viewBox="0 0 60 60"
@@ -669,14 +669,14 @@ function PipeTileSvg({ type, rotation, energized }: { type: string; rotation: nu
       )}
       {type === 'START' && (
         <>
-          <path d="M 30 60 L 30 30 L 60 30" fill="none" stroke="#35D9FF" strokeWidth="10" strokeLinejoin="round" />
-          <circle cx="30" cy="30" r="10" fill="#35D9FF" />
+          <path d="M 30 60 L 30 30 L 60 30" fill="none" stroke="#00FF9D" strokeWidth="10" strokeLinejoin="round" />
+          <circle cx="30" cy="30" r="10" fill="#00FF9D" />
         </>
       )}
       {type === 'GOAL' && (
         <>
-          <path d="M 30 0 L 30 30 L 0 30" fill="none" stroke={energized ? '#35D9FF' : '#8B5CF6'} strokeWidth="10" strokeLinejoin="round" />
-          <circle cx="30" cy="30" r="10" fill={energized ? '#35D9FF' : '#8B5CF6'} />
+          <path d="M 30 0 L 30 30 L 0 30" fill="none" stroke={energized ? '#00FF9D' : '#FFB800'} strokeWidth="10" strokeLinejoin="round" />
+          <circle cx="30" cy="30" r="10" fill={energized ? '#00FF9D' : '#FFB800'} />
         </>
       )}
     </svg>
@@ -760,10 +760,10 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
     const pipeColsClass = GRID_COLS_CLASS[pipeCols] || 'grid-cols-4';
     return (
       <div className="space-y-4">
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-[#B8C4D4]">
           Click rotatable pathway tiles to turn them 90° clockwise until power flows continuously from Start (top-left) to Goal (bottom-right).
         </div>
-        <div className={`grid ${pipeColsClass} gap-2 max-w-xs mx-auto bg-[#070A12] p-3 rounded-lg border border-slate-800`}>
+        <div className={`grid ${pipeColsClass} gap-2 max-w-xs mx-auto bg-[#020408] p-3 rounded-lg border border-[#212B3B]`}>
           {baseTiles.map((row, r) =>
             row.map((tileType, c) => {
               const fixed = tileType === 'BLOCK' || tileType === 'START' || tileType === 'GOAL';
@@ -775,8 +775,8 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
                   disabled={fixed}
                   className={`aspect-square rounded border overflow-hidden relative ${
                     fixed
-                      ? 'border-slate-800 cursor-default bg-[#101827]'
-                      : 'border-slate-700 hover:border-[#35D9FF] bg-[#101827] cursor-pointer'
+                      ? 'border-[#212B3B] cursor-default bg-[#070A11]'
+                      : 'border-[#212B3B] hover:border-[#00F0FF] bg-[#070A11] cursor-pointer'
                   }`}
                 >
                   <PipeTileSvg
@@ -784,7 +784,7 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
                     rotation={rotations[r]?.[c] || 0}
                     energized={energizedSet.has(`${r},${c}`)}
                   />
-                  {!fixed && <RotateCw className="w-3 h-3 text-slate-500 absolute bottom-1 right-1 pointer-events-none" />}
+                  {!fixed && <RotateCw className="w-3 h-3 text-[#B8C4D4] absolute bottom-1 right-1 pointer-events-none" />}
                 </button>
               );
             })
@@ -800,7 +800,7 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
               await onSubmit({ rotations });
               setSubmitting(false);
             }}
-            className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+            className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
           >
             {submitting ? 'Verifying...' : 'Engage Conduit Matrix'}
           </button>
@@ -846,11 +846,11 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
 
   return (
     <div className="space-y-4">
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-[#B8C4D4]">
         Click adjacent open cells (or use the directional buttons) to plot an orthogonal route from S to G. Click the previous cell to backtrack.
       </div>
       <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-        <div className={`grid ${gridColsClass} gap-1.5 bg-[#070A12] p-3 rounded-lg border border-slate-800`}>
+        <div className={`grid ${gridColsClass} gap-1.5 bg-[#020408] p-3 rounded-lg border border-[#212B3B]`}>
           {grid.map((rowStr, r) =>
             rowStr.split('').map((ch, c) => {
               const isHead = head[0] === r && head[1] === c;
@@ -865,16 +865,16 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
                   onClick={() => handleCellClick(r, c)}
                   className={`${cellSizeClass} rounded font-mono text-sm font-bold flex items-center justify-center border transition-colors ${
                     blocked
-                      ? 'bg-slate-900 border-slate-800 text-slate-700 cursor-not-allowed'
+                      ? 'bg-[#070A11] border-[#212B3B] text-[#0E131E] cursor-not-allowed'
                       : isHead
-                        ? 'bg-[#35D9FF] border-[#35D9FF] text-[#070A12]'
+                        ? 'bg-[#00F0FF] border-[#00F0FF] text-[#020408]'
                         : visited
-                          ? 'bg-[#35D9FF]/25 border-[#35D9FF]/70 text-[#E5F1FF]'
+                          ? 'bg-[#00F0FF]/25 border-[#00F0FF]/70 text-[#F5F8FC]'
                           : ch === 'G'
-                            ? 'bg-[#8B5CF6]/20 border-[#8B5CF6] text-[#E5F1FF]'
+                            ? 'bg-[#00F0FF]/20 border-[#00F0FF] text-[#F5F8FC]'
                             : isAdj
-                              ? 'bg-[#101827] border-slate-500 text-slate-200 hover:border-[#35D9FF]'
-                              : 'bg-[#101827] border-slate-800 text-slate-500'
+                              ? 'bg-[#070A11] border-[#B8C4D4] text-[#F5F8FC] hover:border-[#00F0FF]'
+                              : 'bg-[#070A11] border-[#212B3B] text-[#B8C4D4]'
                   }`}
                 >
                   {ch === '.' ? (visited ? '•' : '') : ch}
@@ -885,24 +885,24 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
         </div>
 
         <div className="flex flex-col items-center gap-2">
-          <button type="button" onClick={() => stepDir(-1, 0)} className="w-11 h-11 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] text-sm font-mono">
+          <button type="button" onClick={() => stepDir(-1, 0)} className="w-11 h-11 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] text-sm font-mono">
             ↑
           </button>
           <div className="flex gap-2">
-            <button type="button" onClick={() => stepDir(0, -1)} className="w-11 h-11 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] text-sm font-mono">
+            <button type="button" onClick={() => stepDir(0, -1)} className="w-11 h-11 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] text-sm font-mono">
               ←
             </button>
-            <button type="button" onClick={() => stepDir(1, 0)} className="w-11 h-11 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] text-sm font-mono">
+            <button type="button" onClick={() => stepDir(1, 0)} className="w-11 h-11 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] text-sm font-mono">
               ↓
             </button>
-            <button type="button" onClick={() => stepDir(0, 1)} className="w-11 h-11 rounded bg-[#101827] border border-slate-700 hover:border-[#35D9FF] text-sm font-mono">
+            <button type="button" onClick={() => stepDir(0, 1)} className="w-11 h-11 rounded bg-[#070A11] border border-[#212B3B] hover:border-[#00F0FF] text-sm font-mono">
               →
             </button>
           </div>
           <button
             type="button"
             onClick={() => setPath([startCell])}
-            className="mt-2 px-3 py-1.5 text-xs text-slate-300 border border-slate-700 rounded hover:border-slate-500 flex items-center gap-1.5"
+            className="mt-2 px-3 py-1.5 text-xs text-[#F5F8FC] border border-[#212B3B] rounded hover:border-[#B8C4D4] flex items-center gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset Path
           </button>
@@ -919,7 +919,7 @@ export function MazeEngine({ challenge, onSubmit, disabled }: EngineProps) {
             await onSubmit({ path });
             setSubmitting(false);
           }}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#35D9FF] text-[#070A12] rounded-md hover:bg-[#5ce2ff] disabled:opacity-40 transition-colors"
+          className="px-5 py-2.5 text-sm font-semibold bg-[#00F0FF] text-[#020408] rounded-md hover:bg-[#35D9FF] disabled:opacity-40 transition-colors"
         >
           {submitting ? 'Verifying...' : 'Confirm Route'}
         </button>

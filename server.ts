@@ -8,7 +8,7 @@ import { mockStudentRouter } from './src/server/routes/mockStudentRoutes.ts';
 import { adminRouter } from './src/server/routes/adminRoutes.ts';
 import { voiceRouter } from './src/server/routes/voiceRoutes.ts';
 import { ensureAdminRosterSeeded } from './src/server/adminRoster.ts';
-import { purgeInactiveAdminSessions } from './src/server/auth.ts';
+import { isWeakSecret, purgeInactiveAdminSessions, validateProductionCryptoConfig } from './src/server/auth.ts';
 import { ensureChallengesSeeded } from './src/server/competition.ts';
 import { ensureMockSeeded, getActiveGameModeStrict, SystemModeUnavailableError } from './src/server/systemMode.ts';
 import {
@@ -17,12 +17,22 @@ import {
   incidentsPublicRouter,
   recordTechnicalIncident,
 } from './src/server/incidentReporter.ts';
-import { withDbRetry } from './src/db/index.ts';
+import { pool, withDbRetry } from './src/db/index.ts';
+import { realtimeHub } from './src/server/realtime.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
+  if (process.env.NODE_ENV === 'production') {
+    validateProductionCryptoConfig();
+    if (process.env.SQL_PASSWORD && isWeakSecret(process.env.SQL_PASSWORD)) {
+      throw new Error('FATAL: SQL_PASSWORD is set to a weak placeholder value in production.');
+    }
+    if (process.env.ADMIN_PASSCODE && isWeakSecret(process.env.ADMIN_PASSCODE)) {
+      throw new Error('FATAL: ADMIN_PASSCODE is set to a weak placeholder value in production.');
+    }
+  }
   const bootRetryOpts = { maxAttempts: 6, initialDelayMs: 500, maxDelayMs: 3000 };
   withDbRetry(() => ensureAdminRosterSeeded(), bootRetryOpts).catch((err) => {
     console.error('Admin roster bootstrap warning:', err);
@@ -183,6 +193,32 @@ async function startServer() {
   httpServer.keepAliveTimeout = 65_000;
   httpServer.headersTimeout = 66_000;
   httpServer.maxConnections = 2500;
+
+  let shuttingDown = false;
+  const gracefulShutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}; shutting down CHRONOSPHERE gracefully...`);
+    clearInterval(idleSweeper);
+    realtimeHub.closeAll();
+    const forceTimer = setTimeout(() => {
+      console.error('Forced shutdown after timeout.');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref?.();
+    httpServer.close(() => {
+      pool
+        .end()
+        .catch(() => {})
+        .finally(() => {
+          clearTimeout(forceTimer);
+          process.exit(0);
+        });
+    });
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

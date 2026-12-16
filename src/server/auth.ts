@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { eq, and, gt, lte, or } from 'drizzle-orm';
-import { db } from '../db/index.ts';
+import { db, isTransientDbError, withDbRetry } from '../db/index.ts';
 import { administrators, adminSessions, sessions, students, batches } from '../db/schema.ts';
 import { adminAuth } from '../lib/firebase-admin.ts';
-import { getActiveGameModeStrict } from './systemMode.ts';
+import { getActiveGameModeStrict, SystemModeUnavailableError } from './systemMode.ts';
 
 // Admins & Super Admins are automatically logged out after 5 minutes of inactivity
 export const ADMIN_INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
@@ -125,13 +125,56 @@ export function generateReadableAccessCode(): string {
   return out;
 }
 
+const WEAK_PLACEHOLDER_SECRETS = new Set([
+  'change_me_in_production',
+  'changeme',
+  'secret',
+  'password',
+  'default',
+  'admin',
+]);
+
+export function isWeakSecret(val: string | undefined | null): boolean {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return true;
+  return WEAK_PLACEHOLDER_SECRETS.has(trimmed.toLowerCase());
+}
+
+export function validateProductionCryptoConfig(): void {
+  if (process.env.NODE_ENV !== 'production') return;
+  const key = (process.env.ACCESS_CODE_KEY || '').trim();
+  const sqlPw = (process.env.SQL_PASSWORD || '').trim();
+  if (isWeakSecret(key) && isWeakSecret(sqlPw)) {
+    throw new Error(
+      'FATAL: Production requires ACCESS_CODE_KEY (or a non-placeholder SQL_PASSWORD) so encrypted student access codes remain readable across restarts.'
+    );
+  }
+  if (!key && !isWeakSecret(sqlPw)) {
+    console.warn(
+      '[SECURITY WARNING] ACCESS_CODE_KEY is not set; falling back to SQL_PASSWORD for access-code encryption. Set a dedicated ACCESS_CODE_KEY in production.'
+    );
+  }
+}
+
 let cachedCipherKey: Buffer | null = null;
 function getAccessCodeCipherKey(): Buffer {
   if (cachedCipherKey) return cachedCipherKey;
-  const material =
-    process.env.ACCESS_CODE_KEY ||
-    process.env.SQL_PASSWORD ||
-    crypto.randomBytes(32).toString('hex');
+  const configuredKey = (process.env.ACCESS_CODE_KEY || '').trim();
+  const sqlPw = (process.env.SQL_PASSWORD || '').trim();
+
+  let material: string;
+  if (!isWeakSecret(configuredKey)) {
+    material = configuredKey;
+  } else if (!isWeakSecret(sqlPw)) {
+    material = sqlPw;
+  } else if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'ACCESS_CODE_KEY must be configured with a strong secret in production.'
+    );
+  } else {
+    material = crypto.randomBytes(32).toString('hex');
+  }
+
   cachedCipherKey = crypto.scryptSync(material, 'chronosphere-code-vault-v1', 32);
   return cachedCipherKey;
 }
@@ -377,29 +420,31 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
     return { ok: false, reason: 'MISSING', message: 'Authentication required.' };
   }
   const tokenHash = hashToken(rawToken);
-  const rows = await db
-    .select({
-      sessionId: sessions.id,
-      studentId: sessions.studentId,
-      batchId: sessions.batchId,
-      sessionStatus: sessions.status,
-      connected: sessions.connected,
-      lastHeartbeatAt: sessions.lastHeartbeatAt,
-      expiresAt: sessions.expiresAt,
-      competitionId: students.competitionId,
-      fullName: students.fullName,
-      className: students.className,
-      section: students.section,
-      isActive: students.isActive,
-      batchStatus: batches.status,
-      batchDeadlineAt: batches.deadlineAt,
-      batchQuestionSet: batches.questionSet,
-    })
-    .from(sessions)
-    .innerJoin(students, eq(sessions.studentId, students.id))
-    .innerJoin(batches, eq(sessions.batchId, batches.id))
-    .where(eq(sessions.tokenHash, tokenHash))
-    .limit(1);
+  const rows = await withDbRetry(() =>
+    db
+      .select({
+        sessionId: sessions.id,
+        studentId: sessions.studentId,
+        batchId: sessions.batchId,
+        sessionStatus: sessions.status,
+        connected: sessions.connected,
+        lastHeartbeatAt: sessions.lastHeartbeatAt,
+        expiresAt: sessions.expiresAt,
+        competitionId: students.competitionId,
+        fullName: students.fullName,
+        className: students.className,
+        section: students.section,
+        isActive: students.isActive,
+        batchStatus: batches.status,
+        batchDeadlineAt: batches.deadlineAt,
+        batchQuestionSet: batches.questionSet,
+      })
+      .from(sessions)
+      .innerJoin(students, eq(sessions.studentId, students.id))
+      .innerJoin(batches, eq(sessions.batchId, batches.id))
+      .where(eq(sessions.tokenHash, tokenHash))
+      .limit(1)
+  );
 
   if (!rows.length) {
     return {
@@ -469,6 +514,9 @@ export async function requireStudent(req: StudentAuthRequest, res: Response, nex
     req.studentSession = resolved.studentSession;
     return next();
   } catch (err) {
+    if (err instanceof SystemModeUnavailableError || isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Student auth middleware error:', err);
     return res.status(500).json({ error: 'Authentication verification failed.' });
   }
@@ -501,24 +549,26 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
     if (!isFirebaseJwtToken(token)) {
       const tokenHash = hashToken(token);
       const now = new Date();
-      const localSessionRows = await db
-        .select({
-          id: administrators.id,
-          uid: administrators.uid,
-          username: administrators.username,
-          email: administrators.email,
-          displayName: administrators.displayName,
-          role: administrators.role,
-          sessionId: adminSessions.id,
-          lastSeenAt: adminSessions.lastSeenAt,
-          ipAddress: adminSessions.ipAddress,
-          userAgent: adminSessions.userAgent,
-          deviceInfo: adminSessions.deviceInfo,
-        })
-        .from(adminSessions)
-        .innerJoin(administrators, eq(adminSessions.adminId, administrators.id))
-        .where(and(eq(adminSessions.tokenHash, tokenHash), gt(adminSessions.expiresAt, now)))
-        .limit(1);
+      const localSessionRows = await withDbRetry(() =>
+        db
+          .select({
+            id: administrators.id,
+            uid: administrators.uid,
+            username: administrators.username,
+            email: administrators.email,
+            displayName: administrators.displayName,
+            role: administrators.role,
+            sessionId: adminSessions.id,
+            lastSeenAt: adminSessions.lastSeenAt,
+            ipAddress: adminSessions.ipAddress,
+            userAgent: adminSessions.userAgent,
+            deviceInfo: adminSessions.deviceInfo,
+          })
+          .from(adminSessions)
+          .innerJoin(administrators, eq(adminSessions.adminId, administrators.id))
+          .where(and(eq(adminSessions.tokenHash, tokenHash), gt(adminSessions.expiresAt, now)))
+          .limit(1)
+      );
 
       if (localSessionRows.length > 0) {
         const row = localSessionRows[0];
@@ -587,24 +637,46 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
       return res.status(403).json({ error: 'Administrator account must have a verified email.' });
     }
 
-    const existing = await db.select().from(administrators);
-    let adminRecord = existing.find((a) => a.uid === decoded.uid || a.email.toLowerCase() === email);
+    const matchedByUid = await withDbRetry(() =>
+      db
+        .select()
+        .from(administrators)
+        .where(eq(administrators.uid, decoded.uid))
+        .limit(1)
+    );
+    let adminRecord = matchedByUid[0];
 
     if (!adminRecord) {
-      if (existing.length === 0) {
-        const inserted = await db
-          .insert(administrators)
-          .values({
-            uid: decoded.uid,
-            email,
-            displayName: decoded.name || email.split('@')[0],
-            role: 'SUPER_ADMIN',
-          })
-          .onConflictDoUpdate({
-            target: administrators.uid,
-            set: { email, displayName: decoded.name || email.split('@')[0] },
-          })
-          .returning();
+      const matchedByEmail = await withDbRetry(() =>
+        db
+          .select()
+          .from(administrators)
+          .where(eq(administrators.email, email))
+          .limit(1)
+      );
+      adminRecord = matchedByEmail[0];
+    }
+
+    if (!adminRecord) {
+      const anyAdmin = await withDbRetry(() =>
+        db.select({ id: administrators.id }).from(administrators).limit(1)
+      );
+      if (anyAdmin.length === 0) {
+        const inserted = await withDbRetry(() =>
+          db
+            .insert(administrators)
+            .values({
+              uid: decoded.uid,
+              email,
+              displayName: decoded.name || email.split('@')[0],
+              role: 'SUPER_ADMIN',
+            })
+            .onConflictDoUpdate({
+              target: administrators.uid,
+              set: { email, displayName: decoded.name || email.split('@')[0] },
+            })
+            .returning()
+        );
         adminRecord = inserted[0];
       } else {
         return res.status(403).json({ error: 'This account is not authorized as a Chronosphere administrator.' });
@@ -621,6 +693,9 @@ export async function requireAdmin(req: AdminAuthRequest, res: Response, next: N
     };
     return next();
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Admin auth middleware error:', err);
     return res.status(500).json({ error: 'Administrator authentication check failed.' });
   }

@@ -31,6 +31,7 @@ import {
   Square,
   Terminal,
   Trash2,
+  Trophy,
   Unlock,
   Upload,
   UserPlus,
@@ -54,6 +55,7 @@ import { AdminTeamPanel } from './AdminTeamPanel.tsx';
 import { QuestionStudioPanel } from './QuestionStudioPanel.tsx';
 import { QuestionSetsBankPanel } from './QuestionSetsBankPanel.tsx';
 import { MockArenaPanel } from './MockArenaPanel.tsx';
+import { LiveLeaderboardPanel } from './LiveLeaderboardPanel.tsx';
 import {
   ProctorAlertsPanel,
   type BulkProctorClearPayload,
@@ -62,12 +64,10 @@ import {
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
 import { soundEngine } from '../../audio/soundEngine.ts';
-import { ParticipantCertificateModal } from '../student/ParticipationCertificate.tsx';
-import type { CertificateParticipantInput } from '../../utils/certificateGenerator.ts';
 import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
 import { useGameStore } from '../../store/gameStore.ts';
 
-type AdminTab = 'OVERVIEW' | 'ROOT_OPS' | 'MOCK_ARENA' | 'QUESTION_BANK' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'PROCTOR_ALERTS' | 'INCIDENTS' | 'ADMIN_TEAM';
+type AdminTab = 'OVERVIEW' | 'LEADERBOARD' | 'ROOT_OPS' | 'MOCK_ARENA' | 'QUESTION_BANK' | 'QUESTION_STUDIO' | 'BATCHES' | 'STUDENTS' | 'MONITOR' | 'RESULTS' | 'PROCTOR_ALERTS' | 'INCIDENTS' | 'ADMIN_TEAM';
 
 interface AdminProfile {
   id?: number;
@@ -215,6 +215,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     Array<{ id: string; kind: 'INFO' | 'SUCCESS' | 'ERROR'; text: string; ts: string }>
   >([]);
   const [loading, setLoading] = useState(false);
+  const [liveLeaderboardSignal, setLiveLeaderboardSignal] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Data slices
@@ -341,9 +342,6 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
   // Delete confirmation modal state
   const [deleteTarget, setDeleteTarget] = useState<StudentRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-
-  // Participant certificate preview/download modal state
-  const [certificatePreview, setCertificatePreview] = useState<CertificateParticipantInput | null>(null);
 
   // Incident form
   const [incidentCategory, setIncidentCategory] = useState('WORKSTATION');
@@ -493,11 +491,15 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
         if (signal.aborted) return;
         const meData = await meRes.json();
         if (!meRes.ok) {
-          if (localToken) {
-            setLocalToken(null);
-            setAdminProfile(null);
+          if (meRes.status === 401 || meRes.status === 403) {
+            if (localToken) {
+              setLocalToken(null);
+              setAdminProfile(null);
+            }
+            setAuthError(meData.error || 'Administrator access denied.');
+          } else if (!isBackgroundPoll) {
+            setAuthError(meData.error || 'Temporary server error checking session. Please refresh.');
           }
-          setAuthError(meData.error || 'Administrator access denied.');
           setLoading(false);
           return;
         }
@@ -586,6 +588,19 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     let cancelled = false;
     let controller: AbortController | null = null;
     let retryTimer: number | null = null;
+    let leaderboardDebounceTimer: number | null = null;
+
+    const triggerLeaderboardSync = () => {
+      if (leaderboardDebounceTimer !== null) {
+        window.clearTimeout(leaderboardDebounceTimer);
+      }
+      leaderboardDebounceTimer = window.setTimeout(() => {
+        leaderboardDebounceTimer = null;
+        if (!cancelled) {
+          setLiveLeaderboardSignal((n) => n + 1);
+        }
+      }, 250);
+    };
 
     const connectAdminAlerts = async () => {
       if (cancelled) return;
@@ -653,6 +668,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   );
                 }
                 void loadAll(true);
+                triggerLeaderboardSync();
               } catch {
                 // ignore malformed alert
               }
@@ -668,6 +684,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                   `Workstation unlocked for ${p.fullName || p.competitionId || 'operator'} by ${p.unlockedBy || 'Admin'}.`
                 );
                 void loadAll(true);
+                triggerLeaderboardSync();
               } catch {
                 // ignore
               }
@@ -691,6 +708,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                     : `MOCK WARNING ${p.warningsCount ?? 1}/${PROCTOR_MAX_WARNINGS}: ${who} — ${p.summary || 'Focus / Fullscreen violation'}`
                 );
                 void loadAll(true);
+                triggerLeaderboardSync();
               } catch {
                 // ignore
               }
@@ -720,12 +738,28 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                       ? `Global Edition switched to MOCK PRACTICE (${MOCK_TOTAL_CHALLENGES} Q).`
                       : 'Global Edition switched to OFFICIAL REAL (100 Q).'
                   );
+                  triggerLeaderboardSync();
                 }
               } catch {
                 // ignore
               }
             } else if (eventName === 'proctor:bulk_cleared') {
               void loadAll(true);
+              triggerLeaderboardSync();
+            } else if (
+              eventName === 'student:progress' ||
+              eventName === 'student:completed' ||
+              eventName === 'student:connected' ||
+              eventName === 'student:recovered' ||
+              eventName === 'batch:changed' ||
+              eventName === 'batch:update' ||
+              eventName === 'mock:student_progress' ||
+              eventName === 'mock:student_completed' ||
+              eventName === 'mock:student_connected' ||
+              eventName === 'mock:batch_update' ||
+              eventName === 'god:action'
+            ) {
+              triggerLeaderboardSync();
             }
           }
         }
@@ -739,9 +773,10 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     return () => {
       cancelled = true;
       if (retryTimer !== null) window.clearTimeout(retryTimer);
+      if (leaderboardDebounceTimer !== null) window.clearTimeout(leaderboardDebounceTimer);
       controller?.abort();
     };
-  }, [adminProfile, getBearerToken, isAuthenticated, loadAll, notify]);
+  }, [adminProfile, applySystemMode, getBearerToken, isAuthenticated, loadAll, notify]);
 
   const handleCopy = async (key: string, text: string) => {
     try {
@@ -1926,6 +1961,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
     badgeTone?: 'DANGER' | 'WARN' | 'CYAN';
   }> = [
     { id: 'OVERVIEW', label: 'Overview', icon: Activity },
+    { id: 'LEADERBOARD', label: 'Live Leaderboard', icon: Trophy },
     { id: 'ROOT_OPS', label: isSuperAdmin ? 'Root Command' : 'Command Deck', icon: Terminal },
     { id: 'MOCK_ARENA', label: `Mock Arena (${MOCK_TOTAL_CHALLENGES} Q)`, icon: FlaskConical },
     { id: 'QUESTION_BANK', label: '500 Questions', icon: BookOpen, count: 500 },
@@ -2233,6 +2269,19 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
             >
               <FlaskConical className="w-3.5 h-3.5" />
               <span>{systemMode.mode === 'MOCK' ? `MODE: MOCK (${MOCK_TOTAL_CHALLENGES} Q)` : 'MODE: REAL (100 Q)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('LEADERBOARD')}
+              title="Open Live Stage Leaderboard"
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                tab === 'LEADERBOARD'
+                  ? 'bg-[#FFB800] text-[#050810]'
+                  : 'bg-[#FFB800]/12 border border-[#FFB800]/45 text-[#FFD866] hover:bg-[#FFB800]/22'
+              }`}
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span>Leaderboard</span>
             </button>
             <button
               type="button"
@@ -2600,6 +2649,17 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
               {/* Previous Batch Performance Table by Student Group */}
               {renderBatchPerformanceTable()}
             </div>
+          )}
+
+          {/* =================================================================
+           * LIVE LEADERBOARD & BIG PANEL STAGE SHOWCASE TAB
+           * ================================================================= */}
+          {tab === 'LEADERBOARD' && (
+            <LiveLeaderboardPanel
+              adminFetch={adminFetch}
+              systemMode={systemMode}
+              liveSignal={liveLeaderboardSignal}
+            />
           )}
 
           {/* =================================================================
@@ -3624,28 +3684,6 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                                   <Crosshair className="w-3 h-3" /> X-Ray
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const mon = monitorList.find((m) => m.studentId === st.id);
-                                  const resRow = resultsData?.results.find((r) => r.studentId === st.id);
-                                  const resolvedCount =
-                                    resRow?.completedChallenges ?? mon?.completedChallenges ?? 0;
-                                  setCertificatePreview({
-                                    fullName: st.fullName,
-                                    competitionId: st.competitionId,
-                                    className: st.className,
-                                    section: st.section,
-                                    mode: 'REAL',
-                                    resolvedCount,
-                                    totalChallenges: TOTAL_CHALLENGES,
-                                  });
-                                }}
-                                className="px-2.5 py-1.5 text-xs rounded bg-[#1D5BFF]/18 border border-[#3B82F6]/55 text-[#BFDBFE] hover:bg-[#1D5BFF]/30 inline-flex items-center gap-1 cursor-pointer"
-                                title="Preview and download Certificate of Participation"
-                              >
-                                <Award className="w-3 h-3" /> Cert
-                              </button>
                               <button
                                 type="button"
                                 onClick={() => openEditStudentModal(st)}
@@ -4752,10 +4790,6 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
           notify={notify}
         />
       )}
-      <ParticipantCertificateModal
-        participant={certificatePreview}
-        onClose={() => setCertificatePreview(null)}
-      />
     </div>
   );
 }

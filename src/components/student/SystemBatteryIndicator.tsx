@@ -143,16 +143,16 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
           label: batteryPct === 0 ? 'EMPTY' : 'CRIT',
           border: 'border-[#FF2A5F]',
           cellFill: 'bg-[#FF2A5F]',
-          glow: 'shadow-[0_0_18px_rgba(255,42,95,0.6)]',
+          glow: 'shadow-[0_0_24px_rgba(255,42,95,0.3)]',
           pulseClass: 'hud-battery-critical-pulse',
         }
       : level === 'LOW'
         ? {
-            text: 'text-[#FF6B3D]',
+            text: 'text-[#FF2A5F]',
             label: 'LOW',
-            border: 'border-[#FF6B3D]',
-            cellFill: 'bg-[#FF6B3D]',
-            glow: 'shadow-[0_0_15px_rgba(255,107,61,0.48)]',
+            border: 'border-[#FF2A5F]',
+            cellFill: 'bg-[#FF2A5F]',
+            glow: 'shadow-[0_0_24px_rgba(255,42,95,0.3)]',
             pulseClass: 'hud-battery-low-pulse',
           }
         : level === 'CAUTION'
@@ -161,7 +161,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
               label: 'MED',
               border: 'border-[#FFB800]/75',
               cellFill: 'bg-[#FFB800]',
-              glow: 'shadow-[0_0_10px_rgba(255,184,0,0.22)]',
+              glow: 'shadow-[0_0_24px_rgba(255,184,0,0.28)]',
               pulseClass: '',
             }
           : {
@@ -169,7 +169,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
               label: 'OK',
               border: 'border-[#00FF9D]/70',
               cellFill: 'bg-[#00FF9D]',
-              glow: 'shadow-[0_0_10px_rgba(0,255,157,0.2)]',
+              glow: 'shadow-[0_0_22px_rgba(0,240,255,0.22)]',
               pulseClass: '',
             };
 
@@ -192,7 +192,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
           <span
             className={`inline-flex items-center gap-[2px] px-[3px] py-[2px] rounded-[4px] border ${
               isRecharging ? 'border-[#00FF9D]' : palette.border
-            } bg-[#05070B]`}
+            } bg-[#020408]`}
           >
             {[0, 1, 2, 3, 4].map((idx) => {
               const showCriticalFlashCell = batteryPct === 0 && idx === 0;
@@ -206,7 +206,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
                         : palette.cellFill
                       : showCriticalFlashCell
                         ? 'bg-[#FF2A5F]/65'
-                        : 'bg-[#1D2430]'
+                        : 'bg-[#0E131E]'
                   }`}
                 />
               );
@@ -214,7 +214,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
           </span>
           <span className={`w-[2.5px] h-[6px] rounded-r-[1.5px] ml-[1px] ${isRecharging ? 'bg-[#00FF9D]' : palette.cellFill} opacity-85`} />
         </span>
-        <span className="text-[#FFFFFF]">{batteryPct}%</span>
+        <span className="text-[#F5F8FC]">{batteryPct}%</span>
         {isRecharging && <span className="text-[#00FF9D] tracking-wide">{rechargeNotice}</span>}
         {!isRecharging && isLowWarning && <span className="tracking-wider">{palette.label}</span>}
       </div>
@@ -230,9 +230,9 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
       data-battery-warning={isLowWarning ? 'true' : 'false'}
       className={`relative flex flex-col items-center justify-center px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap shrink-0 ${
         isRecharging
-          ? 'bg-[#041D14]/90 border border-[#00FF9D]/80 shadow-[0_0_20px_rgba(0,255,157,0.38)]'
+          ? 'bg-[#020408]/90 border border-[#00FF9D]/80 shadow-[0_0_22px_rgba(0,240,255,0.22)]'
           : isLowWarning
-            ? `bg-[#240610]/95 border ${palette.border} ${palette.glow}`
+            ? `bg-[#020408]/95 border ${palette.border} ${palette.glow}`
             : ''
       } ${palette.pulseClass}`}
     >
@@ -242,7 +242,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
         }`}
       >
         <span>SYS BATTERY</span>
-        <span className="text-[#4B5568]" aria-hidden="true">·</span>
+        <span className="text-[#B8C4D4]" aria-hidden="true">·</span>
         <span>{isRecharging ? rechargeNotice : palette.label}</span>
       </div>
 
@@ -252,7 +252,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
           <div
             className={`flex items-center gap-[2.5px] px-[3.5px] py-[3px] rounded-[5px] border ${
               isRecharging ? 'border-[#00FF9D]' : palette.border
-            } bg-[#05070C]`}
+            } bg-[#020408]`}
           >
             {[0, 1, 2, 3, 4].map((idx) => {
               const active = idx < filledCells;
@@ -267,7 +267,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
                         : palette.cellFill
                       : showCriticalFlashCell
                         ? 'bg-[#FF2A5F]/65'
-                        : 'bg-[#1A212D]'
+                        : 'bg-[#0E131E]'
                   }`}
                 />
               );
@@ -278,7 +278,7 @@ export function SystemBatteryIndicator({ telemetry, compact = false, rechargeNot
 
         <span
           className={`font-mono text-sm font-extrabold tabular-nums leading-none ${
-            isRecharging ? 'text-[#00FF9D]' : isLowWarning ? palette.text : 'text-[#FFFFFF]'
+            isRecharging ? 'text-[#00FF9D]' : isLowWarning ? palette.text : 'text-[#F5F8FC]'
           }`}
         >
           {batteryPct}%

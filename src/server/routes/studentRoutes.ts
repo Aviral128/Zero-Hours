@@ -111,17 +111,27 @@ async function withStudentChallengeLock<T>(studentId: number, fn: () => Promise<
   }
 }
 
+const SESSION_COOKIE_OPTS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none',
+  partitioned: true,
+  path: '/',
+} as const;
+
+const VALID_OFFICIAL_ROOM_IDS = new Set<string>(
+  Object.values(WORLD_MAPS)
+    .filter((sector) => sector.sectorId !== 'MOCK_TRAINING_SECTOR')
+    .flatMap((sector) => sector.rooms.map((r) => r.id))
+);
+
 function setSessionCookie(
   res: Parameters<typeof studentRouter.post>[1] extends (req: never, res: infer R, ...args: never[]) => unknown ? R : never,
   rawToken: string
 ) {
   res.cookie('cs_session', rawToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    partitioned: true,
+    ...SESSION_COOKIE_OPTS,
     maxAge: 1000 * 60 * 60 * 12,
-    path: '/',
   } as Record<string, unknown>);
 }
 
@@ -247,7 +257,7 @@ async function resolveChallengeCompletion(params: {
         .values({
           studentId,
           cutsceneId: 'CS06',
-          requiredDurationSec: CUTSCENES.CS06.durationSec,
+          requiredDurationSec: Math.ceil(Number(CUTSCENES.CS06.durationSec) || 1),
           status: 'STARTED',
           startedAt: now,
         })
@@ -261,7 +271,7 @@ async function resolveChallengeCompletion(params: {
           .values({
             studentId,
             cutsceneId: midCs,
-            requiredDurationSec: CUTSCENES[midCs].durationSec,
+            requiredDurationSec: Math.ceil(Number(CUTSCENES[midCs].durationSec) || 1),
             status: 'STARTED',
             startedAt: now,
           })
@@ -270,7 +280,7 @@ async function resolveChallengeCompletion(params: {
     }
   });
 
-  const updatedProgress = await buildProgressSnapshot(studentId, batchId);
+  const updatedProgress = await withDbRetry(() => buildProgressSnapshot(studentId, batchId));
 
   realtimeHub.broadcastAdminEvent('student:progress', {
     studentId,
@@ -343,11 +353,13 @@ studentRouter.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'Operator is not assigned to an active batch.' });
     }
 
-    const batchRows = await db
-      .select()
-      .from(batches)
-      .where(eq(batches.id, student.batchId))
-      .limit(1);
+    const batchRows = await withDbRetry(() =>
+      db
+        .select()
+        .from(batches)
+        .where(eq(batches.id, student.batchId!))
+        .limit(1)
+    );
 
     if (!batchRows.length) {
       return res.status(403).json({ error: 'Assigned batch not found.' });
@@ -458,11 +470,13 @@ studentRouter.post('/login', async (req, res) => {
     }
 
     const progressSnapshot = await buildProgressSnapshot(student.id, batch.id);
-    const resultRows = await db
-      .select()
-      .from(competitionResults)
-      .where(eq(competitionResults.studentId, student.id))
-      .limit(1);
+    const resultRows = await withDbRetry(() =>
+      db
+        .select()
+        .from(competitionResults)
+        .where(eq(competitionResults.studentId, student.id))
+        .limit(1)
+    );
 
     await logAudit({
       actorType: 'STUDENT',
@@ -539,7 +553,9 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
 
     await ensureChallengesSeeded();
     const s = resolved.studentSession;
-    const batchRows = await db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1);
+    const batchRows = await withDbRetry(() =>
+      db.select().from(batches).where(eq(batches.id, s.batchId)).limit(1)
+    );
     if (!batchRows.length) {
       return res.status(404).json({ error: 'Batch record not found.' });
     }
@@ -549,7 +565,7 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
     let sessionStatus = s.sessionStatus;
     if (batch.status === 'RUNNING' && sessionStatus === 'WAITING') {
       sessionStatus = 'ACTIVE';
-      await db.update(sessions).set({ status: 'ACTIVE' }).where(eq(sessions.id, s.sessionId));
+      await withDbRetry(() => db.update(sessions).set({ status: 'ACTIVE' }).where(eq(sessions.id, s.sessionId)));
     }
 
     if (batch.status === 'RUNNING' && sessionStatus !== 'COMPLETED') {
@@ -558,16 +574,18 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
 
     if (sessionStatus !== 'COMPLETED' && batch.status === 'CLOSED') {
       sessionStatus = 'EXPIRED';
-      await db.update(sessions).set({ status: 'EXPIRED' }).where(eq(sessions.id, s.sessionId));
+      await withDbRetry(() => db.update(sessions).set({ status: 'EXPIRED' }).where(eq(sessions.id, s.sessionId)));
       await pauseStudentStopwatch(s.studentId, now);
     }
 
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
-    const resultRows = await db
-      .select()
-      .from(competitionResults)
-      .where(eq(competitionResults.studentId, s.studentId))
-      .limit(1);
+    const resultRows = await withDbRetry(() =>
+      db
+        .select()
+        .from(competitionResults)
+        .where(eq(competitionResults.studentId, s.studentId))
+        .limit(1)
+    );
 
     return res.json({
       authenticated: true,
@@ -614,9 +632,12 @@ studentRouter.post('/logout', requireStudent, async (req: StudentAuthRequest, re
       .update(sessions)
       .set({ status: 'REVOKED', connected: false })
       .where(eq(sessions.id, s.sessionId));
-    res.clearCookie('cs_session', { path: '/' });
+    res.clearCookie('cs_session', SESSION_COOKIE_OPTS as Record<string, unknown>);
     return res.json({ ok: true });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Logout error:', err);
     return res.status(500).json({ error: 'Logout failed.' });
   }
@@ -660,10 +681,12 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
       return res.status(403).json({ error: 'Previous sector bulkhead is still sealed.' });
     }
 
-    const priorAttempts = await db
-      .select({ id: attempts.id, isCorrect: attempts.isCorrect })
-      .from(attempts)
-      .where(and(eq(attempts.studentId, s.studentId), eq(attempts.challengeId, def.id)));
+    const priorAttempts = await withDbRetry(() =>
+      db
+        .select({ id: attempts.id, isCorrect: attempts.isCorrect })
+        .from(attempts)
+        .where(and(eq(attempts.studentId, s.studentId), eq(attempts.challengeId, def.id)))
+    );
 
     const alreadySolved = progress.completedChallenges.includes(def.id);
     const outcome = progress.challengeOutcomes[def.id] || null;
@@ -676,6 +699,9 @@ studentRouter.get('/challenges/:id', requireStudent, async (req: StudentAuthRequ
       maxAttempts: getChallengeMaxAttempts(def),
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Get challenge error:', err);
     return res.status(500).json({ error: 'Failed to load station interface.' });
   }
@@ -841,6 +867,9 @@ studentRouter.post('/challenges/:id/submit', requireStudent, async (req: Student
       });
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry your submission.' });
+    }
     console.error('Challenge submit error:', err);
     return res.status(500).json({ error: 'Submission processing error.' });
   }
@@ -939,6 +968,9 @@ studentRouter.post('/challenges/:id/bypass', requireStudent, async (req: Student
       });
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Challenge bypass error:', err);
     return res.status(500).json({ error: 'Could not mark station as incorrect.' });
   }
@@ -951,26 +983,32 @@ studentRouter.post('/checkpoint', requireStudent, async (req: StudentAuthRequest
     const rawPosY = Number(req.body?.posY);
     const posX = Number.isFinite(rawPosX) ? Math.max(60, Math.min(1540, Math.round(rawPosX))) : 170;
     const posY = Number.isFinite(rawPosY) ? Math.max(60, Math.min(900, Math.round(rawPosY))) : 310;
-    const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId.slice(0, 64) : null;
+    const rawRoomId = typeof req.body?.roomId === 'string' ? req.body.roomId.trim().slice(0, 64) : null;
+    const roomId = rawRoomId && VALID_OFFICIAL_ROOM_IDS.has(rawRoomId) ? rawRoomId : null;
 
     const prog = await getOrCreateProgress(s.studentId, s.batchId);
     const rooms = Array.isArray(prog.discoveredRooms) ? [...(prog.discoveredRooms as string[])] : [];
-    if (roomId && !rooms.includes(roomId)) {
+    if (roomId && !rooms.includes(roomId) && rooms.length < 40) {
       rooms.push(roomId);
     }
 
-    await db
-      .update(playerProgress)
-      .set({
-        posX,
-        posY,
-        discoveredRooms: rooms,
-        updatedAt: new Date(),
-      })
-      .where(eq(playerProgress.studentId, s.studentId));
+    await withDbRetry(() =>
+      db
+        .update(playerProgress)
+        .set({
+          posX,
+          posY,
+          discoveredRooms: rooms,
+          updatedAt: new Date(),
+        })
+        .where(eq(playerProgress.studentId, s.studentId))
+    );
 
     return res.json({ ok: true, discoveredRooms: rooms });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting.' });
+    }
     console.error('Checkpoint error:', err);
     return res.status(500).json({ error: 'Failed to save position checkpoint.' });
   }
@@ -1106,6 +1144,9 @@ studentRouter.post('/gate-minigame/complete', requireStudent, async (req: Studen
       progress: updated,
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Gate minigame complete error:', err);
     return res.status(500).json({ error: 'Could not record gate breach.' });
   }
@@ -1170,7 +1211,7 @@ studentRouter.post('/advance-chapter', requireStudent, async (req: StudentAuthRe
         .values({
           studentId: s.studentId,
           cutsceneId: csId,
-          requiredDurationSec: CUTSCENES[csId].durationSec,
+          requiredDurationSec: Math.ceil(Number(CUTSCENES[csId].durationSec) || 1),
           status: 'STARTED',
           startedAt: now,
         })
@@ -1180,6 +1221,9 @@ studentRouter.post('/advance-chapter', requireStudent, async (req: StudentAuthRe
     const updated = await buildProgressSnapshot(s.studentId, s.batchId);
     return res.json({ ok: true, progress: updated });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Advance chapter error:', err);
     return res.status(500).json({ error: 'Sector transition failed.' });
   }
@@ -1217,7 +1261,7 @@ studentRouter.post('/cutscene/start', requireStudent, async (req: StudentAuthReq
       .values({
         studentId: s.studentId,
         cutsceneId,
-        requiredDurationSec: def.durationSec,
+        requiredDurationSec: Math.ceil(Number(def.durationSec) || 1),
         status: 'STARTED',
         startedAt: now,
       })
@@ -1236,6 +1280,9 @@ studentRouter.post('/cutscene/start', requireStudent, async (req: StudentAuthReq
       status: rows[0].status,
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Cutscene start error:', err);
     return res.status(500).json({ error: 'Could not register cutscene checkpoint.' });
   }
@@ -1323,6 +1370,9 @@ studentRouter.post('/cutscene/complete', requireStudent, async (req: StudentAuth
     const progress = await buildProgressSnapshot(s.studentId, s.batchId);
     return res.json({ ok: true, progress, completionRecord });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Cutscene complete error:', err);
     return res.status(500).json({ error: 'Failed to finalize cutscene checkpoint.' });
   }
@@ -1464,6 +1514,9 @@ studentRouter.post('/proctor/violation', requireStudent, async (req: StudentAuth
       progress: updatedProgress,
     });
   } catch (err) {
+    if (isTransientDbError(err)) {
+      return res.status(503).json({ error: 'Database temporarily reconnecting. Please retry.' });
+    }
     console.error('Proctor violation error:', err);
     return res.status(500).json({ error: 'Failed to record proctoring alert.' });
   }

@@ -31,7 +31,6 @@ import { ECHO_PORTRAIT_SRC, TEMI_EXPRESSIONS } from '../../shared/temiExpression
 import { IMAGE_ASSETS } from '../../shared/imageAssets.ts';
 import { ChronosphereLogo } from '../shared/ChronosphereLogo.tsx';
 import { DeveloperFooter } from '../shared/DeveloperFooter.tsx';
-import { ParticipationCertificate } from './ParticipationCertificate.tsx';
 
 const TITLE_BG = IMAGE_ASSETS.sectorLabEnvironment;
 const CHAMBER_BG = IMAGE_ASSETS.temporalSectorChamber;
@@ -1429,19 +1428,6 @@ export function CompletionScreen() {
             </div>
           </div>
 
-          <ParticipationCertificate
-            participant={{
-              fullName: bootstrap.student.fullName,
-              competitionId: bootstrap.student.competitionId,
-              className: bootstrap.student.className,
-              section: bootstrap.student.section,
-              mode: bootstrap.mode ?? 'REAL',
-              resolvedCount: resolved,
-              totalChallenges: totalStations,
-              issuedAt: rec?.recordedAt ?? bootstrap.progress.completedGameAt ?? bootstrap.batch.serverNow,
-            }}
-          />
-
           <p className="text-sm sm:text-base text-[#C8D4E3] leading-relaxed max-w-xl mx-auto">
             {isMockMode
               ? 'Great warm-up! Your Mock Practice run has been recorded in the isolated Mock Arena leaderboard. You are ready for the official 100-station Chronosphere competition.'
@@ -1495,36 +1481,21 @@ export function ExpiredScreen() {
               {bootstrap?.mode === 'MOCK' ? 'Mock Practice Batch Closed' : 'Competition Batch Closed'}
             </h1>
             <p className="text-base text-[#B8C4D4] leading-relaxed max-w-2xl mx-auto">
-              Your batch administrator has closed this session. All completed progress and stopwatch records have been saved on the server, and your Certificate of Participation is ready below.
+              Your batch administrator has closed this session. All completed progress and stopwatch records have been saved on the server.
             </p>
           </div>
 
           {bootstrap && (
-            <>
-              <div className="chrono-glass-well rounded-xl p-5 space-y-2 text-base font-mono text-[#F5F8FC]">
-                <div className="font-bold">
-                  {bootstrap.student.fullName} ({bootstrap.student.competitionId})
-                </div>
-                <div className="text-sm pt-2 flex flex-wrap items-center justify-center gap-5 tabular-nums">
-                  <span className="text-[#D2DCEB]">Resolved: {resolved}/{totalStations}</span>
-                  <span className="text-[#00FF9D] font-bold">Correct: {correct}</span>
-                  <span className="text-[#FFB800] font-bold">Incorrect: {incorrect}</span>
-                </div>
+            <div className="chrono-glass-well rounded-xl p-5 space-y-2 text-base font-mono text-[#F5F8FC]">
+              <div className="font-bold">
+                {bootstrap.student.fullName} ({bootstrap.student.competitionId})
               </div>
-
-              <ParticipationCertificate
-                participant={{
-                  fullName: bootstrap.student.fullName,
-                  competitionId: bootstrap.student.competitionId,
-                  className: bootstrap.student.className,
-                  section: bootstrap.student.section,
-                  mode: bootstrap.mode ?? 'REAL',
-                  resolvedCount: resolved,
-                  totalChallenges: totalStations,
-                  issuedAt: bootstrap.batch.closedAt ?? bootstrap.batch.serverNow,
-                }}
-              />
-            </>
+              <div className="text-sm pt-2 flex flex-wrap items-center justify-center gap-5 tabular-nums">
+                <span className="text-[#D2DCEB]">Resolved: {resolved}/{totalStations}</span>
+                <span className="text-[#00FF9D] font-bold">Correct: {correct}</span>
+                <span className="text-[#FFB800] font-bold">Incorrect: {incorrect}</span>
+              </div>
+            </div>
           )}
 
           <button

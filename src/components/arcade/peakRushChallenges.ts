@@ -74,10 +74,10 @@ export interface RivalClimber {
 }
 
 export const INITIAL_RIVALS: Omit<RivalClimber, 'altitude'>[] = [
-  { id: 'aria', name: 'ARIA-7', color: '#38BDF8', baseSpeed: 11.2, burstPhase: 0.4 },
+  { id: 'aria', name: 'ARIA-7', color: '#00F0FF', baseSpeed: 11.2, burstPhase: 0.4 },
   { id: 'vex', name: 'VEX-09', color: '#A78BFA', baseSpeed: 13.8, burstPhase: 1.7 },
-  { id: 'nova', name: 'NOVA-X', color: '#F472B6', baseSpeed: 16.4, burstPhase: 2.9 },
-  { id: 'kronos', name: 'KRONOS', color: '#FBBF24', baseSpeed: 19.2, burstPhase: 4.1 },
+  { id: 'nova', name: 'NOVA-X', color: '#FF2A5F', baseSpeed: 16.4, burstPhase: 2.9 },
+  { id: 'kronos', name: 'KRONOS', color: '#FFB800', baseSpeed: 19.2, burstPhase: 4.1 },
 ];
 
 export const SUMMIT_TARGET_METERS = 1000;
@@ -99,18 +99,18 @@ export function computePeakRushGrade(params: {
 }): { grade: 'S+ APEX' | 'S' | 'A' | 'B' | 'C'; title: string; color: string } {
   const { altitude, maxStreak, rank, wonSummit } = params;
   if (wonSummit && rank === 1 && maxStreak >= 5) {
-    return { grade: 'S+ APEX', title: 'Apex Spire Sovereign', color: '#00FF9D' };
+    return { grade: 'S+ APEX', title: 'Apex Spire Sovereign', color: "#00FF9D" };
   }
   if (wonSummit || altitude >= 900) {
-    return { grade: 'S', title: 'Chrono-Spire Vanguard', color: '#00F0FF' };
+    return { grade: 'S', title: 'Chrono-Spire Vanguard', color: "#00F0FF" };
   }
   if (altitude >= 600 || maxStreak >= 4) {
-    return { grade: 'A', title: 'Overdrive Striker', color: '#FCD34D' };
+    return { grade: 'A', title: 'Overdrive Striker', color: "#FFB800" };
   }
   if (altitude >= 320) {
-    return { grade: 'B', title: 'Kinetic Runner', color: '#C4B5FD' };
+    return { grade: 'B', title: 'Kinetic Runner', color: '#A78BFA' };
   }
-  return { grade: 'C', title: 'Rookie Climber', color: '#94A3B8' };
+  return { grade: 'C', title: 'Rookie Climber', color: "#B8C4D4" };
 }
 
 function randInt(min: number, max: number): number {
