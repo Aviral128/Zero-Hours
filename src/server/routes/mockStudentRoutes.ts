@@ -289,7 +289,7 @@ mockStudentRouter.post('/login', async (req, res) => {
     const accessCode = String(req.body?.accessCode ?? '').trim().toUpperCase();
 
     if (!mockId || !accessCode) {
-      return res.status(400).json({ error: 'Mock Operator ID and Mock Access Code are required.' });
+      return res.status(400).json({ error: 'Mock Player ID and Mock Access Code are required.' });
     }
 
     const rateKey = `mock:${mockId}`;
@@ -309,7 +309,7 @@ mockStudentRouter.post('/login', async (req, res) => {
 
     if (!found.length) {
       recordStudentLoginFailure(rateKey);
-      return res.status(401).json({ error: 'Invalid Mock Operator ID or Mock Access Code.' });
+      return res.status(401).json({ error: 'Invalid Mock Player ID or Mock Access Code.' });
     }
 
     const student = found[0];
@@ -319,13 +319,13 @@ mockStudentRouter.post('/login', async (req, res) => {
 
     if (!(await verifyAccessCodeAsync(accessCode, student.accessCodeHash))) {
       recordStudentLoginFailure(rateKey);
-      return res.status(401).json({ error: 'Invalid Mock Operator ID or Mock Access Code.' });
+      return res.status(401).json({ error: 'Invalid Mock Player ID or Mock Access Code.' });
     }
 
     clearStudentLoginFailures(rateKey);
 
     if (!student.batchId) {
-      return res.status(403).json({ error: 'Mock operator is not assigned to an active Mock batch.' });
+      return res.status(403).json({ error: 'Mock player is not assigned to an active Mock batch.' });
     }
 
     const batchRows = await withDbRetry(() =>
@@ -417,7 +417,7 @@ mockStudentRouter.post('/login', async (req, res) => {
 
     if (lockResult.blocked) {
       return res.status(409).json({
-        error: 'This Mock Operator ID is already active on another device. Sign out there first or ask an Admin to recover the session.',
+        error: 'This Mock Player ID is already active on another device. Sign out there first or ask an Admin to recover the session.',
       });
     }
 

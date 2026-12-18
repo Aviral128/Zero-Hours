@@ -659,7 +659,7 @@ export function LiveLeaderboardPanel({
           <div className="bg-[#060910] border border-[#1C2536] rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
             <div>
               <div className="font-mono text-[11px] uppercase tracking-wider text-[#7C8DA6]">
-                Online Operators
+                Online Players
               </div>
               <div className="font-mono text-2xl sm:text-3xl font-bold text-[#00F0FF] tabular-nums mt-1">
                 {snapshot?.summary.activeNow ?? 0}
@@ -931,7 +931,7 @@ export function LiveLeaderboardPanel({
                         {(
                           [
                             { key: 'RANK' as SortKey, label: 'Rank', align: 'left', cls: 'w-24' },
-                            { key: 'NAME' as SortKey, label: 'Operator', align: 'left', cls: '' },
+                            { key: 'NAME' as SortKey, label: 'Player', align: 'left', cls: '' },
                             { key: 'BATCH' as SortKey, label: 'Batch', align: 'left', cls: '' },
                             { key: 'SECTOR' as SortKey, label: 'Sector & State', align: 'left', cls: '' },
                             { key: 'SCORE' as SortKey, label: 'Score & Progress', align: 'right', cls: '' },

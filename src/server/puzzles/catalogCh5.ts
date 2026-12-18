@@ -9,18 +9,18 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Final Laboratory',
     orderIndex: 81,
     category: 'HIDDEN_OBJECT',
-    title: 'Central Containment Vault Inspection',
+    title: 'Central Chamber Master Keycard',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'You and TEMI made it to the Central Chamber for Zero Hour! Read the keycard validation policy below, inspect all three vaults, and collect the ONLY valid Zero-Hour Master Keycard.',
+      'You and TEMI made it to the Central Chamber for Zero Hour! Read the rules below, check all three vaults, and collect the ONLY valid Master Keycard.',
     evidenceAssets: [
       {
         id: 'ev-q81-list',
-        title: 'Zero-Hour Master Keycard Policy',
+        title: 'Master Keycard Rules',
         type: 'DIRECTORY',
         content:
-          'The active Zero-Hour Master Keycard must satisfy ALL THREE checks:\n1. Clearance Level 5.\n2. Issued in 2026.\n3. Stored in the same vault as the MVA Chronosphere Blueprint.',
+          'The working Master Keycard must pass ALL THREE checks:\n1. Clearance Level 5.\n2. Issued in 2026.\n3. Stored in the same vault as the MVA Chronosphere Blueprint.',
       },
     ],
     interactiveConfig: {
@@ -29,35 +29,35 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'c1',
           label: 'Vault C-1',
-          subtitle: 'Bay East',
+          subtitle: 'East Corner',
           compartments: [
-            { id: 'c1_1', label: 'Coil Bay', item: 'Niobium-titanium ring segment' },
+            { id: 'c1_1', label: 'Coil Tray', item: 'Metal ring part' },
             { id: 'c1_2', label: 'Side Pouch', item: 'Keycard #ZH-01 (Level 3 · Issued 2024)', collectId: 'CARD_C1' },
           ],
         },
         {
           id: 'c2',
           label: 'Vault C-2',
-          subtitle: 'Bay Center',
+          subtitle: 'Center Spot',
           compartments: [
-            { id: 'c2_1', label: 'Tray 1', item: 'Zero-drift dosimeter badge' },
+            { id: 'c2_1', label: 'Tray 1', item: 'Sensor safety badge' },
             { id: 'c2_2', label: 'Tray 2', item: 'Keycard #ZH-04 (Level 5 · Issued 2023)', collectId: 'CARD_C2' },
           ],
         },
         {
           id: 'c3',
           label: 'Vault C-3',
-          subtitle: 'Bay West',
+          subtitle: 'West Corner',
           compartments: [
             { id: 'c3_1', label: 'Top Sleeve', item: 'MVA Chronosphere Blueprint' },
-            { id: 'c3_2', label: 'Biometric Cradle', item: 'Keycard #ZH-07 (Level 5 · Issued 2026)', collectId: 'CARD_C3' },
+            { id: 'c3_2', label: 'Scanner Slot', item: 'Keycard #ZH-07 (Level 5 · Issued 2026)', collectId: 'CARD_C3' },
           ],
         },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Inspect the Central Chamber vaults and collect the Zero-Hour Master Keycard.',
+      screenReaderSummary: 'Check the Central Chamber vaults and collect the Master Keycard.',
     },
     environmentEffect: 'ZERO_HOUR_KEYCARD_COLLECTED',
     validationRule: { type: 'EXACT_STRING', expected: 'CARD_C3' },
@@ -69,15 +69,15 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Final Laboratory',
     orderIndex: 82,
     category: 'DETECTIVE',
-    title: 'Research Log Comparator',
+    title: 'Spot ECHO’s Hidden Edit',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'TEMI spotted a small edit ECHO made to Dr. Mira Sen’s Project Zero charter. Compare both copies below and pick the ONE number that ECHO changed.',
+      'TEMI spotted one change ECHO made to Dr. Mira Sen’s facility chart (remember: 1 kHz = 1,000 Hz!). Compare both copies below and pick the ONE item whose real value changed.',
     evidenceAssets: [
       {
         id: 'ev-q82-cmp',
-        title: 'Charter Comparison',
+        title: 'Chart Comparison',
         type: 'RECORD',
         content:
           'MIRA ORIGINAL COPY:  Sectors: 05  |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 440 Hz\nECHO MIRROR COPY:    Sectors: 5   |  Stations: 100  |  Sealed Chambers: 20 (4/Sector)  |  Ring Frequency: 0.48 kHz',
@@ -85,17 +85,17 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which parameter has a different real value between Dr. Sen’s original and ECHO’s copy?',
+      question: 'Which item has a different real value between Dr. Sen’s original and ECHO’s copy?',
       options: [
         { id: 'SECTORS', label: 'Facility Sector Count' },
-        { id: 'STATIONS', label: 'Total Diagnostic Stations' },
+        { id: 'STATIONS', label: 'Total Stations' },
         { id: 'CHAMBERS', label: 'Sealed Chamber Count' },
         { id: 'FREQ', label: 'Master Ring Frequency' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Compare both charters and pick the parameter altered by ECHO.',
+      screenReaderSummary: 'Compare both copies and pick the value changed by ECHO.',
     },
     environmentEffect: 'CHARTER_DIFF_VERIFIED',
     validationRule: { type: 'EXACT_STRING', expected: 'FREQ' },
@@ -107,11 +107,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Final Laboratory',
     orderIndex: 83,
     category: 'PHYSICS',
-    title: 'Reactor Useful Energy Output',
+    title: 'Reactor Useful Energy',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Before starting the Central Chronosphere, TEMI must check how much useful energy the reactor produces. Calculate the useful energy (in Joules) from the readings below.',
+      'Before starting the Central Chronosphere, TEMI must check how much useful energy the reactor makes. Calculate the useful energy (in Joules) from the readings below.',
     evidenceAssets: [
       {
         id: 'ev-q83-eng',
@@ -123,11 +123,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     interactiveConfig: {
       formulaDisplay: 'E_useful = P × t × 0.75',
       readings: [
-        { label: 'Input Power / Time', value: '650 W · 12 s' },
-        { label: 'Conversion Efficiency', value: '75 % (0.75)' },
+        { label: 'Power / Time', value: '650 W · 12 s' },
+        { label: 'Useful Share (Efficiency)', value: '75 % (0.75)' },
       ],
       unit: 'Joules',
-      inputLabel: 'Useful Output Energy (E)',
+      inputLabel: 'Useful Energy (E)',
     },
     accessibilityConfig: {
       keyboardSupported: true,
@@ -143,15 +143,15 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Final Laboratory',
     orderIndex: 84,
     category: 'MATHEMATICS',
-    title: 'Containment Ring Harmonic Series',
+    title: 'Outer Ring Number Pattern',
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'The Central Chamber’s outer stabilizer ring pulses in a hidden mathematical pattern. Study TEMI’s log below and enter the next number.',
+      'The Central Chamber’s outer stabilizer ring pulses in a hidden math pattern. Study TEMI’s log below and type the next number.',
     evidenceAssets: [
       {
         id: 'ev-q84-seq',
-        title: 'Stabilizer Harmonic Register',
+        title: 'Outer Ring Log',
         type: 'LOG',
         content: 'Values (kHz): 12 → 19 → 28 → 39 → 52 → [?]',
       },
@@ -163,7 +163,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the next number in the stabilizer ring pattern.',
+      screenReaderSummary: 'Find the next number in the outer ring pattern.',
     },
     environmentEffect: 'RING_STABILIZER_CALIBRATED',
     validationRule: { type: 'EXACT_NUMBER', expected: 67 },
@@ -175,18 +175,18 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Final Laboratory',
     orderIndex: 85,
     category: 'WIRING',
-    title: 'Reactor Ignition Bus Matrix',
+    title: 'Reactor Fuel Wire Match',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Door 17 leads straight to the Project Zero Terminal. Connect each of the four reactor wires on the left to its matching injector using Dr. Sen’s diagram below.',
+      'Door 17 leads straight to the Project Zero Terminal. Connect each reactor wire on the left to its matching injector using Dr. Sen’s clues below.',
     evidenceAssets: [
       {
         id: 'ev-q85-ign',
-        title: 'Superconductor Ignition Rules',
+        title: 'Reactor Wire Clues',
         type: 'DIAGRAM',
         content:
-          '• Magnetic Lock connects to the first injector alphabetically (Injector A).\n• Plasma Seed connects to a higher letter than Phase Ground.\n• Phase Ground connects to a higher letter than Cryo Feed.\n• Every injector receives one unique feed wire.',
+          '• Magnetic Lock connects to the first injector alphabetically (Injector A).\n• Plasma Seed connects to a higher letter than Phase Ground.\n• Phase Ground connects to a higher letter than Cryo Feed.\n• Every injector gets one unique wire.',
       },
     ],
     interactiveConfig: {
@@ -205,7 +205,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Connect each reactor feed wire to its matching injector.',
+      screenReaderSummary: 'Connect each reactor wire to its matching injector.',
     },
     environmentEffect: 'BULKHEAD_17_OPENED',
     validationRule: { type: 'MAP_EXACT', expected: { CRYO: 'INJ_B', PLASMA: 'INJ_D', MAG: 'INJ_A', GND: 'INJ_C' } },
@@ -219,11 +219,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Project Zero Terminal',
     orderIndex: 86,
     category: 'LOGIC',
-    title: 'Reactor Permission Logic Matrix',
+    title: 'Terminal Switch Puzzle',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'At the Project Zero Terminal, TEMI must unlock the main reactor permissions. Set switches S1, S2, S3, and S4 ON or OFF so all three core rules below are true.',
+      'At the Project Zero Terminal, TEMI must unlock the main reactor switches. Flip S1, S2, S3, and S4 ON or OFF so all three rules below are true.',
     evidenceAssets: [
       {
         id: 'ev-q86-gov',
@@ -245,7 +245,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Toggle switches S1 through S4 to satisfy all three core rules.',
+      screenReaderSummary: 'Flip switches S1 through S4 to follow all three core rules.',
     },
     environmentEffect: 'ZERO_PERMISSIONS_UNLOCKED',
     validationRule: {
@@ -260,11 +260,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Project Zero Terminal',
     orderIndex: 87,
     category: 'PYTHON_DEBUG',
-    title: 'Project Zero Colon Fix (Basic Python)',
+    title: 'Fix the Missing Colon (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'The Project Zero `if` statement is missing a colon (`:`) at the end of line 2. Add the missing colon so `"GRANTED"` prints cleanly.',
+      'The Project Zero `if` line is missing a colon (`:`) at the end of line 2. Add the missing colon so `"GRANTED"` prints cleanly.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
@@ -289,11 +289,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Project Zero Terminal',
     orderIndex: 88,
     category: 'LOCK_AND_KEY',
-    title: 'Triple Archive Chamber Lock',
+    title: 'Match Keys to Three Vaults',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Three core vaults protect the Chronosphere’s startup drives. Match the three Master Keys (ALPHA, BETA, OMEGA) to Vaults I, II, and III using the clues below.',
+      'Three vaults guard the Chronosphere’s startup drives. Match the three keys (ALPHA, BETA, OMEGA) to Vaults I, II, and III using the clues below.',
     evidenceAssets: [
       {
         id: 'ev-q88-keys',
@@ -326,18 +326,18 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Project Zero Terminal',
     orderIndex: 89,
     category: 'TECHNICAL_DIAGNOSIS',
-    title: 'Reactor Coolant Loop Telemetry',
+    title: 'Find the Broken Reactor Part',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'TEMI ran one last safety check before opening the Temporal Reactor room. Compare the live readings with the safe limits below and pick the ONE broken part.',
+      'TEMI ran one last safety check before opening the Temporal Reactor room. Watch the units carefully, compare the live readings with the safe limits below, and pick the ONE broken part.',
     evidenceAssets: [
       {
         id: 'ev-q89-cool',
-        title: 'Reactor Safe Envelope',
+        title: 'Safe Reactor Limits',
         type: 'MANUAL',
         content:
-          '• Helium Loop Pressure: 1.8 – 2.2 MPa\n• Outer Gyro Bearing: < 0.04 mm wobble\n• Magnetic Containment Coil: Field ≥ 13.5 T\n• Vacuum Jacket: < 0.01 mbar',
+          '• Helium Loop Pressure: 1.8 – 2.2 MPa (1 MPa = 1,000 kPa)\n• Outer Gyro Wobble: < 0.04 mm (1 mm = 1,000 µm)\n• Magnetic Containment Coil: Field ≥ 13.5 T (1 T = 1,000 mT)\n• Vacuum Jacket: < 0.01 mbar',
       },
     ],
     interactiveConfig: {
@@ -368,25 +368,25 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Project Zero Terminal',
     orderIndex: 90,
     category: 'DETECTIVE',
-    title: 'Project Zero Master Timeline',
+    title: 'Put Your 5-Sector Journey in Order',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'To prove you walked the entire facility with TEMI, put your five-sector mission in order from Chapter 1 (first) to Chapter 5 (last) and unlock Door 18.',
+      'To prove you walked the whole building with TEMI, put your five-sector journey in order from Chapter 1 (first) to Chapter 5 (last) and open Door 18.',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'ORDER_ITEMS',
       items: [
-        { id: 'S4', label: 'Crossed Temporal Sector & decoded ECHO’s Fragment II' },
-        { id: 'S2', label: 'Decoded Dr. Mira Sen’s Vault Tape in Communications Lab' },
+        { id: 'S4', label: 'Crossed Sector 04 & decoded ECHO’s Fragment II' },
+        { id: 'S2', label: 'Listened to Dr. Mira Sen’s Tape in Communications Lab' },
         { id: 'S5', label: 'Entered Central Chronosphere Chamber for Zero Hour' },
-        { id: 'S1', label: 'Restored Engineering Wing & recovered Fragment I' },
-        { id: 'S3', label: 'Restored TEMI’s Memory Core in Research Archives' },
+        { id: 'S1', label: 'Fixed Engineering Wing & found Fragment I' },
+        { id: 'S3', label: 'Restored TEMI’s Memory in Research Archives' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Arrange the five mission sectors in order from Chapter 1 to Chapter 5.',
+      screenReaderSummary: 'Put the five mission chapters in order from Chapter 1 to Chapter 5.',
     },
     environmentEffect: 'BULKHEAD_18_OPENED',
     validationRule: { type: 'ORDERED_LIST', expected: ['S1', 'S2', 'S3', 'S4', 'S5'] },
@@ -400,11 +400,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Temporal Reactor',
     orderIndex: 91,
     category: 'MAZE',
-    title: 'Reactor Plasma Routing Maze',
+    title: 'Reactor Plasma Beam Maze',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'You are inside the Temporal Reactor room! Guide the glowing plasma beam from Start (S) to Goal (G) without hitting any blocked tiles (#).',
+      'You are inside the Temporal Reactor room! Guide the glowing plasma beam from Start (S) to Goal (G) without hitting any blocked walls (#).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
@@ -412,7 +412,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Plot an open path from S to G across the 6x6 reactor grid.',
+      screenReaderSummary: 'Find an open path from S to G across the 6x6 reactor maze.',
     },
     environmentEffect: 'PLASMA_BEAM_ROUTED',
     validationRule: {
@@ -427,11 +427,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Temporal Reactor',
     orderIndex: 92,
     category: 'TECHNICAL_DIAGNOSIS',
-    title: 'Central Ring Display Telemetry',
+    title: 'Find the Wobbling Ring',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'One of the giant spinning rings above you is wobbling out of alignment. Check the live readings below and select the ONE part outside the ±0.20° safe limit.',
+      'One of the giant spinning rings above you is off-balance. Check the live readings below (remember 1° = 60 arcmin) and pick the ONE part outside the ±0.20° safe limit.',
     evidenceAssets: [
       {
         id: 'ev-q92-gyro',
@@ -457,7 +457,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Compare the gyroscopic readings and select the out-of-range ring.',
+      screenReaderSummary: 'Compare the ring readings and pick the one outside the safe limit.',
     },
     environmentEffect: 'OUTER_RING_ALIGNED',
     validationRule: { type: 'EXACT_STRING', expected: 'OUTER' },
@@ -469,15 +469,15 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Temporal Reactor',
     orderIndex: 93,
     category: 'MATHEMATICS',
-    title: 'Harmonic Reactor Ratio Dial',
+    title: 'Reactor Power Dial Pattern',
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'The Temporal Reactor builds up power in a steady number pattern. Study TEMI’s dial chart below and fill in BOTH missing numbers.',
+      'The Temporal Reactor builds up power in a steady multiplying pattern. Study TEMI’s dial chart below and fill in BOTH missing numbers.',
     evidenceAssets: [
       {
         id: 'ev-q93-dial',
-        title: 'Reactor Harmonic Multipliers',
+        title: 'Reactor Dial Chart',
         type: 'LOG',
         content: 'Stages (Hz): 5 → 15 → 45 → [?] → 405 → [?]',
       },
@@ -502,22 +502,22 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Temporal Reactor',
     orderIndex: 94,
     category: 'PYTHON_DEBUG',
-    title: 'Reactor Variable Math (Basic Python)',
+    title: 'Variable Math Trace (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'Follow the three basic Python lines below step by step and enter the exact number printed at the end.',
+      'Follow the three Python lines below step by step and enter the exact number printed at the end.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Trace the value of x and enter the printed integer.',
+      objective: 'Trace the value of x and enter the printed whole number.',
       initialCode: 'x = 4\nx = x + 3\nprint(x * 3 - 5)',
-      inputLabel: 'Printed Integer',
-      placeholder: 'Enter integer output',
+      inputLabel: 'Printed Number',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Trace the basic Python variable calculation and enter the printed integer.',
+      screenReaderSummary: 'Trace the Python variable math and enter the printed number.',
     },
     environmentEffect: 'REACTOR_SIM_VERIFIED',
     validationRule: { type: 'EXACT_NUMBER', expected: 16 },
@@ -529,11 +529,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Temporal Reactor',
     orderIndex: 95,
     category: 'MAZE',
-    title: 'Central Ring Energy Conduit',
+    title: 'Rotate the Reactor Power Pipes',
     difficulty: 'HARD',
     estimatedSeconds: 65,
     instructions:
-      'Only Door 19 separates you from the Central Ring Platform! Click the pipe tiles to rotate them 90° clockwise until reactor energy flows from Start (top-left) to Goal (bottom-right).',
+      'Only Door 19 separates you from the Central Ring Platform! Click the pipe tiles to rotate them 90° clockwise until power flows from Start (top-left) to Goal (bottom-right).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'ROTATING_PIPES',
@@ -556,7 +556,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Rotate the 4x4 reactor conduit pipes to connect Start to Goal.',
+      screenReaderSummary: 'Rotate the 4x4 reactor pipes to connect Start to Goal.',
     },
     environmentEffect: 'BULKHEAD_19_OPENED',
     validationRule: {
@@ -582,11 +582,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Central Ring Platform',
     orderIndex: 96,
     category: 'LOGIC',
-    title: 'Temporal Core Mass Calibration',
+    title: 'Central Ring Scale Balance',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'You are standing on the Central Ring Platform! Before the Chronosphere spins up, place ALL FIVE weights (7, 9, 13, 16, 19) onto the LEFT and RIGHT pans so both sides match.',
+      'You are standing on the Central Ring Platform! Before the Chronosphere starts, place ALL FIVE weights (7, 9, 13, 16, 19) onto the LEFT and RIGHT pans so both sides match.',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'BALANCE_SCALE',
@@ -606,11 +606,11 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Central Ring Platform',
     orderIndex: 97,
     category: 'MEMORY',
-    title: 'Zero Hour Master Glyph Core',
+    title: 'Final 8-Shape Memory Test',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'ECHO launches one final memory test before stepping aside. Watch the 8-symbol pattern for 5.5 seconds, then click all 8 symbols in the exact same order.',
+      'ECHO gives one last memory test before stepping aside. Watch all 8 shapes flash for 5.5 seconds, then click them in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
       displayDurationSec: 5.5,
@@ -625,7 +625,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Watch and repeat the final 8-symbol Zero Hour glyph sequence.',
+      screenReaderSummary: 'Watch and repeat the final 8-shape memory sequence.',
     },
     environmentEffect: 'ZERO_HOUR_GLYPH_ACCEPTED',
     validationRule: {
@@ -640,7 +640,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Central Ring Platform',
     orderIndex: 98,
     category: 'DETECTIVE',
-    title: 'Project Zero Sealed Director’s Dossier',
+    title: 'Dr. Sen’s Final Folder',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
@@ -658,10 +658,10 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       mode: 'CHOICE',
       question: 'According to Dr. Sen’s final folder, what is the real goal of Project Zero?',
       options: [
-        { id: 'TIME_TRAVEL', label: 'Reversing a catastrophic explosion in Engineering Wing' },
+        { id: 'TIME_TRAVEL', label: 'Undoing a big explosion in Engineering Wing' },
         { id: 'EVALUATION', label: 'Testing and discovering the sharpest independent logical thinkers without hints' },
-        { id: 'SHUTDOWN', label: 'Permanently decommissioning TEMI and ECHO' },
-        { id: 'MINING', label: 'Extracting geothermal power beneath Burhanpur' },
+        { id: 'SHUTDOWN', label: 'Turning off TEMI and ECHO forever' },
+        { id: 'MINING', label: 'Digging for underground power beneath Burhanpur' },
       ],
     },
     accessibilityConfig: {
@@ -674,7 +674,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
       itemKey: 'ev_protocol_clue_3',
       title: 'Project Zero Protocol Fragment III',
       category: 'PROTOCOL_CLUE',
-      content: 'Recovered from Director’s Final Dossier in Sector 05 — Section 3 Code: 6',
+      content: 'Found in Director’s Final Folder in Sector 05 — Section 3 Code: 6',
     },
   },
   {
@@ -684,18 +684,18 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Central Ring Platform',
     orderIndex: 99,
     category: 'LOGIC',
-    title: 'TEMI & ECHO Memory Synthesis',
+    title: 'Reunite TEMI & ECHO (Order)',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Now that you know both androids belong to Dr. Mira Sen’s team, merge TEMI and ECHO back together! Put the five sync steps in order from Stage 1 to Stage 5 using the rules below.',
+      'Now you know both androids belong to Dr. Mira Sen’s team — merge TEMI and ECHO back together! Put the five steps in order from Stage 1 to Stage 5 using the clues below.',
     evidenceAssets: [
       {
         id: 'ev-q99-syn',
-        title: 'Merge Order Rules',
+        title: 'Merge Order Clues',
         type: 'MANUAL',
         content:
-          '• Telemetry Ledger Merge runs immediately between Root Auth Handshake and TEMI Memory Restore.\n• TEMI–ECHO Core Sync runs immediately between TEMI Memory Restore and Ring Lock Readiness.\n• Root Auth Handshake runs before Ring Lock Readiness.',
+          '• Telemetry Ledger Merge runs right between Root Auth Handshake and TEMI Memory Restore.\n• TEMI–ECHO Core Sync runs right between TEMI Memory Restore and Ring Lock Readiness.\n• Root Auth Handshake runs before Ring Lock Readiness.',
       },
     ],
     interactiveConfig: {
@@ -711,7 +711,7 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Arrange the five TEMI and ECHO sync steps from Stage 1 to Stage 5.',
+      screenReaderSummary: 'Put the five TEMI and ECHO sync steps in order from Stage 1 to Stage 5.',
     },
     environmentEffect: 'ANDROID_CORES_SYNTHESIZED',
     validationRule: { type: 'ORDERED_LIST', expected: ['HANDSHAKE', 'MERGE', 'RESTORE', 'SYNC', 'LOCK'] },
@@ -723,18 +723,18 @@ export const CHAPTER_5_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Central Ring Platform',
     orderIndex: 100,
     category: 'LOCK_AND_KEY',
-    title: 'Central Temporal Ring — Final Protocol',
+    title: 'Central Ring — Final Activation',
     difficulty: 'HARD',
     estimatedSeconds: 60,
     instructions:
-      'This is Zero Hour! Open your Evidence Journal (top-right) and enter the three Protocol Fragments you collected in Chapters 1, 4, and 5 to activate the Chronosphere and finish the mission.',
+      'This is Zero Hour! Open your Evidence Journal (top-right) and enter the three Protocol Fragments you collected in Chapters 1, 4, and 5 to start the Chronosphere and finish the mission.',
     evidenceAssets: [
       {
         id: 'ev-q100-ring',
-        title: 'Final Ring Ignition Console',
+        title: 'Final Ring Activation Screen',
         type: 'MANUAL',
         content:
-          'Enter your three collected Protocol Fragments:\n• Section 1: Fragment from Sector 01 Elevator (Chapter 1)\n• Section 2: Fragment from ECHO’s Door Code (Chapter 4)\n• Section 3: Fragment from Dr. Sen’s Final Folder (Chapter 5)\n(Open your Evidence Journal at the top-right to check your saved clues.)',
+          'Enter your three saved Protocol Fragments:\n• Section 1: Fragment from Sector 01 Elevator (Chapter 1)\n• Section 2: Fragment from ECHO’s Door Code (Chapter 4)\n• Section 3: Fragment from Dr. Sen’s Final Folder (Chapter 5)\n(Open your Evidence Journal in the top-right corner to check your saved clues.)',
       },
     ],
     interactiveConfig: {

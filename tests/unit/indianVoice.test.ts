@@ -54,22 +54,22 @@ describe('Humanized Indian-Accent Voice Ranking & Student Name Personalization',
     expect(ranked[0].name).toMatch(/Neerja|Veena/i);
   });
 
-  it('replaces Operator with the logged-in student name in cutscenes and ECHO intercepts', () => {
+  it('replaces Player with the logged-in student name in cutscenes and ECHO intercepts', () => {
     expect(getStudentSpokenName('Aarav Sharma')).toBe('Aarav');
     expect(getStudentSpokenName('AARAV SHARMA')).toBe('Aarav');
     expect(getStudentSpokenName('A. Patel')).toBe('A Patel');
 
     const cs01Greeting = personalizeDialogue(CUTSCENES.CS01.beats[3].text, 'Aarav Sharma');
     expect(cs01Greeting).toContain('Welcome back, Aarav.');
-    expect(cs01Greeting).not.toMatch(/\bOperator\b/i);
+    expect(cs01Greeting).not.toMatch(/\b(Operator|Player)\b/i);
 
     const cs02Echo = personalizeDialogue(CUTSCENES.CS02.beats[5].text, 'Priya Verma');
     expect(cs02Echo).toContain('Priya');
-    expect(cs02Echo).not.toMatch(/\bOperator\b/i);
+    expect(cs02Echo).not.toMatch(/\b(Operator|Player)\b/i);
 
     const intercept = createEchoIntercept('SECTOR_ENTER', 1, 'Rohan Deshmukh');
     expect(intercept.line).toContain('Rohan');
-    expect(intercept.line).not.toMatch(/\bOperator\b/i);
+    expect(intercept.line).not.toMatch(/\b(Operator|Player)\b/i);
   });
 
   it('normalizes TEMI, ECHO, ALL-CAPS words, timestamps, honorifics, and station codes for natural speech', () => {

@@ -564,7 +564,7 @@ adminMockRouter.post('/mock/students', async (req: AdminAuthRequest, res) => {
     const customCode = String(req.body?.accessCode ?? '').trim().toUpperCase();
 
     if (!mockId || !fullName || !Number.isInteger(batchId) || batchId <= 0) {
-      return res.status(400).json({ error: 'Mock Operator ID, Full Name, and Mock Batch are required.' });
+      return res.status(400).json({ error: 'Mock Player ID, Full Name, and Mock Batch are required.' });
     }
 
     const batchRows = await db.select().from(mockBatches).where(eq(mockBatches.id, batchId)).limit(1);
@@ -578,7 +578,7 @@ adminMockRouter.post('/mock/students', async (req: AdminAuthRequest, res) => {
       .where(eq(mockStudents.mockId, mockId))
       .limit(1);
     if (dup.length) {
-      return res.status(409).json({ error: `Mock Operator ID "${mockId}" already exists.` });
+      return res.status(409).json({ error: `Mock Player ID "${mockId}" already exists.` });
     }
 
     let rawCode: string;
@@ -674,7 +674,7 @@ adminMockRouter.post('/mock/students/generate', async (req: AdminAuthRequest, re
       const rawCode = generateReadableAccessCode();
       toInsert.push({
         mockId: candidate,
-        fullName: `Mock Operator ${String(nextNum - 1).padStart(3, '0')}`,
+        fullName: `Mock Player ${String(nextNum - 1).padStart(3, '0')}`,
         className,
         section,
         batchId,
@@ -915,7 +915,7 @@ adminMockRouter.post('/mock/students/:id/action', async (req: AdminAuthRequest, 
           .where(eq(mockSessions.studentId, studentId));
         realtimeHub.sendSessionCommand(
           studentId,
-          { action: 'KICK', reason: 'Your Mock Operator account was deactivated by Admin.' },
+          { action: 'KICK', reason: 'Your Mock Player account was deactivated by Admin.' },
           'MOCK'
         );
       }
@@ -948,7 +948,7 @@ adminMockRouter.patch('/mock/students/:id', async (req: AdminAuthRequest, res) =
     const updates: Partial<typeof mockStudents.$inferInsert> = {};
     if (req.body?.mockId !== undefined) {
       const mid = String(req.body.mockId).trim().toUpperCase();
-      if (!mid) return res.status(400).json({ error: 'Mock Operator ID cannot be empty.' });
+      if (!mid) return res.status(400).json({ error: 'Mock Player ID cannot be empty.' });
       updates.mockId = mid;
     }
     if (req.body?.fullName !== undefined) {
@@ -1006,7 +1006,7 @@ adminMockRouter.patch('/mock/students/:id', async (req: AdminAuthRequest, res) =
         .where(eq(mockSessions.studentId, studentId));
       realtimeHub.sendSessionCommand(
         studentId,
-        { action: 'KICK', reason: 'Your Mock Operator account was deactivated by Admin.' },
+        { action: 'KICK', reason: 'Your Mock Player account was deactivated by Admin.' },
         'MOCK'
       );
     }
@@ -1055,7 +1055,7 @@ adminMockRouter.patch('/mock/students/:id', async (req: AdminAuthRequest, res) =
   } catch (err: unknown) {
     const pgErr = err as { code?: string };
     if (pgErr?.code === '23505') {
-      return res.status(409).json({ error: 'Another mock operator already uses that Mock ID.' });
+      return res.status(409).json({ error: 'Another mock player already uses that Mock ID.' });
     }
     console.error('Update mock student error:', err);
     return res.status(500).json({ error: 'Failed to update mock student.' });
@@ -1122,7 +1122,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
     const action = String(req.body?.action ?? '').trim().toUpperCase();
     const targetIds = parseValidIdArray(req.body?.studentIds, 500);
     if (targetIds.length === 0) {
-      return res.status(400).json({ error: 'Select at least one mock operator first.' });
+      return res.status(400).json({ error: 'Select at least one mock player first.' });
     }
 
     const foundStudents = await db
@@ -1131,7 +1131,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       .where(inArray(mockStudents.id, targetIds))
       .orderBy(asc(mockStudents.mockId));
     if (foundStudents.length === 0) {
-      return res.status(404).json({ error: 'No matching mock operators found.' });
+      return res.status(404).json({ error: 'No matching mock players found.' });
     }
 
     const foundIds = foundStudents.map((s) => s.id);
@@ -1163,7 +1163,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Regenerated access codes for ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `Regenerated access codes for ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1217,8 +1217,8 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
         affectedCount: foundIds.length,
         message:
           mode === 'EXACT'
-            ? `Updated custom access code for ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`
-            : `Assigned sequential mock codes (${assignedCodes[0]} → ${assignedCodes[assignedCodes.length - 1]}) to ${foundIds.length} operators.`,
+            ? `Updated custom access code for ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'}.`
+            : `Assigned sequential mock codes (${assignedCodes[0]} → ${assignedCodes[assignedCodes.length - 1]}) to ${foundIds.length} players.`,
       });
     }
 
@@ -1259,7 +1259,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Moved ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'} to ${batchRows[0].batchCode}.`,
+        message: `Moved ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'} to ${batchRows[0].batchCode}.`,
       });
     }
 
@@ -1275,7 +1275,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
         for (const sid of foundIds) {
           realtimeHub.sendSessionCommand(
             sid,
-            { action: 'KICK', reason: 'Your Mock Operator account was deactivated by Admin.' },
+            { action: 'KICK', reason: 'Your Mock Player account was deactivated by Admin.' },
             'MOCK'
           );
         }
@@ -1283,7 +1283,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `${isActive ? 'Enabled' : 'Disabled'} ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `${isActive ? 'Enabled' : 'Disabled'} ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1303,7 +1303,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Cleared active Mock sessions for ${foundIds.length} operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `Cleared active Mock sessions for ${foundIds.length} player${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1333,13 +1333,13 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
         targetId: 'BULK',
         details: {
           count: foundIds.length,
-          summary: `Bulk cleared strikes & unlocked ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}`,
+          summary: `Bulk cleared strikes & unlocked ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'}`,
         },
       });
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Unlocked & cleared strikes for ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `Unlocked & cleared strikes for ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1367,7 +1367,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Reset mock progress for ${foundIds.length} operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `Reset mock progress for ${foundIds.length} player${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1391,7 +1391,7 @@ adminMockRouter.post('/mock/students/bulk-action', async (req: AdminAuthRequest,
       return res.json({
         ok: true,
         affectedCount: foundIds.length,
-        message: `Deleted ${foundIds.length} mock operator${foundIds.length === 1 ? '' : 's'}.`,
+        message: `Deleted ${foundIds.length} mock player${foundIds.length === 1 ? '' : 's'}.`,
       });
     }
 
@@ -1493,7 +1493,7 @@ adminMockRouter.get('/mock/students/export.csv', async (_req: AdminAuthRequest, 
     });
 
     const csv = buildCsv(
-      ['Mock Operator ID', 'Full Name', 'Class', 'Section', 'Mock Batch', 'Mock Access Code'],
+      ['Mock Player ID', 'Full Name', 'Class', 'Section', 'Mock Batch', 'Mock Access Code'],
       rows
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1575,7 +1575,7 @@ adminMockRouter.get('/mock/results/export.csv', async (req: AdminAuthRequest, re
     const csv = buildCsv(
       [
         'Rank',
-        'Mock Operator ID',
+        'Mock Player ID',
         'Full Name',
         'Class',
         'Mock Batch',
@@ -1963,7 +1963,7 @@ adminMockRouter.get('/mock/students/:id/dossier', requireSuperAdmin, async (req:
     });
   } catch (err) {
     console.error('Mock student dossier error:', err);
-    return res.status(500).json({ error: 'Failed to load Mock Operator X-Ray dossier.' });
+    return res.status(500).json({ error: 'Failed to load Mock Player X-Ray dossier.' });
   }
 });
 
@@ -2078,7 +2078,7 @@ adminMockRouter.post('/mock/students/:id/god-action', requireSuperAdmin, async (
           .where(and(eq(mockSessions.studentId, id), ne(mockSessions.status, 'COMPLETED')));
         realtimeHub.sendSessionCommand(
           id,
-          { action: 'KICK', reason: 'Your Mock Operator account has been frozen by Command.' },
+          { action: 'KICK', reason: 'Your Mock Player account has been frozen by Command.' },
           'MOCK'
         );
       }

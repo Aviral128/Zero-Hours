@@ -34,7 +34,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 18,
         durationSec: 5,
         speaker: 'TEMI',
-        text: 'ID checked! Welcome back, Operator. I am TEMI, your robot guide for this lab.',
+        text: 'ID checked! Welcome back, Player. I am TEMI, your robot guide for this lab.',
         visualCue: 'TEMI_MATERIALIZE',
       },
       {
@@ -87,7 +87,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 5,
         speaker: 'TEMI',
-        text: 'Power is flowing back through Sector 01, Operator! Wait—my diagnostic log just caught an unknown voice on the backup wire.',
+        text: 'Power is flowing back through Sector 01, Player! Wait—my diagnostic log just caught an unknown voice on the backup wire.',
         visualCue: 'TEMI_GLITCH',
       },
       {
@@ -161,7 +161,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 27,
         durationSec: 5,
         speaker: 'ECHO',
-        text: 'My name is ECHO. Keep fixing the radio dishes, Operator — there is a hidden tape waiting in the Vault.',
+        text: 'My name is ECHO. Keep fixing the radio dishes, Player — there is a hidden tape waiting in the Vault.',
         visualCue: 'ECHO_APPEAR',
       },
       {
@@ -193,7 +193,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 5,
         speaker: 'TEMI',
-        text: 'I traced ECHO’s radio packet, Operator! It was signed with Chief Scientist Dr. Mira Sen’s private encryption key.',
+        text: 'I traced ECHO’s radio packet, Player! It was signed with Chief Scientist Dr. Mira Sen’s private encryption key.',
         visualCue: 'TEMI_ECHO_DUEL',
       },
       {
@@ -299,7 +299,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 5,
         durationSec: 5,
         speaker: 'TEMI',
-        text: 'My neural cache is waking up, Operator! I remember bright spinning rings... and Dr. Sen smiling before the lockdown.',
+        text: 'My neural cache is waking up, Player! I remember bright spinning rings... and Dr. Sen smiling before the lockdown.',
         visualCue: 'TEMI_GLITCH',
       },
       {
@@ -373,7 +373,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 36,
         durationSec: 6,
         speaker: 'TEMI',
-        text: 'Then let’s finish this together, Operator! Find the second secret code piece and open the Central Chamber.',
+        text: 'Then let’s finish this together, Player! Find the second secret code piece and open the Central Chamber.',
         visualCue: 'TEMI_MATERIALIZE',
       },
       {
@@ -405,7 +405,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 5,
         durationSec: 5,
         speaker: 'ECHO',
-        text: 'Impressive persistence, Operator. Only the fastest thinkers make it past the Temporal Sector with time to spare.',
+        text: 'Impressive persistence, Player. Only the fastest thinkers make it past the Temporal Sector with time to spare.',
         visualCue: 'ECHO_APPEAR',
       },
       {
@@ -564,7 +564,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 3,
         speaker: 'TEMI',
-        text: 'Welcome to the Mock Arena, Operator! This 20-station simulation sharpens your skills for the official 100-station competition.',
+        text: 'Welcome to the Mock Arena, Player! This 20-station simulation sharpens your skills for the official 100-station competition.',
         visualCue: 'TEMI_MATERIALIZE',
       },
       {
@@ -596,7 +596,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 3.5,
         speaker: 'ECHO',
-        text: 'Halfway through the Mock Deck, Operator? Let us see if your focus survives my Quantum Dial and Cyber Interceptor gates ahead.',
+        text: 'Halfway through the Mock Deck, Player? Let us see if your focus survives my Quantum Dial and Cyber Interceptor gates ahead.',
         visualCue: 'ECHO_APPEAR',
       },
       {
@@ -628,7 +628,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 4,
         speaker: 'TEMI',
-        text: 'Chamber 04 is live, Operator! Clear the Cyber Threat Interceptor Gate and combine your three Mock Fragments at Station M20.',
+        text: 'Chamber 04 is live, Player! Clear the Cyber Threat Interceptor Gate and combine your three Mock Fragments at Station M20.',
         visualCue: 'CHRONOSPHERE_CHAMBER',
       },
       {
@@ -653,7 +653,7 @@ export const CUTSCENES: Record<CutsceneDef['id'], CutsceneDef> = {
         atSec: 0,
         durationSec: 3.5,
         speaker: 'TEMI',
-        text: 'Simulation complete, Operator! All 20 practice stations, Gate-Breakers, and the Mock Ring have been verified.',
+        text: 'Simulation complete, Player! All 20 practice stations, Gate-Breakers, and the Mock Ring have been verified.',
         visualCue: 'RING_ACTIVATE',
       },
       {
@@ -710,7 +710,7 @@ export function getMidCutsceneForObstacle(obstacleNumber: number, isMock: boolea
 
 /**
  * Extracts a natural spoken name from the logged-in student's full name
- * so characters in cutscenes and intercepts address them personally instead of "Operator".
+ * so characters in cutscenes and intercepts address them personally instead of "Player".
  */
 function formatSpokenNameWord(word: string): string {
   if (!word) return word;
@@ -734,5 +734,5 @@ export function getStudentSpokenName(fullName?: string | null): string {
 
 export function personalizeDialogue(text: string, fullName?: string | null): string {
   const spokenName = getStudentSpokenName(fullName);
-  return text.replace(/\bOperator\b/gi, spokenName);
+  return text.replace(/\b(?:Operator|Player)\b/gi, spokenName);
 }

@@ -204,7 +204,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       if (def.evidenceReward) {
         def.evidenceReward = {
           ...def.evidenceReward,
-          title: `Operator Access Card (#E-${String(9 + (v + 1) * 2).padStart(2, '0')})`,
+          title: `Player Access Card (#E-${String(9 + (v + 1) * 2).padStart(2, '0')})`,
           content: `Recovered from ${labels[v][(1 + (v + 1)) % 3]} in Engineering Wing (${meta.code}).`,
         };
       }
@@ -215,27 +215,27 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const specs = [
         {
           rules:
-            'Rule 1: Curved rim tokens without corners stay locked.\nRule 2: Any token with 4 right angles triggers an alarm.\nRule 3: Multi-pointed star tokens are reserved for Sector 05.\nUnlock using the ONLY 3-sided polygon token.',
+            'Rule 1: Smooth curved tokens with no corners stay locked.\nRule 2: Any shape with 4 square corners triggers an alarm.\nRule 3: Star tokens are only used in Sector 05.\nUnlock the door with the ONLY 3-sided shape token.',
           expected: 'TRIANGLE',
-          labels: ['Delta Wedge Token', 'Quad-Block Token', 'Halo Ring Token', 'Nova Star Token'],
+          labels: ['Triangle Token', 'Square Token', 'Circle Ring', 'Star Token'],
         },
         {
           rules:
-            'Rule 1: Any token with zero corners cannot engage the latch.\nRule 2: Any 3-sided polygon triggers an alarm.\nRule 3: Star-shaped tokens are reserved for Sector 05.\nUnlock using the ONLY 4-sided right-angle token.',
+            'Rule 1: Any smooth shape with zero corners cannot unlock the door.\nRule 2: Any 3-sided triangle triggers an alarm.\nRule 3: Star tokens are only used in Sector 05.\nUnlock the door with the ONLY 4-sided square token.',
           expected: 'SQUARE',
-          labels: ['Prism Tri Token', 'Cubic Latch Token', 'Orbit Disc Token', 'Pulsar Star Token'],
+          labels: ['Triangle Token', 'Square Token', 'Circle Ring', 'Star Token'],
         },
         {
           rules:
-            'Rule 1: Circular tokens with no vertices are rejected.\nRule 2: 3-sided triangles and 4-sided squares keep the seal shut.\nUnlock using the ONLY multi-pointed stellar token.',
+            'Rule 1: Round circle tokens with no corners are rejected.\nRule 2: 3-sided triangles and 4-sided squares keep the door locked.\nUnlock the door with the ONLY pointed star token.',
           expected: 'STAR',
-          labels: ['Apex Tri Token', 'Grid Quad Token', 'Ring Core Token', 'Astral Star Token'],
+          labels: ['Triangle Token', 'Square Token', 'Circle Ring', 'Star Token'],
         },
         {
           rules:
-            'Rule 1: Any polygon with straight edges triggers a magnetic lockout.\nRule 2: Sharp pointed tips are forbidden at Door 01.\nUnlock using the ONLY smooth continuous closed curve token.',
+            'Rule 1: Any shape with straight sides locks the door.\nRule 2: Sharp pointed tips are not allowed at Door 01.\nUnlock the door with the ONLY smooth round circle token.',
           expected: 'CIRCLE',
-          labels: ['Vector Tri Token', 'Matrix Square Token', 'Zero-Edge Ring', 'Comet Star Token'],
+          labels: ['Triangle Token', 'Square Token', 'Circle Ring', 'Star Token'],
         },
       ][v];
       setEvidenceContent(def, 0, specs.rules);
@@ -254,26 +254,26 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           notes:
-            '• Line K3 connects to a socket number exactly DOUBLE Line K1’s socket number.\n• Line K1 connects to an even-numbered socket.\n• Line K2 connects to an odd-numbered socket lower than Line K4’s socket.\n• Every line connects to a different socket.',
-          srcLabels: ['Line K1 (Primary)', 'Line K2 (Sensor)', 'Line K3 (Logic)', 'Line K4 (Ground)'],
+            '• Line K3 plugs into a socket number that is DOUBLE Line K1’s socket number.\n• Line K1 plugs into an even-numbered socket.\n• Line K2 plugs into an odd-numbered socket lower than Line K4’s socket.\n• Every line plugs into a different socket.',
+          srcLabels: ['Line K1 (Main)', 'Line K2 (Sensor)', 'Line K3 (Logic)', 'Line K4 (Ground)'],
           expected: { A: 'S2', B: 'S1', C: 'S4', D: 'S3' },
         },
         {
           notes:
-            '• Conduit M1 connects to a socket number exactly DOUBLE Conduit M3’s socket number.\n• Conduit M3 connects to an even-numbered socket.\n• Conduit M2 connects to an odd-numbered socket higher than Conduit M4’s socket.\n• Every conduit connects to a different socket.',
-          srcLabels: ['Conduit M1 (Primary)', 'Conduit M2 (Sensor)', 'Conduit M3 (Logic)', 'Conduit M4 (Ground)'],
+            '• Line M1 plugs into a socket number that is DOUBLE Line M3’s socket number.\n• Line M3 plugs into an even-numbered socket.\n• Line M2 plugs into an odd-numbered socket higher than Line M4’s socket.\n• Every line plugs into a different socket.',
+          srcLabels: ['Line M1 (Main)', 'Line M2 (Sensor)', 'Line M3 (Logic)', 'Line M4 (Ground)'],
           expected: { A: 'S4', B: 'S3', C: 'S2', D: 'S1' },
         },
         {
           notes:
-            '• Bus P4 connects to a socket number exactly DOUBLE Bus P2’s socket number.\n• Bus P2 connects to an even-numbered socket.\n• Bus P3 connects to an odd-numbered socket higher than Bus P1’s socket.\n• Every bus connects to a different socket.',
-          srcLabels: ['Bus P1 (Primary)', 'Bus P2 (Sensor)', 'Bus P3 (Logic)', 'Bus P4 (Ground)'],
+            '• Line P4 plugs into a socket number that is DOUBLE Line P2’s socket number.\n• Line P2 plugs into an even-numbered socket.\n• Line P3 plugs into an odd-numbered socket higher than Line P1’s socket.\n• Every line plugs into a different socket.',
+          srcLabels: ['Line P1 (Main)', 'Line P2 (Sensor)', 'Line P3 (Logic)', 'Line P4 (Ground)'],
           expected: { A: 'S1', B: 'S2', C: 'S3', D: 'S4' },
         },
         {
           notes:
-            '• Lead V1 connects to a socket number exactly DOUBLE Lead V2’s socket number.\n• Lead V2 connects to an even-numbered socket.\n• Lead V4 connects to an odd-numbered socket higher than Lead V3’s socket.\n• Every lead connects to a different socket.',
-          srcLabels: ['Lead V1 (Primary)', 'Lead V2 (Sensor)', 'Lead V3 (Logic)', 'Lead V4 (Ground)'],
+            '• Line V1 plugs into a socket number that is DOUBLE Line V2’s socket number.\n• Line V2 plugs into an even-numbered socket.\n• Line V4 plugs into an odd-numbered socket higher than Line V3’s socket.\n• Every line plugs into a different socket.',
+          srcLabels: ['Line V1 (Main)', 'Line V2 (Sensor)', 'Line V3 (Logic)', 'Line V4 (Ground)'],
           expected: { A: 'S4', B: 'S2', C: 'S1', D: 'S3' },
         },
       ][v];
@@ -297,7 +297,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        configs.seq.map((n, i) => `Stage ${i + 1}: ${n} RPM`).join('  |  ') + '  |  Stage 6: ?'
+        configs.seq.map((n, i) => `Step ${i + 1}: ${n} RPM`).join('  |  ') + '  |  Step 6: ?'
       );
       (def.interactiveConfig as { sequence: string[] }).sequence = [...configs.seq.map(String), '?'];
       def.validationRule = { type: 'EXACT_NUMBER', expected: configs.ans };
@@ -311,10 +311,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { varName: 'voltage', val: 120, msg: 'STABLE' },
         { varName: 'energy', val: 50, msg: 'BOOTED' },
       ][v];
-      def.instructions = `TEMI’s startup check uses \`=\` instead of \`==\` inside the \`if\` statement. Fix the comparison operator so the Python code runs and prints \`"${patches.msg}"\`.`;
+      def.instructions = `TEMI’s startup script uses a single \`=\` instead of \`==\` inside the \`if\` check. Fix it so Python checks whether \`${patches.varName}\` equals \`${patches.val}\` and prints \`"${patches.msg}"\`.`;
       def.interactiveConfig = {
         mode: 'PATCH',
-        objective: `Change \`=\` to \`==\` in the \`if\` line so the code checks if ${patches.varName} equals ${patches.val}.`,
+        objective: `Change \`=\` to \`==\` on the \`if\` line so Python checks if ${patches.varName} equals ${patches.val}.`,
         initialCode: `${patches.varName} = ${patches.val}\nif ${patches.varName} = ${patches.val}:\n    print("${patches.msg}")`,
       };
       def.validationRule = {
@@ -331,32 +331,32 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         {
           volts: ['180V', '90V', '36V', '12V'],
           rules:
-            '• Cooling Pumps require MORE than 150 V.\n• Security Relays draw exactly HALF the voltage of Cooling Pumps.\n• Turbine Core requires 3× the voltage of Telemetry Rack.\n• Each rail powers exactly one subsystem.',
+            '• Cooling Pumps need MORE than 150 V.\n• Security Relays use HALF the voltage of Cooling Pumps.\n• Turbine Core needs 3× the voltage of Telemetry Rack.\n• Each line powers one machine.',
           expected: { R1: 'COOL', R2: 'SEC', R3: 'TURB', R4: 'TEL' },
         },
         {
           volts: ['300V', '150V', '60V', '20V'],
           rules:
-            '• Telemetry Rack requires MORE than 250 V.\n• Turbine Core draws exactly HALF the voltage of Telemetry Rack.\n• Security Relays require 3× the voltage of Cooling Pumps.\n• Each rail powers exactly one subsystem.',
+            '• Telemetry Rack needs MORE than 250 V.\n• Turbine Core uses HALF the voltage of Telemetry Rack.\n• Security Relays need 3× the voltage of Cooling Pumps.\n• Each line powers one machine.',
           expected: { R1: 'TEL', R2: 'TURB', R3: 'SEC', R4: 'COOL' },
         },
         {
           volts: ['200V', '100V', '40V', '10V'],
           rules:
-            '• Security Relays require MORE than 180 V.\n• Telemetry Rack draws exactly HALF the voltage of Security Relays.\n• Cooling Pumps require 4× the voltage of Turbine Core.\n• Each rail powers exactly one subsystem.',
+            '• Security Relays need MORE than 180 V.\n• Telemetry Rack uses HALF the voltage of Security Relays.\n• Cooling Pumps need 4× the voltage of Turbine Core.\n• Each line powers one machine.',
           expected: { R1: 'SEC', R2: 'TEL', R3: 'COOL', R4: 'TURB' },
         },
         {
           volts: ['220V', '110V', '44V', '11V'],
           rules:
-            '• Turbine Core requires MORE than 200 V.\n• Telemetry Rack draws exactly HALF the voltage of Turbine Core.\n• Security Relays require 4× the voltage of Cooling Pumps.\n• Each rail powers exactly one subsystem.',
+            '• Turbine Core needs MORE than 200 V.\n• Telemetry Rack uses HALF the voltage of Turbine Core.\n• Security Relays need 4× the voltage of Cooling Pumps.\n• Each line powers one machine.',
           expected: { R1: 'TURB', R2: 'TEL', R3: 'SEC', R4: 'COOL' },
         },
       ][v];
       setEvidenceContent(def, 0, variants.rules);
       const cfg = def.interactiveConfig as { sources: Array<{ id: string; label: string }> };
       cfg.sources.forEach((s, i) => {
-        s.label = `Rail ${i + 1} · ${variants.volts[i]}`;
+        s.label = `Line ${i + 1} · ${variants.volts[i]}`;
       });
       def.validationRule = { type: 'MAP_EXACT', expected: variants.expected };
       return def;
@@ -430,7 +430,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Breaker A and Breaker D must have the SAME state.\n3. Breaker B and Breaker C must have the SAME state.\n4. If Breaker B is ON, then Breaker A must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Breaker A and Breaker D must match (both ON or both OFF).\n3. Breaker B and Breaker C must match (both ON or both OFF).\n4. If Breaker B is ON, then Breaker A must also be ON.',
           expected: { A: true, B: false, C: false, D: true },
         },
         {
@@ -440,7 +440,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Breaker C and Breaker D must have the SAME state.\n3. Breaker A and Breaker B must have the SAME state.\n4. If Breaker A is ON, then Breaker C must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Breaker C and Breaker D must match (both ON or both OFF).\n3. Breaker A and Breaker B must match (both ON or both OFF).\n4. If Breaker A is ON, then Breaker C must also be ON.',
           expected: { A: false, B: false, C: true, D: true },
         },
       ][v];
@@ -467,22 +467,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Relay EPSILON comes first (Step 1).\n• Relay ALPHA comes immediately after Relay EPSILON.\n• Relay DELTA sits immediately between Relay ALPHA and Relay BETA.\n• Relay GAMMA runs last (Step 5).',
+            '• Relay EPSILON comes first (Step 1).\n• Relay ALPHA comes right after Relay EPSILON.\n• Relay DELTA sits right between Relay ALPHA and Relay BETA.\n• Relay GAMMA runs last (Step 5).',
           expected: ['EPSILON', 'ALPHA', 'DELTA', 'BETA', 'GAMMA'],
         },
         {
           rules:
-            '• Relay BETA runs first (Step 1).\n• Relay GAMMA sits immediately between Relay BETA and Relay EPSILON.\n• Relay ALPHA comes immediately after Relay EPSILON.\n• Relay DELTA runs last (Step 5).',
+            '• Relay BETA runs first (Step 1).\n• Relay GAMMA sits right between Relay BETA and Relay EPSILON.\n• Relay ALPHA comes right after Relay EPSILON.\n• Relay DELTA runs last (Step 5).',
           expected: ['BETA', 'GAMMA', 'EPSILON', 'ALPHA', 'DELTA'],
         },
         {
           rules:
-            '• Relay GAMMA runs first (Step 1).\n• Relay DELTA comes immediately after Relay GAMMA.\n• Relay ALPHA sits immediately between Relay DELTA and Relay EPSILON.\n• Relay BETA runs last (Step 5).',
+            '• Relay GAMMA runs first (Step 1).\n• Relay DELTA comes right after Relay GAMMA.\n• Relay ALPHA sits right between Relay DELTA and Relay EPSILON.\n• Relay BETA runs last (Step 5).',
           expected: ['GAMMA', 'DELTA', 'ALPHA', 'EPSILON', 'BETA'],
         },
         {
           rules:
-            '• Relay DELTA runs first (Step 1).\n• Relay BETA comes immediately after Relay DELTA.\n• Relay EPSILON sits immediately between Relay BETA and Relay GAMMA.\n• Relay ALPHA runs last (Step 5).',
+            '• Relay DELTA runs first (Step 1).\n• Relay BETA comes right after Relay DELTA.\n• Relay EPSILON sits right between Relay BETA and Relay GAMMA.\n• Relay ALPHA runs last (Step 5).',
           expected: ['DELTA', 'BETA', 'EPSILON', 'GAMMA', 'ALPHA'],
         },
       ][v];
@@ -502,7 +502,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        `Intercepted Raw Code: ${cases.raw}\nStep 1: Reverse the 4 digits.\nStep 2: Add +1 to the 1st and 3rd digits, and add +2 to the 2nd and 4th digits.`
+        `Scrambled Code: ${cases.raw}\nStep 1: Reverse the order of the 4 digits.\nStep 2: Add +1 to the 1st and 3rd digits, and add +2 to the 2nd and 4th digits.`
       );
       def.validationRule = { type: 'EXACT_STRING', expected: cases.expected };
       return def;
@@ -538,25 +538,25 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
           log:
             '02:01 · #104 (R. Nair) — Entrance IN\n02:02 · #219 (Dr. M. Sen) — Entrance IN\n02:03 · #104 (R. Nair) — Power Station IN\n02:04 · #219 (Dr. M. Sen) — Power Station IN\n02:06 · #104 (R. Nair) — Corridor IN\n02:08 · #219 (Dr. M. Sen) — Corridor IN\n02:10 · #104 (R. Nair) — Elevator Bay IN\n02:11 · #219 (Dr. M. Sen) — Elevator Bay IN\n02:13 · #307 (K. Rao) — Elevator Bay IN',
           expected: 'B307',
-          rewardText: 'At 02:13, Badge #307 appeared inside Engineering Elevator Bay without corridor swipes.',
+          rewardText: 'At 02:13, Badge #307 showed up inside the Elevator Bay without scanning through the corridor.',
         },
         {
           log:
             '02:01 · #219 (Dr. M. Sen) — Entrance IN\n02:02 · #307 (K. Rao) — Entrance IN\n02:04 · #219 (Dr. M. Sen) — Power Station IN\n02:05 · #307 (K. Rao) — Power Station IN\n02:07 · #219 (Dr. M. Sen) — Corridor IN\n02:08 · #307 (K. Rao) — Corridor IN\n02:10 · #219 (Dr. M. Sen) — Elevator Bay IN\n02:11 · #307 (K. Rao) — Elevator Bay IN\n02:13 · #104 (R. Nair) — Elevator Bay IN',
           expected: 'B104',
-          rewardText: 'At 02:13, Badge #104 bypassed the mandatory sector path into Engineering Elevator Bay.',
+          rewardText: 'At 02:13, Badge #104 entered the Elevator Bay after skipping the earlier checkpoints.',
         },
         {
           log:
             '02:01 · #104 (R. Nair) — Entrance IN\n02:02 · #307 (K. Rao) — Entrance IN\n02:03 · #104 (R. Nair) — Power Station IN\n02:05 · #307 (K. Rao) — Power Station IN\n02:06 · #104 (R. Nair) — Corridor IN\n02:08 · #307 (K. Rao) — Corridor IN\n02:10 · #104 (R. Nair) — Elevator Bay IN\n02:11 · #307 (K. Rao) — Elevator Bay IN\n02:13 · #219 (Dr. M. Sen) — Elevator Bay IN',
           expected: 'B219',
-          rewardText: 'At 02:13, a cloned Badge #219 materialized inside Engineering Elevator Bay.',
+          rewardText: 'At 02:13, Badge #219 appeared inside the Elevator Bay with no earlier door scans.',
         },
         {
           log:
             '02:01 · #104 (R. Nair) — Entrance IN\n02:02 · #219 (Dr. M. Sen) — Entrance IN\n02:03 · #307 (K. Rao) — Entrance IN\n02:04 · #104 (R. Nair) — Power Station IN\n02:05 · #219 (Dr. M. Sen) — Power Station IN\n02:06 · #307 (K. Rao) — Power Station IN\n02:07 · #104 (R. Nair) — Corridor IN\n02:08 · #219 (Dr. M. Sen) — Corridor IN\n02:09 · #307 (K. Rao) — Corridor IN\n02:11 · #104 (R. Nair) — Elevator Bay IN\n02:12 · #307 (K. Rao) — Elevator Bay IN\n02:13 · #000 (System Relay Tag) — Elevator Bay IN',
           expected: 'B000',
-          rewardText: 'At 02:13, unregistered System Relay Tag #000 materialized directly in Elevator Bay.',
+          rewardText: 'At 02:13, unknown System Relay Tag #000 showed up straight in the Elevator Bay.',
         },
       ][v];
       setEvidenceContent(def, 0, variants.log);
@@ -583,22 +583,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Phase U connects to the lowest-numbered terminal.\n• Brake Sense connects to a terminal number exactly DOUBLE Phase W’s terminal number.\n• Phase W connects to an even-numbered terminal.\n• Phase V connects to the remaining odd-numbered terminal.',
+            '• Phase U connects to the lowest-numbered terminal.\n• Brake Sense connects to a terminal number that is DOUBLE Phase W’s terminal number.\n• Phase W connects to an even-numbered terminal.\n• Phase V connects to the leftover odd-numbered terminal.',
           expected: { U: 'T1', V: 'T3', W: 'T2', BRK: 'T4' },
         },
         {
           rules:
-            '• Brake Sense connects to the lowest-numbered terminal.\n• Phase V connects to a terminal number exactly DOUBLE Phase U’s terminal number.\n• Phase U connects to an even-numbered terminal.\n• Phase W connects to the remaining terminal.',
+            '• Brake Sense connects to the lowest-numbered terminal.\n• Phase V connects to a terminal number that is DOUBLE Phase U’s terminal number.\n• Phase U connects to an even-numbered terminal.\n• Phase W connects to the leftover terminal.',
           expected: { U: 'T2', V: 'T4', W: 'T3', BRK: 'T1' },
         },
         {
           rules:
-            '• Phase V connects to the lowest-numbered terminal.\n• Phase W connects to a terminal number exactly DOUBLE Brake Sense’s terminal number.\n• Brake Sense connects to an even-numbered terminal.\n• Phase U connects to the remaining odd-numbered terminal.',
+            '• Phase V connects to the lowest-numbered terminal.\n• Phase W connects to a terminal number that is DOUBLE Brake Sense’s terminal number.\n• Brake Sense connects to an even-numbered terminal.\n• Phase U connects to the leftover odd-numbered terminal.',
           expected: { U: 'T3', V: 'T1', W: 'T4', BRK: 'T2' },
         },
         {
           rules:
-            '• Phase U connects to a terminal number exactly DOUBLE Phase W’s terminal number.\n• Phase W connects to an even-numbered terminal.\n• Brake Sense connects to an odd-numbered terminal higher than Phase V’s terminal.\n• Every phase connects to a distinct terminal.',
+            '• Phase U connects to a terminal number that is DOUBLE Phase W’s terminal number.\n• Phase W connects to an even-numbered terminal.\n• Brake Sense connects to an odd-numbered terminal higher than Phase V’s terminal.\n• Every phase connects to a different terminal.',
           expected: { U: 'T4', V: 'T1', W: 'T2', BRK: 'T3' },
         },
       ][v];
@@ -629,7 +629,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { a: 'braked', b: 'docked', msg: 'UNLOCK' },
         { a: 'halted', b: 'safe', msg: 'CLEAR' },
       ][v];
-      def.instructions = `The elevator door should open ONLY when BOTH \`${cases.a}\` and \`${cases.b}\` are True. Replace \`or\` with \`and\` on the \`if\` line.`;
+      def.instructions = `The elevator door should open ONLY when BOTH \`${cases.a}\` and \`${cases.b}\` are True. Change \`or\` to \`and\` on the \`if\` line.`;
       def.interactiveConfig = {
         mode: 'PATCH',
         objective: `Change \`or\` to \`and\` so both ${cases.a} and ${cases.b} must be True.`,
@@ -650,22 +650,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const cases = [
         // Set 2: p1='5' -> d1=3, d2=5, d3=6 (180N/30kg), d4=d1+d2=8 -> '3568'
         {
-          clues: `• Digit 1: Count of even integers strictly between 1 and 8.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 235 N lift and 55 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          clues: `• Digit 1: How many even whole numbers are strictly between 1 and 8 (do not count 1 or 8).\n• Digit 2: Protocol Fragment I carved inside the lift shaft: ${p1}.\n• Digit 3: Acceleration (in m/s²) of a 30 kg weight with 235 N push force and 55 N friction.\n• Digit 4: Digit 1 + Digit 2.`,
           expected: '3568',
         },
         // Set 3: p1='7' -> d1=2, d2=7, d3=9 (180N/20kg), d4=d1+d2=9 -> '2799'
         {
-          clues: `• Digit 1: Count of even integers strictly between 1 and 6.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 20 kg counterweight under 215 N lift and 35 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          clues: `• Digit 1: How many even whole numbers are strictly between 1 and 6 (do not count 1 or 6).\n• Digit 2: Protocol Fragment I carved inside the lift shaft: ${p1}.\n• Digit 3: Acceleration (in m/s²) of a 20 kg weight with 215 N push force and 35 N friction.\n• Digit 4: Digit 1 + Digit 2.`,
           expected: '2799',
         },
         // Set 4: p1='4' -> d1=5, d2=4, d3=5 (200N/40kg), d4=d1+d2=9 -> '5459'
         {
-          clues: `• Digit 1: Count of odd integers strictly between 0 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 40 kg counterweight under 270 N lift and 70 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          clues: `• Digit 1: How many odd whole numbers are strictly between 0 and 10 (do not count 0 or 10).\n• Digit 2: Protocol Fragment I carved inside the lift shaft: ${p1}.\n• Digit 3: Acceleration (in m/s²) of a 40 kg weight with 270 N push force and 70 N friction.\n• Digit 4: Digit 1 + Digit 2.`,
           expected: '5459',
         },
         // Set 5: p1='8' -> d1=1, d2=8, d3=8 (240N/30kg), d4=d1+d2=9 -> '1889'
         {
-          clues: `• Digit 1: Count of even integers strictly between 1 and 4.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: ${p1}.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 305 N lift and 65 N friction.\n• Digit 4: Sum of Digit 1 and Digit 2.`,
+          clues: `• Digit 1: How many even whole numbers are strictly between 1 and 4 (do not count 1 or 4).\n• Digit 2: Protocol Fragment I carved inside the lift shaft: ${p1}.\n• Digit 3: Acceleration (in m/s²) of a 30 kg weight with 305 N push force and 65 N friction.\n• Digit 4: Digit 1 + Digit 2.`,
           expected: '1889',
         },
       ][v];
@@ -785,7 +785,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        `Intercepted Code: ${cases.raw}\nStep 1: Replace every digit d with (9 − d).\nStep 2: Reverse the resulting 4 digits to get the real PIN.`
+        `Scrambled Code: ${cases.raw}\nStep 1: Replace every digit d with (9 − d).\nStep 2: Reverse the order of those 4 new digits to get the real PIN.`
       );
       def.validationRule = { type: 'EXACT_STRING', expected: cases.expected };
       return def;
@@ -795,22 +795,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Neither North Dish nor West Dish connects to Port C or Port D.\n• West Dish connects to the Mid Band port.\n• East Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
+            '• Neither North Dish nor West Dish connects to Port C or Port D.\n• West Dish connects to the Mid Band port.\n• East Dish connects to the Sync Band port.\n• Each dish uses a different port.',
           expected: { N: 'PA', E: 'PC', S: 'PD', W: 'PB' },
         },
         {
           rules:
-            '• Neither North Dish nor West Dish connects to Port C or Port D.\n• North Dish connects to the Mid Band port.\n• South Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
+            '• Neither North Dish nor West Dish connects to Port C or Port D.\n• North Dish connects to the Mid Band port.\n• South Dish connects to the Sync Band port.\n• Each dish uses a different port.',
           expected: { N: 'PB', E: 'PD', S: 'PC', W: 'PA' },
         },
         {
           rules:
-            '• Neither East Dish nor South Dish connects to Port C or Port D.\n• South Dish connects to the Mid Band port.\n• North Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
+            '• Neither East Dish nor South Dish connects to Port C or Port D.\n• South Dish connects to the Mid Band port.\n• North Dish connects to the Sync Band port.\n• Each dish uses a different port.',
           expected: { N: 'PC', E: 'PA', S: 'PB', W: 'PD' },
         },
         {
           rules:
-            '• Neither North Dish nor East Dish connects to Port C or Port D.\n• East Dish connects to the Mid Band port.\n• South Dish connects to the Sync Band port.\n• Every dish uses a distinct port.',
+            '• Neither North Dish nor East Dish connects to Port C or Port D.\n• East Dish connects to the Mid Band port.\n• South Dish connects to the Sync Band port.\n• Each dish uses a different port.',
           expected: { N: 'PA', E: 'PB', S: 'PC', W: 'PD' },
         },
       ][v];
@@ -913,7 +913,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        cases.seq.map((s, i) => `Stage ${i + 1}: ${s}`).join('  |  ')
+        cases.seq.map((s, i) => `Step ${i + 1}: ${s}`).join('  |  ')
       );
       (def.interactiveConfig as { sequence: string[] }).sequence = cases.seq;
       def.validationRule = { type: 'NUMBER_LIST', expected: cases.ans };
@@ -939,7 +939,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. P1 and P2 must have the SAME state.\n3. P3 and P4 must have the SAME state.\n4. If P3 is ON, then P1 must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. P1 and P2 must match (both ON or both OFF).\n3. P3 and P4 must match (both ON or both OFF).\n4. If P3 is ON, then P1 must also be ON.',
           expected: { P1: true, P2: true, P3: false, P4: false },
         },
       ][v];
@@ -1044,7 +1044,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         [7, 8, 12, 13, 16], // sum 56 -> 28 vs 28 (16+12 = 13+8+7)
         [6, 9, 13, 15, 17], // sum 60 -> 30 vs 30 (17+13 = 15+9+6)
       ][v];
-      def.instructions = `Dr. Mira Sen’s safe uses a weight lock so only a careful thinker can open it. Place ALL FIVE weights (${sets.join(', ')}) onto the LEFT and RIGHT pans so both sides match.`;
+      def.instructions = `Dr. Mira Sen’s safe uses a weight lock. Place ALL FIVE weights (${sets.join(', ')}) onto the LEFT and RIGHT pans so both sides balance equally.`;
       (def.interactiveConfig as { weights: number[] }).weights = sets;
       def.validationRule = { type: 'BALANCE_SCALE', weights: sets };
       return def;
@@ -1058,7 +1058,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { word: 'ZERO_HOUR', add: 3, ans: 21 },
       ][v];
       (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `code = "${words.word}"\nprint(len(code) * 2 + ${words.add})`;
-      (def.interactiveConfig as { objective: string }).objective = `Find the length of code, apply the arithmetic, and enter the printed integer.`;
+      (def.interactiveConfig as { objective: string }).objective = `Count the characters in code, do the math, and enter the printed whole number.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: words.ans };
       return def;
     }
@@ -1103,7 +1103,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        'Dr. Mira Sen’s Project Zero micro-drive satisfies ALL THREE specs:\n1. Storage capacity is 64 GB.\n2. Formatted with AES-256 encryption.\n3. Stored at the workstation containing a handwritten formula napkin.'
+        'Dr. Mira Sen’s Project Zero micro-drive passes ALL THREE checks:\n1. Storage size is 64 GB.\n2. Uses AES-256 encryption.\n3. Stored at the desk that has a handwritten formula napkin.'
       );
       rotateHiddenObject(def, v + 1, labels[v], String(v + 1));
       return def;
@@ -1169,22 +1169,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            'Token Registry:\n• MIRA — Clearance Level 5 · ID #05\n• MAINT — Clearance Level 3 · ID #03\n• CHRONO — Clearance Level 4 · ID #04\n• GUEST — Clearance Level 1 · ID #01\n\nRules: Insert exactly TWO tokens whose Clearance Levels add up to exactly 8, both with ODD IDs.',
+            'Key List:\n• MIRA — Level 5 · ID #05\n• MAINT — Level 3 · ID #03\n• CHRONO — Level 4 · ID #04\n• GUEST — Level 1 · ID #01\n\nRule: Pick two keys whose Levels add up to 8, and BOTH must have ODD IDs.',
           expected: ['MIRA', 'MAINT'],
         },
         {
           rules:
-            'Token Registry:\n• MIRA — Clearance Level 5 · ID #05\n• MAINT — Clearance Level 3 · ID #03\n• CHRONO — Clearance Level 4 · ID #04\n• GUEST — Clearance Level 1 · ID #01\n\nRules: Insert exactly TWO tokens whose Clearance Levels add up to exactly 7, with one ODD ID and one EVEN ID.',
+            'Key List:\n• MIRA — Level 5 · ID #05\n• MAINT — Level 3 · ID #03\n• CHRONO — Level 4 · ID #04\n• GUEST — Level 1 · ID #01\n\nRule: Pick two keys whose Levels add up to 7, with one ODD ID and one EVEN ID.',
           expected: ['MAINT', 'CHRONO'],
         },
         {
           rules:
-            'Token Registry:\n• MIRA — Clearance Level 5 · ID #05\n• MAINT — Clearance Level 3 · ID #03\n• CHRONO — Clearance Level 4 · ID #04\n• GUEST — Clearance Level 1 · ID #01\n\nRules: Insert exactly TWO tokens whose Clearance Levels add up to exactly 6, both with ODD IDs.',
+            'Key List:\n• MIRA — Level 5 · ID #05\n• MAINT — Level 3 · ID #03\n• CHRONO — Level 4 · ID #04\n• GUEST — Level 1 · ID #01\n\nRule: Pick two keys whose Levels add up to 6, and BOTH must have ODD IDs.',
           expected: ['MIRA', 'GUEST'],
         },
         {
           rules:
-            'Token Registry:\n• MIRA — Clearance Level 5 · ID #05\n• MAINT — Clearance Level 3 · ID #03\n• CHRONO — Clearance Level 4 · ID #04\n• GUEST — Clearance Level 1 · ID #01\n\nRules: Insert exactly TWO tokens whose Clearance Levels add up to exactly 5, with one EVEN ID and one ODD ID.',
+            'Key List:\n• MIRA — Level 5 · ID #05\n• MAINT — Level 3 · ID #03\n• CHRONO — Level 4 · ID #04\n• GUEST — Level 1 · ID #01\n\nRule: Pick two keys whose Levels add up to 5, with one EVEN ID and one ODD ID.',
           expected: ['CHRONO', 'GUEST'],
         },
       ][v];
@@ -1200,10 +1200,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { varName: 'vault', val: 'READY', msg: 'SYNC' },
         { varName: 'state', val: 'LIVE', msg: 'TRUE' },
       ][v];
-      def.instructions = `TEMI’s status check uses a single \`=\` instead of \`==\`. Fix the \`if\` line so the code checks whether \`${cases.varName}\` equals \`"${cases.val}"\`.`;
+      def.instructions = `TEMI’s status check uses a single \`=\` instead of \`==\`. Fix the \`if\` line so Python checks if \`${cases.varName}\` equals \`"${cases.val}"\`.`;
       def.interactiveConfig = {
         mode: 'PATCH',
-        objective: 'Change `=` to `==` in the `if` statement.',
+        objective: 'Change `=` to `==` on the `if` line.',
         initialCode: `${cases.varName} = "${cases.val}"\nif ${cases.varName} = "${cases.val}":\n    print("${cases.msg}")`,
       };
       def.validationRule = {
@@ -1219,22 +1219,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           clues:
-            '• Dr. Sen recorded her Vault Tape first.\n• Ring Calibration finished 4 minutes AFTER the Vault Tape.\n• ECHO Broadcasted the False Alert 2 minutes AFTER Ring Calibration.\n• TEMI Memory Wipe happened 1 minute AFTER the False Alert.\n• Operator Awakening happened 6 hours AFTER TEMI Memory Wipe.',
+            '• Dr. Sen recorded her Vault Tape first.\n• Ring Setup finished 4 minutes AFTER the Vault Tape.\n• ECHO sent the Fake Alert 2 minutes AFTER Ring Setup.\n• TEMI Memory Wipe happened 1 minute AFTER the Fake Alert.\n• Player Wakes Up 6 hours AFTER TEMI Memory Wipe.',
           expected: ['TAPE', 'CAL', 'ALERT', 'WIPE', 'AWAKE'],
         },
         {
           clues:
-            '• Ring Calibration finished first.\n• ECHO Broadcasted the False Alert 3 minutes AFTER Ring Calibration.\n• Dr. Sen recorded her Vault Tape 2 minutes AFTER the False Alert.\n• TEMI Memory Wipe happened 2 minutes AFTER the Vault Tape.\n• Operator Awakening happened last.',
+            '• Ring Setup finished first.\n• ECHO sent the Fake Alert 3 minutes AFTER Ring Setup.\n• Dr. Sen recorded her Vault Tape 2 minutes AFTER the Fake Alert.\n• TEMI Memory Wipe happened 2 minutes AFTER the Vault Tape.\n• Player Wakes Up happened last.',
           expected: ['CAL', 'ALERT', 'TAPE', 'WIPE', 'AWAKE'],
         },
         {
           clues:
-            '• Ring Calibration finished first.\n• TEMI Memory Wipe happened immediately AFTER Ring Calibration.\n• Dr. Sen recorded her Vault Tape 2 minutes AFTER TEMI Memory Wipe.\n• ECHO Broadcasted the False Alert 1 minute AFTER the Vault Tape.\n• Operator Awakening happened last.',
+            '• Ring Setup finished first.\n• TEMI Memory Wipe happened right AFTER Ring Setup.\n• Dr. Sen recorded her Vault Tape 2 minutes AFTER TEMI Memory Wipe.\n• ECHO sent the Fake Alert 1 minute AFTER the Vault Tape.\n• Player Wakes Up happened last.',
           expected: ['CAL', 'WIPE', 'TAPE', 'ALERT', 'AWAKE'],
         },
         {
           clues:
-            '• ECHO Broadcasted the False Alert first.\n• Ring Calibration finished 2 minutes AFTER the False Alert.\n• Dr. Sen recorded her Vault Tape 3 minutes AFTER Ring Calibration.\n• TEMI Memory Wipe happened 1 minute AFTER the Vault Tape.\n• Operator Awakening happened last.',
+            '• ECHO sent the Fake Alert first.\n• Ring Setup finished 2 minutes AFTER the Fake Alert.\n• Dr. Sen recorded her Vault Tape 3 minutes AFTER Ring Setup.\n• TEMI Memory Wipe happened 1 minute AFTER the Vault Tape.\n• Player Wakes Up happened last.',
           expected: ['ALERT', 'CAL', 'TAPE', 'WIPE', 'AWAKE'],
         },
       ][v];
@@ -1275,22 +1275,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Reel R5 goes in Slot 1 (top).\n• Reel R1 sits immediately below Reel R5.\n• Reel R4 sits immediately between Reel R1 and Reel R2.\n• Reel R3 goes in Slot 5 (bottom).',
+            '• Reel R5 goes in Slot 1 (top).\n• Reel R1 sits right below Reel R5.\n• Reel R4 sits right between Reel R1 and Reel R2.\n• Reel R3 goes in Slot 5 (bottom).',
           expected: ['R5', 'R1', 'R4', 'R2', 'R3'],
         },
         {
           rules:
-            '• Reel R2 goes in Slot 1 (top).\n• Reel R4 sits immediately below Reel R2.\n• Reel R1 sits in the exact middle (Slot 3).\n• Reel R3 sits immediately above Reel R5.',
+            '• Reel R2 goes in Slot 1 (top).\n• Reel R4 sits right below Reel R2.\n• Reel R1 sits in the exact middle (Slot 3).\n• Reel R3 sits right above Reel R5.',
           expected: ['R2', 'R4', 'R1', 'R3', 'R5'],
         },
         {
           rules:
-            '• Reel R4 goes in Slot 1 (top).\n• Reel R3 sits immediately below Reel R4.\n• Reel R2 goes in Slot 3.\n• Reel R5 sits immediately above Reel R1.',
+            '• Reel R4 goes in Slot 1 (top).\n• Reel R3 sits right below Reel R4.\n• Reel R2 goes in Slot 3.\n• Reel R5 sits right above Reel R1.',
           expected: ['R4', 'R3', 'R2', 'R5', 'R1'],
         },
         {
           rules:
-            '• Reel R3 goes in Slot 1 (top).\n• Reel R5 sits immediately below Reel R3.\n• Reel R1 goes in Slot 3.\n• Reel R4 sits immediately above Reel R2.',
+            '• Reel R3 goes in Slot 1 (top).\n• Reel R5 sits right below Reel R3.\n• Reel R1 goes in Slot 3.\n• Reel R4 sits right above Reel R2.',
           expected: ['R3', 'R5', 'R1', 'R4', 'R2'],
         },
       ][v];
@@ -1317,22 +1317,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• The shortest wavelength fiber connects to the lowest-numbered reader.\n• The longest wavelength fiber connects to the highest-numbered reader.\n• The 530nm fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
+            '• The smallest wavelength number (450 nm) plugs into the lowest-numbered reader.\n• The largest wavelength number (850 nm) plugs into the highest-numbered reader.\n• The 530 nm wire plugs into an odd-numbered reader higher than Reader 1.\n• Each reader gets one different wire.',
           expected: { BLUE: 'RD1', GREEN: 'RD3', AMBER: 'RD2', IR: 'RD4' },
         },
         {
           rules:
-            '• The longest wavelength fiber connects to the lowest-numbered reader.\n• The shortest wavelength fiber connects to the highest-numbered reader.\n• The 620nm fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
+            '• The largest wavelength number (850 nm) plugs into the lowest-numbered reader.\n• The smallest wavelength number (450 nm) plugs into the highest-numbered reader.\n• The 620 nm wire plugs into an odd-numbered reader higher than Reader 1.\n• Each reader gets one different wire.',
           expected: { BLUE: 'RD4', GREEN: 'RD2', AMBER: 'RD3', IR: 'RD1' },
         },
         {
           rules:
-            '• The 530nm fiber connects to the lowest-numbered reader.\n• The 620nm fiber connects to the highest-numbered reader.\n• The shortest wavelength fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
+            '• The 530 nm wire plugs into the lowest-numbered reader.\n• The 620 nm wire plugs into the highest-numbered reader.\n• The smallest wavelength number (450 nm) plugs into an odd-numbered reader higher than Reader 1.\n• Each reader gets one different wire.',
           expected: { BLUE: 'RD3', GREEN: 'RD1', AMBER: 'RD4', IR: 'RD2' },
         },
         {
           rules:
-            '• The longest wavelength fiber connects to the highest-numbered reader.\n• The 620nm fiber connects to the remaining even-numbered reader.\n• The shortest wavelength fiber connects to an odd-numbered reader higher than the 530nm fiber’s reader.\n• Every reader receives one unique fiber.',
+            '• The largest wavelength number (850 nm) plugs into the highest-numbered reader.\n• The 620 nm wire plugs into the leftover even-numbered reader.\n• The smallest wavelength number (450 nm) plugs into an odd-numbered reader higher than the 530 nm wire’s reader.\n• Each reader gets one different wire.',
           expected: { BLUE: 'RD3', GREEN: 'RD1', AMBER: 'RD2', IR: 'RD4' },
         },
       ][v];
@@ -1393,7 +1393,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { arr: [2, 4, 6, 8, 10, 12, 14, 16], expr: 'len(sensors) * 2 + 3', ans: 19 },
       ][v];
       (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `sensors = [${cases.arr.join(', ')}]\nprint(${cases.expr})`;
-      (def.interactiveConfig as { objective: string }).objective = `Compute ${cases.expr} and enter the printed integer.`;
+      (def.interactiveConfig as { objective: string }).objective = `Solve ${cases.expr} and enter the printed whole number.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
@@ -1417,22 +1417,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Trunk Index connects to a port number exactly DOUBLE Trunk Backup’s port number.\n• Trunk Backup connects to an even-numbered port.\n• Trunk Mirror connects to an odd-numbered port higher than Trunk Core’s port.\n• Every trunk uses a unique bridge port.',
+            '• Trunk Index connects to a port number that is DOUBLE Trunk Backup’s port number.\n• Trunk Backup connects to an even-numbered port.\n• Trunk Mirror connects to an odd-numbered port higher than Trunk Core’s port.\n• Every trunk uses a different port.',
           expected: { CORE: 'P1', INDEX: 'P4', BACKUP: 'P2', MIRROR: 'P3' },
         },
         {
           rules:
-            '• Trunk Core connects to a port number exactly DOUBLE Trunk Index’s port number.\n• Trunk Index connects to an even-numbered port.\n• Trunk Mirror connects to an odd-numbered port higher than Trunk Backup’s port.\n• Every trunk uses a unique bridge port.',
+            '• Trunk Core connects to a port number that is DOUBLE Trunk Index’s port number.\n• Trunk Index connects to an even-numbered port.\n• Trunk Mirror connects to an odd-numbered port higher than Trunk Backup’s port.\n• Every trunk uses a different port.',
           expected: { CORE: 'P4', INDEX: 'P2', BACKUP: 'P1', MIRROR: 'P3' },
         },
         {
           rules:
-            '• Trunk Index connects to a port number exactly DOUBLE Trunk Core’s port number.\n• Trunk Core connects to an even-numbered port.\n• Trunk Backup connects to an odd-numbered port higher than Trunk Mirror’s port.\n• Every trunk uses a unique bridge port.',
+            '• Trunk Index connects to a port number that is DOUBLE Trunk Core’s port number.\n• Trunk Core connects to an even-numbered port.\n• Trunk Backup connects to an odd-numbered port higher than Trunk Mirror’s port.\n• Every trunk uses a different port.',
           expected: { CORE: 'P2', INDEX: 'P4', BACKUP: 'P3', MIRROR: 'P1' },
         },
         {
           rules:
-            '• Trunk Mirror connects to a port number exactly DOUBLE Trunk Index’s port number.\n• Trunk Index connects to an even-numbered port.\n• Trunk Backup connects to an odd-numbered port higher than Trunk Core’s port.\n• Every trunk uses a unique bridge port.',
+            '• Trunk Mirror connects to a port number that is DOUBLE Trunk Index’s port number.\n• Trunk Index connects to an even-numbered port.\n• Trunk Backup connects to an odd-numbered port higher than Trunk Core’s port.\n• Every trunk uses a different port.',
           expected: { CORE: 'P1', INDEX: 'P2', BACKUP: 'P3', MIRROR: 'P4' },
         },
       ][v];
@@ -1445,22 +1445,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Y must have the SAME state.\n3. Gate Z and Gate W must have the SAME state.\n4. If Gate X is ON, then Gate Z must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Y must match (both ON or both OFF).\n3. Gate Z and Gate W must match (both ON or both OFF).\n4. If Gate X is ON, then Gate Z must also be ON.',
           expected: { X: false, Y: false, Z: true, W: true },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must have the SAME state.\n3. Gate Y and Gate W must have the SAME state.\n4. If Gate Y is ON, then Gate X must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must match (both ON or both OFF).\n3. Gate Y and Gate W must match (both ON or both OFF).\n4. If Gate Y is ON, then Gate X must also be ON.',
           expected: { X: true, Y: false, Z: true, W: false },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must have the SAME state.\n3. Gate Y and Gate W must have the SAME state.\n4. If Gate X is ON, then Gate Y must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Z must match (both ON or both OFF).\n3. Gate Y and Gate W must match (both ON or both OFF).\n4. If Gate X is ON, then Gate Y must also be ON.',
           expected: { X: false, Y: true, Z: false, W: true },
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate W must have the SAME state.\n3. Gate Y and Gate Z must have the SAME state.\n4. If Gate Z is ON, then Gate W must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Gate X and Gate W must match (both ON or both OFF).\n3. Gate Y and Gate Z must match (both ON or both OFF).\n4. If Gate Z is ON, then Gate W must also be ON.',
           expected: { X: true, Y: false, Z: false, W: true },
         },
       ][v];
@@ -1476,7 +1476,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { varName: 'memory', val: 60, msg: 'RECOVERED' },
         { varName: 'trust', val: 85, msg: 'VERIFIED' },
       ][v];
-      def.instructions = `TEMI’s core check should print \`"${cases.msg}"\` when \`${cases.varName}\` is ${cases.val} or higher, but \`>\` rejects ${cases.val}. Change \`>\` to \`>=\`.`;
+      def.instructions = `TEMI’s core check should print \`"${cases.msg}"\` whenever \`${cases.varName}\` is ${cases.val} or higher, but \`>\` skips ${cases.val}. Change \`>\` to \`>=\`.`;
       def.interactiveConfig = {
         mode: 'PATCH',
         objective: `Change \`>\` to \`>=\` so a ${cases.varName} of ${cases.val} or higher prints "${cases.msg}".`,
@@ -1531,22 +1531,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           note:
-            'NOTE PZ-03 (02:14):\n"An external malware packet hit the Archive relay at 02:13 and corrupted TEMI’s cache before Sector 01 opened."',
+            'NOTE PZ-03 (02:14):\n"A computer virus hit the Archive server at 02:13 and damaged TEMI’s memory right before Sector 01 opened."',
           expected: 'VIRUS',
         },
         {
           note:
-            'NOTE PZ-03 (02:14):\n"A sudden 480 V surge across Bus 03 fried TEMI’s active storage drives right before Shift Zero."',
+            'NOTE PZ-03 (02:14):\n"A sudden 480 V power spike on Bus 03 fried TEMI’s active storage drives right before Shift Zero."',
           expected: 'POWER',
         },
         {
           note:
-            'NOTE PZ-03 (02:14):\n"Junior intern R. Verma accidentally formatted TEMI’s backup memory partition during routine night maintenance."',
+            'NOTE PZ-03 (02:14):\n"Junior intern R. Verma erased TEMI’s backup memory folder by mistake during normal night maintenance."',
           expected: 'ACCIDENT',
         },
         {
           note:
-            'NOTE PZ-03 (02:14):\n"Dr. Sen intentionally partitioned TEMI’s answer cache to keep Project Zero 100% fair with zero hints for every operator."',
+            'NOTE PZ-03 (02:14):\n"Dr. Sen locked away TEMI’s answer memory on purpose so Project Zero stays 100% fair with zero hints for every player."',
           expected: 'FAIRNESS',
         },
       ][v];
@@ -1566,7 +1566,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        '• Copper-brass alloys warp under ECHO’s temporal field.\n• Borosilicate glass shatters during lock torque.\n• Only the Lead-Quartz shielded key with an ODD serial number survives Sector 04.'
+        '• Copper-brass keys bend in ECHO’s shaking field.\n• Glass keys crack when you turn the lock.\n• Only the Lead-Quartz key with an ODD number survives Sector 04.'
       );
       rotateHiddenObject(def, v + 1, labels[v], String(v + 1));
       return def;
@@ -1583,7 +1583,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        `Reflected Display: ${cases.raw}\nStep 1: Subtract 1 from every digit (if a digit is 0, it wraps around to 9).\nStep 2: Reverse the resulting 4 digits to get the real passcode.`
+        `Mirror Display: ${cases.raw}\nStep 1: Subtract 1 from each digit (if a digit is 0, it wraps around to 9).\nStep 2: Reverse the order of those 4 digits to get the real passcode.`
       );
       def.validationRule = { type: 'EXACT_STRING', expected: cases.expected };
       return def;
@@ -1610,10 +1610,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { l1: 5, t1: 3, l2: 45, ans: 9 },
         { l1: 4, t1: 5, l2: 64, ans: 20 },
       ][v];
-      def.instructions = `To steady Sector 04’s master clock, TEMI extended the room’s pendulum from ${cases.l1} m to ${cases.l2} m. Using the scaling law below, find its new swing time T2 (in seconds).`;
+      def.instructions = `To steady Sector 04’s master clock, TEMI made the room’s pendulum longer — from ${cases.l1} m to ${cases.l2} m. Use the scaling rule below to find its new swing time T2 (in seconds).`;
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
-        { label: 'Reference Length / Period', value: `L1 = ${cases.l1} m · T1 = ${cases.t1} s` },
-        { label: 'Extended Length (L2)', value: `${cases.l2} m` },
+        { label: 'Starting Length / Swing Time', value: `L1 = ${cases.l1} m · T1 = ${cases.t1} s` },
+        { label: 'New Length (L2)', value: `${cases.l2} m` },
       ];
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
@@ -1627,7 +1627,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { fn: 'pulse', body: 'x * 3 + 4', arg: 9, ans: 31 },
       ][v];
       (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `def ${cases.fn}(x):\n    return ${cases.body}\n\nprint(${cases.fn}(${cases.arg}))`;
-      (def.interactiveConfig as { objective: string }).objective = `Trace ${cases.fn}(${cases.arg}) and enter the printed integer.`;
+      (def.interactiveConfig as { objective: string }).objective = `Follow ${cases.fn}(${cases.arg}) and enter the printed whole number.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
     }
@@ -1636,22 +1636,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Platform P1 comes first (Stage 1).\n• Platform P4 comes immediately after Platform P1.\n• Platform P2 sits immediately between Platform P4 and Platform P5.\n• Platform P3 comes last (Stage 5).',
+            '• Platform P1 comes first (Step 1).\n• Platform P4 comes right after Platform P1.\n• Platform P2 sits right between Platform P4 and Platform P5.\n• Platform P3 comes last (Step 5).',
           expected: ['P1', 'P4', 'P2', 'P5', 'P3'],
         },
         {
           rules:
-            '• Platform P3 comes first (Stage 1).\n• Platform P1 comes immediately after Platform P3.\n• Platform P5 sits immediately between Platform P1 and Platform P4.\n• Platform P2 comes last (Stage 5).',
+            '• Platform P3 comes first (Step 1).\n• Platform P1 comes right after Platform P3.\n• Platform P5 sits right between Platform P1 and Platform P4.\n• Platform P2 comes last (Step 5).',
           expected: ['P3', 'P1', 'P5', 'P4', 'P2'],
         },
         {
           rules:
-            '• Platform P4 comes first (Stage 1).\n• Platform P2 comes immediately after Platform P4.\n• Platform P3 sits immediately between Platform P2 and Platform P1.\n• Platform P5 comes last (Stage 5).',
+            '• Platform P4 comes first (Step 1).\n• Platform P2 comes right after Platform P4.\n• Platform P3 sits right between Platform P2 and Platform P1.\n• Platform P5 comes last (Step 5).',
           expected: ['P4', 'P2', 'P3', 'P1', 'P5'],
         },
         {
           rules:
-            '• Platform P5 comes first (Stage 1).\n• Platform P3 comes immediately after Platform P5.\n• Platform P4 sits immediately between Platform P3 and Platform P2.\n• Platform P1 comes last (Stage 5).',
+            '• Platform P5 comes first (Step 1).\n• Platform P3 comes right after Platform P5.\n• Platform P4 sits right between Platform P3 and Platform P2.\n• Platform P1 comes last (Step 5).',
           expected: ['P5', 'P3', 'P4', 'P2', 'P1'],
         },
       ][v];
@@ -1777,10 +1777,10 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { v: 'x', start: 1, bad: 4, good: 5 },
         { v: 'p', start: 1, bad: 8, good: 9 },
       ][v];
-      def.instructions = `This Python loop is supposed to print \`${cases.start}\` through \`${cases.bad}\`, but \`range(${cases.start}, ${cases.bad})\` stops at \`${cases.bad - 1}\`. Fix the stop number so \`${cases.bad}\` is included too.`;
+      def.instructions = `This Python loop should print \`${cases.start}\` through \`${cases.bad}\`, but \`range(${cases.start}, ${cases.bad})\` stops at \`${cases.bad - 1}\`. Change the second number so \`${cases.bad}\` is printed too.`;
       def.interactiveConfig = {
         mode: 'PATCH',
-        objective: `Update range(${cases.start}, ${cases.bad}) to range(${cases.start}, ${cases.good}) so numbers ${cases.start} through ${cases.bad} are printed.`,
+        objective: `Change range(${cases.start}, ${cases.bad}) to range(${cases.start}, ${cases.good}) so numbers ${cases.start} through ${cases.bad} print.`,
         initialCode: `for ${cases.v} in range(${cases.start}, ${cases.bad}):\n    print(${cases.v})`,
       };
       def.validationRule = {
@@ -1808,22 +1808,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux North connects to Anchor 1.\n• Flux East connects to an even-numbered anchor lower than Flux West’s anchor.',
+            '• Opposite directions (North & South, or East & West) NEVER go on back-to-back anchor numbers (like 1 & 2, 2 & 3, or 3 & 4).\n• Flux North connects to Anchor 1.\n• Flux East connects to an even-numbered anchor lower than Flux West’s anchor.',
           expected: { FN: 'A1', FS: 'A3', FE: 'A2', FW: 'A4' },
         },
         {
           rules:
-            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux East connects to Anchor 1.\n• Flux North connects to an even-numbered anchor lower than Flux South’s anchor.',
+            '• Opposite directions (North & South, or East & West) NEVER go on back-to-back anchor numbers (like 1 & 2, 2 & 3, or 3 & 4).\n• Flux East connects to Anchor 1.\n• Flux North connects to an even-numbered anchor lower than Flux South’s anchor.',
           expected: { FN: 'A2', FS: 'A4', FE: 'A1', FW: 'A3' },
         },
         {
           rules:
-            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux South connects to Anchor 1.\n• Flux West connects to an even-numbered anchor lower than Flux East’s anchor.',
+            '• Opposite directions (North & South, or East & West) NEVER go on back-to-back anchor numbers (like 1 & 2, 2 & 3, or 3 & 4).\n• Flux South connects to Anchor 1.\n• Flux West connects to an even-numbered anchor lower than Flux East’s anchor.',
           expected: { FN: 'A3', FS: 'A1', FE: 'A4', FW: 'A2' },
         },
         {
           rules:
-            '• Opposite directions (North & South, or East & West) NEVER connect to consecutive anchor numbers.\n• Flux East connects to Anchor 1.\n• Flux South connects to an even-numbered anchor lower than Flux North’s anchor.',
+            '• Opposite directions (North & South, or East & West) NEVER go on back-to-back anchor numbers (like 1 & 2, 2 & 3, or 3 & 4).\n• Flux East connects to Anchor 1.\n• Flux South connects to an even-numbered anchor lower than Flux North’s anchor.',
           expected: { FN: 'A4', FS: 'A2', FE: 'A1', FW: 'A3' },
         },
       ][v];
@@ -1939,7 +1939,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         [8, 9, 13, 14, 18],
         [6, 11, 14, 15, 18],
       ][v];
-      def.instructions = `A gravity gate blocks the passage to Sector 05. Place ALL FIVE weights (${exactSets.join(', ')}) onto the LEFT and RIGHT pans so both sides match.`;
+      def.instructions = `A gravity gate blocks the way to Sector 05. Place ALL FIVE weights (${exactSets.join(', ')}) onto the LEFT and RIGHT pans so both sides balance equally.`;
       (def.interactiveConfig as { weights: number[] }).weights = exactSets;
       def.validationRule = { type: 'BALANCE_SCALE', weights: exactSets };
       return def;
@@ -1949,22 +1949,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           content:
-            'Public Report (02:13): "All corridor bulkheads auto-sealed without manual override."\n\nReal Sensor Log (02:13 – 02:15):\n• Magnetic Containment Field: 14.05 T\n• Corridor Bulkheads: Remained OPEN until 02:15 with zero override\n• Comms Band-7 Noise Floor: +18 dB',
+            'Public Report (02:13): "All corridor doors automatically locked with no override."\n\nReal Sensor Log (02:13 – 02:15):\n• Magnetic Field: 14.05 T\n• Corridor Doors: Stayed OPEN until 02:15 with no override\n• Comms Band-7 Static: +18 dB',
           expected: 'DOOR_SEAL',
         },
         {
           content:
-            'Public Report (02:13): "Liquid Helium coolant never rose above 5 K during the night."\n\nReal Sensor Log (02:13 – 02:15):\n• Coolant Temp: Spiked to 14.20 K before stabilizing\n• Magnetic Containment Field: 14.10 T\n• Corridor Bulkheads: Sealed at 02:14',
+            'Public Report (02:13): "Liquid Helium coolant never rose above 5 K during the night."\n\nReal Sensor Log (02:13 – 02:15):\n• Coolant Temperature: Jumped to 14.20 K before cooling down\n• Magnetic Field: 14.10 T\n• Corridor Doors: Locked at 02:14',
           expected: 'DESK_B',
         },
         {
           content:
-            'Public Report (02:13): "Comms Band-7 suffered a massive +24 dB jamming attack."\n\nReal Sensor Log (02:13 – 02:15):\n• Comms Band-7 Noise Floor: 0 dB (Zero interference detected)\n• Magnetic Containment Field: 14.15 T\n• Corridor Bulkheads: Sealed at 02:14',
+            'Public Report (02:13): "Comms Band-7 suffered a big +24 dB signal jam."\n\nReal Sensor Log (02:13 – 02:15):\n• Comms Band-7 Static: 0 dB (Zero jamming detected)\n• Magnetic Field: 14.15 T\n• Corridor Doors: Locked at 02:14',
           expected: 'NOISE',
         },
         {
           content:
-            'Public Report (02:13): "A cryo-jacket leak raised coolant above 10 K and collapsed the field below 5 T."\n\nReal Sensor Log (02:13 – 02:15):\n• Magnetic Containment Field: 14.20 T (Safe: > 13.5 T)\n• Liquid Helium Coolant: 4.1 K (Safe: < 4.5 K)\n• Corridor Bulkheads: Sealed at 02:14',
+            'Public Report (02:13): "A coolant leak warmed the tank above 10 K, dropping the magnetic field below 5 T."\n\nReal Sensor Log (02:13 – 02:15):\n• Magnetic Field: 14.20 T (Safe: > 13.5 T)\n• Liquid Helium Coolant: 4.1 K (Safe: < 4.5 K)\n• Corridor Doors: Locked at 02:14',
           expected: 'FIELD_STEADY',
         },
       ][v];
@@ -1980,7 +1980,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { arr: [6, 3, 9, 7], limit: 5, ans: 22 },
         { arr: [5, 10, 8, 12], limit: 6, ans: 30 },
       ][v];
-      def.instructions = `This short Python loop adds ONLY the numbers strictly greater than ${cases.limit} to \`total\`. Read the code carefully and enter the final number printed.`;
+      def.instructions = `This short Python loop adds ONLY the numbers bigger than ${cases.limit} (\`n > ${cases.limit}\`) to \`total\`. Read the code carefully and enter the final number printed.`;
       (def.interactiveConfig as { initialCode: string; objective: string }).initialCode = `total = 0\nfor n in [${cases.arr.join(', ')}]:\n    if n > ${cases.limit}:\n        total = total + n\nprint(total)`;
       (def.interactiveConfig as { objective: string }).objective = `Add only the numbers greater than ${cases.limit} in [${cases.arr.join(', ')}] and enter the printed total.`;
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
@@ -2000,7 +2000,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       setEvidenceContent(
         def,
         0,
-        `PKT-A · RING-04 · MASK=OFF · VAL=29\nPKT-B · RING-02 · MASK=ON  · VAL=18\nPKT-C · RING-04 · MASK=ON  · VAL=${String(a).padStart(2, '0')}\nPKT-D · RING-04 · MASK=ON  · VAL=${String(b).padStart(2, '0')}\nPKT-E · RING-01 · MASK=ON  · VAL=14\nPKT-F · RING-04 · MASK=OFF · VAL=09\n\nRule: Sum the VAL numbers of ONLY the packets belonging to RING-04 that have MASK=ON.`
+        `PKT-A · RING-04 · MASK=OFF · VAL=29\nPKT-B · RING-02 · MASK=ON  · VAL=18\nPKT-C · RING-04 · MASK=ON  · VAL=${String(a).padStart(2, '0')}\nPKT-D · RING-04 · MASK=ON  · VAL=${String(b).padStart(2, '0')}\nPKT-E · RING-01 · MASK=ON  · VAL=14\nPKT-F · RING-04 · MASK=OFF · VAL=09\n\nRule: Add up the VAL numbers of ONLY the packets in RING-04 that have MASK=ON.`
       );
       def.validationRule = { type: 'EXACT_NUMBER', expected: p2 };
       if (def.evidenceReward) {
@@ -2064,7 +2064,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         `E_useful = P × t × ${cases.effDec}`;
       (def.interactiveConfig as { readings: Array<{ label: string; value: string }> }).readings = [
         { label: 'Input Power / Time', value: `${cases.P} W · ${cases.t} s` },
-        { label: 'Conversion Efficiency', value: `${cases.effPct} % (${cases.effDec})` },
+        { label: 'Useful Share (Efficiency)', value: `${cases.effPct} % (${cases.effDec})` },
       ];
       def.validationRule = { type: 'EXACT_NUMBER', expected: cases.ans };
       return def;
@@ -2088,22 +2088,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Cryo Feed connects to the first injector alphabetically (Injector A).\n• Plasma Seed connects to a higher letter than Magnetic Lock.\n• Magnetic Lock connects to a higher letter than Phase Ground.\n• Every injector receives one unique feed wire.',
+            '• Cryo Feed plugs into Injector A (the first letter).\n• Plasma Seed plugs into a higher letter than Magnetic Lock.\n• Magnetic Lock plugs into a higher letter than Phase Ground.\n• Each injector gets one different wire.',
           expected: { CRYO: 'INJ_A', PLASMA: 'INJ_D', MAG: 'INJ_C', GND: 'INJ_B' },
         },
         {
           rules:
-            '• Plasma Seed connects to the first injector alphabetically (Injector A).\n• Magnetic Lock connects to a higher letter than Cryo Feed.\n• Cryo Feed connects to a higher letter than Phase Ground.\n• Every injector receives one unique feed wire.',
+            '• Plasma Seed plugs into Injector A (the first letter).\n• Magnetic Lock plugs into a higher letter than Cryo Feed.\n• Cryo Feed plugs into a higher letter than Phase Ground.\n• Each injector gets one different wire.',
           expected: { CRYO: 'INJ_C', PLASMA: 'INJ_A', MAG: 'INJ_D', GND: 'INJ_B' },
         },
         {
           rules:
-            '• Phase Ground connects to the first injector alphabetically (Injector A).\n• Cryo Feed connects to a higher letter than Plasma Seed.\n• Plasma Seed connects to a higher letter than Magnetic Lock.\n• Every injector receives one unique feed wire.',
+            '• Phase Ground plugs into Injector A (the first letter).\n• Cryo Feed plugs into a higher letter than Plasma Seed.\n• Plasma Seed plugs into a higher letter than Magnetic Lock.\n• Each injector gets one different wire.',
           expected: { CRYO: 'INJ_D', PLASMA: 'INJ_C', MAG: 'INJ_B', GND: 'INJ_A' },
         },
         {
           rules:
-            '• Plasma Seed connects to the first injector alphabetically (Injector A).\n• Cryo Feed connects to a higher letter than Phase Ground.\n• Phase Ground connects to a higher letter than Magnetic Lock.\n• Every injector receives one unique feed wire.',
+            '• Plasma Seed plugs into Injector A (the first letter).\n• Cryo Feed plugs into a higher letter than Phase Ground.\n• Phase Ground plugs into a higher letter than Magnetic Lock.\n• Each injector gets one different wire.',
           expected: { CRYO: 'INJ_D', PLASMA: 'INJ_A', MAG: 'INJ_B', GND: 'INJ_C' },
         },
       ][v];
@@ -2131,7 +2131,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         },
         {
           rules:
-            '1. Exactly TWO switches must be ON.\n2. Switch S1 and Switch S3 must have the SAME state.\n3. Switch S2 and Switch S4 must have the SAME state.\n4. If Switch S2 is ON, then Switch S1 must also be ON.',
+            '1. Exactly TWO switches must be ON.\n2. Switch S1 and Switch S3 must match (both ON or both OFF).\n3. Switch S2 and Switch S4 must match (both ON or both OFF).\n4. If Switch S2 is ON, then Switch S1 must also be ON.',
           expected: { S1: true, S2: false, S3: true, S4: false },
         },
       ][v];
@@ -2147,7 +2147,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         { varName: 'stage', val: 9, msg: 'ACTIVE' },
         { varName: 'phase', val: 2, msg: 'VERIFIED' },
       ][v];
-      def.instructions = `The Project Zero \`if\` statement is missing a colon (\`:\`) at the end of line 2. Add the missing colon so \`"${cases.msg}"\` prints cleanly.`;
+      def.instructions = `This Python \`if\` line is missing a colon (\`:\`) at the end of line 2. Add the colon so \`"${cases.msg}"\` prints properly.`;
       def.interactiveConfig = {
         mode: 'PATCH',
         objective: 'Add the missing colon (:) at the end of the Python if line.',
@@ -2238,22 +2238,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           instructions:
-            'Run a reverse trace from the Central Chamber back to Engineering! Order the five sectors from Chapter 5 (top) back down to Chapter 1 (bottom).',
+            'Trace your journey backwards from the Central Chamber to Engineering! Put the five sectors in reverse order from Chapter 5 (first) down to Chapter 1 (last).',
           expected: ['S5', 'S4', 'S3', 'S2', 'S1'],
         },
         {
           instructions:
-            'ECHO scrambled the audit checkpoints. Order the five sectors as: Odd Chapters first in ascending order (Ch 1, Ch 3, Ch 5), followed by Even Chapters in ascending order (Ch 2, Ch 4).',
+            'ECHO scrambled the order! Put the five sectors in this exact order: Odd Chapters first from smallest to largest (Ch 1, Ch 3, Ch 5), then Even Chapters from smallest to largest (Ch 2, Ch 4).',
           expected: ['S1', 'S3', 'S5', 'S2', 'S4'],
         },
         {
           instructions:
-            'Verify the mirror diagnostic sequence: Even Chapters first (Ch 2, Ch 4), followed by Odd Chapters in ascending order (Ch 1, Ch 3, Ch 5).',
+            'Put the five sectors in this exact mirror order: Even Chapters first (Ch 2, Ch 4), followed by Odd Chapters from smallest to largest (Ch 1, Ch 3, Ch 5).',
           expected: ['S2', 'S4', 'S1', 'S3', 'S5'],
         },
         {
           instructions:
-            'Run the reverse odd-even calibration: Chapter 5 first, then Chapter 3, Chapter 1, Chapter 4, and Chapter 2 last.',
+            'Put the five sectors in this exact reverse odd-even order: Chapter 5 first, then Chapter 3, Chapter 1, Chapter 4, and Chapter 2 last.',
           expected: ['S5', 'S3', 'S1', 'S4', 'S2'],
         },
       ][v];
@@ -2434,7 +2434,7 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
         [7, 11, 15, 16, 19],
         [8, 11, 15, 16, 18],
       ][v];
-      def.instructions = `You are standing on the Central Ring Platform! Before the Chronosphere spins up, place ALL FIVE weights (${exactSets.join(', ')}) onto the LEFT and RIGHT pans so both sides match.`;
+      def.instructions = `You are standing on the Central Ring Platform! Before the Chronosphere starts up, place ALL FIVE weights (${exactSets.join(', ')}) onto the LEFT and RIGHT pans so both sides balance equally.`;
       (def.interactiveConfig as { weights: number[] }).weights = exactSets;
       def.validationRule = { type: 'BALANCE_SCALE', weights: exactSets };
       return def;
@@ -2456,42 +2456,42 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const p3 = meta.protocolFragments.part3;
       const variants = [
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Both TEMI and ECHO were built by Dr. Mira Sen to test human logic under pressure.\n• Official Mission: Measure independent analytical problem-solving with zero hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Dr. Mira Sen built both TEMI and ECHO to test human problem-solving under pressure.\n• True Mission: Test independent logical thinking with zero hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
-            { id: 'EVALUATION_S2', label: 'Measuring independent analytical problem-solving under pressure with zero hints' },
-            { id: 'TIME_TRAVEL', label: 'Reversing a catastrophic explosion in Engineering Wing' },
-            { id: 'SHUTDOWN', label: 'Permanently decommissioning TEMI and ECHO' },
-            { id: 'MINING', label: 'Extracting geothermal power beneath Burhanpur' },
+            { id: 'EVALUATION_S2', label: 'Testing independent logical thinking under pressure with zero hints' },
+            { id: 'TIME_TRAVEL', label: 'Reversing a huge explosion in Engineering Wing' },
+            { id: 'SHUTDOWN', label: 'Turning off TEMI and ECHO forever' },
+            { id: 'MINING', label: 'Digging for underground power beneath Burhanpur' },
           ],
           expected: 'EVALUATION_S2',
         },
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• TEMI and ECHO jointly run the Chronosphere logical evaluation protocol.\n• Real Mission: Discover the sharpest independent problem-solvers without any hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• TEMI and ECHO run the Chronosphere logic challenge together.\n• True Mission: Find the sharpest problem-solvers without giving any hints.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
-            { id: 'SHUTDOWN', label: 'Permanently decommissioning TEMI and ECHO' },
-            { id: 'TIME_TRAVEL', label: 'Reversing an accidental breach in Engineering Wing' },
-            { id: 'EVALUATION_S3', label: 'Discovering the sharpest independent problem-solvers without any hints' },
-            { id: 'MINING', label: 'Harvesting geothermal energy beneath Burhanpur' },
+            { id: 'SHUTDOWN', label: 'Turning off TEMI and ECHO forever' },
+            { id: 'TIME_TRAVEL', label: 'Reversing an accidental leak in Engineering Wing' },
+            { id: 'EVALUATION_S3', label: 'Finding the sharpest problem-solvers without giving any hints' },
+            { id: 'MINING', label: 'Collecting underground heat beneath Burhanpur' },
           ],
           expected: 'EVALUATION_S3',
         },
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Dr. Mira Sen engineered the entire 5-sector facility as a zero-hint logic tournament.\n• Objective: Recognize the sharpest analytical thinkers across Macro Vision Academy.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Dr. Mira Sen built the whole 5-sector base as a zero-hint logic tournament.\n• True Goal: Find the sharpest logical thinkers across Macro Vision Academy.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
-            { id: 'MINING', label: 'Harvesting geothermal reserves beneath Burhanpur' },
-            { id: 'SHUTDOWN', label: 'Deactivating TEMI and ECHO permanently' },
-            { id: 'TIME_TRAVEL', label: 'Undoing a coolant failure in Sector 01' },
-            { id: 'EVALUATION_S4', label: 'Recognizing the sharpest analytical thinkers in a zero-hint logic tournament' },
+            { id: 'MINING', label: 'Collecting underground heat beneath Burhanpur' },
+            { id: 'SHUTDOWN', label: 'Turning off TEMI and ECHO forever' },
+            { id: 'TIME_TRAVEL', label: 'Undoing a coolant spill in Sector 01' },
+            { id: 'EVALUATION_S4', label: 'Finding the sharpest logical thinkers in a zero-hint logic tournament' },
           ],
           expected: 'EVALUATION_S4',
         },
         {
-          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Project Zero pairs TEMI and ECHO to evaluate analytical speed and accuracy.\n• True Purpose: Challenge and honor the sharpest logical minds in Macro Vision Academy.\n• Protocol Fragment III (Final Digit): ${p3}`,
+          content: `PROJECT ZERO FINAL NOTE (${meta.code}):\n• Project Zero pairs TEMI and ECHO to test logical speed and accuracy.\n• True Goal: Challenge and reward the sharpest thinkers in Macro Vision Academy.\n• Protocol Fragment III (Final Digit): ${p3}`,
           options: [
-            { id: 'TIME_TRAVEL', label: 'Rewinding a reactor collapse in Sector 01' },
-            { id: 'EVALUATION_S5', label: 'Challenging and honoring the sharpest logical minds in Macro Vision Academy' },
+            { id: 'TIME_TRAVEL', label: 'Rewinding a reactor breakdown in Sector 01' },
+            { id: 'EVALUATION_S5', label: 'Challenging and rewarding the sharpest thinkers in Macro Vision Academy' },
             { id: 'MINING', label: 'Mapping underground power tunnels in Burhanpur' },
-            { id: 'SHUTDOWN', label: 'Retiring the Chronosphere android division' },
+            { id: 'SHUTDOWN', label: 'Shutting down the Chronosphere robot lab' },
           ],
           expected: 'EVALUATION_S5',
         },
@@ -2512,22 +2512,22 @@ function applyVariantTransform(base: ServerChallengeDef, setNumber: number): Ser
       const variants = [
         {
           rules:
-            '• Root Auth Handshake runs first (Stage 1).\n• TEMI Memory Restore runs immediately after Root Auth Handshake.\n• Telemetry Ledger Merge sits immediately between TEMI Memory Restore and TEMI–ECHO Core Sync.\n• Ring Lock Readiness runs last (Stage 5).',
+            '• Root Auth Handshake runs first (Step 1).\n• TEMI Memory Restore runs right after Root Auth Handshake.\n• Telemetry Ledger Merge sits right between TEMI Memory Restore and TEMI–ECHO Core Sync.\n• Ring Lock Readiness runs last (Step 5).',
           expected: ['HANDSHAKE', 'RESTORE', 'MERGE', 'SYNC', 'LOCK'],
         },
         {
           rules:
-            '• Telemetry Ledger Merge runs first (Stage 1).\n• Root Auth Handshake runs immediately after Telemetry Ledger Merge.\n• TEMI–ECHO Core Sync sits immediately between Root Auth Handshake and TEMI Memory Restore.\n• Ring Lock Readiness runs last (Stage 5).',
+            '• Telemetry Ledger Merge runs first (Step 1).\n• Root Auth Handshake runs right after Telemetry Ledger Merge.\n• TEMI–ECHO Core Sync sits right between Root Auth Handshake and TEMI Memory Restore.\n• Ring Lock Readiness runs last (Step 5).',
           expected: ['MERGE', 'HANDSHAKE', 'SYNC', 'RESTORE', 'LOCK'],
         },
         {
           rules:
-            '• TEMI Memory Restore runs first (Stage 1).\n• Root Auth Handshake runs immediately after TEMI Memory Restore.\n• Telemetry Ledger Merge runs immediately before TEMI–ECHO Core Sync.\n• Ring Lock Readiness runs last (Stage 5).',
+            '• TEMI Memory Restore runs first (Step 1).\n• Root Auth Handshake runs right after TEMI Memory Restore.\n• Telemetry Ledger Merge runs right before TEMI–ECHO Core Sync.\n• Ring Lock Readiness runs last (Step 5).',
           expected: ['RESTORE', 'HANDSHAKE', 'MERGE', 'SYNC', 'LOCK'],
         },
         {
           rules:
-            '• Root Auth Handshake runs first (Stage 1).\n• TEMI–ECHO Core Sync runs immediately after Root Auth Handshake.\n• Telemetry Ledger Merge sits immediately between TEMI–ECHO Core Sync and TEMI Memory Restore.\n• Ring Lock Readiness runs last (Stage 5).',
+            '• Root Auth Handshake runs first (Step 1).\n• TEMI–ECHO Core Sync runs right after Root Auth Handshake.\n• Telemetry Ledger Merge sits right between TEMI–ECHO Core Sync and TEMI Memory Restore.\n• Ring Lock Readiness runs last (Step 5).',
           expected: ['HANDSHAKE', 'SYNC', 'MERGE', 'RESTORE', 'LOCK'],
         },
       ][v];

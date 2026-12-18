@@ -12,7 +12,7 @@ export interface EchoInterceptMessage {
 const ECHO_LINES: Record<EchoTriggerKind, string[]> = {
   SECTOR_ENTER: [
     'I see you entered this wing. Every console here is under my watch.',
-    'Welcome back, Operator. TEMI thinks you can fix this place. Let us see.',
+    'Welcome back, Player. TEMI thinks you can fix this place. Let us see.',
     'Security cameras locked onto your badge. Walking deeper will not save the lab.',
   ],
   ROOM_ENTER: [
@@ -44,7 +44,7 @@ const ECHO_LINES: Record<EchoTriggerKind, string[]> = {
 };
 
 const CHAPTER_OPENERS: Record<number, string> = {
-  1: 'Power is flickering in Engineering Wing. Stay out of my circuits, Operator.',
+  1: 'Power is flickering in Engineering Wing. Stay out of my circuits, Player.',
   2: 'You found the Communications Lab. My signal has already reached the deep vault.',
   3: 'Touching the Research Archives? Some memories were sealed for a reason.',
   4: 'Welcome to the Temporal Sector. Here, the clocks listen to me.',

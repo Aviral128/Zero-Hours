@@ -629,7 +629,7 @@ adminGodRouter.post('/broadcast', async (req: AdminAuthRequest, res) => {
       return res.status(400).json({ error: 'Invalid target student ID.' });
     }
 
-    let scopeLabel = 'ALL ACTIVE OPERATORS';
+    let scopeLabel = 'ALL ACTIVE PLAYERS';
     if (studentId !== null) {
       const st = await db.select({ competitionId: students.competitionId }).from(students).where(eq(students.id, studentId)).limit(1);
       scopeLabel = st.length ? `DIRECT // ${st[0].competitionId}` : `DIRECT // #${studentId}`;
@@ -803,7 +803,7 @@ adminGodRouter.get('/students/:id/dossier', requireSuperAdmin, async (req: Admin
     });
   } catch (err) {
     console.error('Student dossier error:', err);
-    return res.status(500).json({ error: 'Failed to load operator dossier.' });
+    return res.status(500).json({ error: 'Failed to load player dossier.' });
   }
 });
 
@@ -947,7 +947,7 @@ adminGodRouter.post('/students/:id/god-action', requireSuperAdmin, async (req: A
           .where(and(eq(sessions.studentId, id), ne(sessions.status, 'COMPLETED')));
         realtimeHub.sendSessionCommand(id, {
           action: 'KICK',
-          reason: 'Your operator account has been frozen by Competition Command.',
+          reason: 'Your player account has been frozen by Competition Command.',
         });
       }
 
@@ -1456,7 +1456,7 @@ adminGodRouter.post('/batches/:batchId/bless', requireSuperAdmin, async (req: Ad
     return res.json({
       ok: true,
       blessedCount,
-      message: `Blessed ${blessedCount} operators in ${batch.batchCode}: +45m battery, +25 bonus pts & cleared all proctor locks.`,
+      message: `Blessed ${blessedCount} players in ${batch.batchCode}: +45m battery, +25 bonus pts & cleared all proctor locks.`,
     });
   } catch (err) {
     console.error('Batch bless error:', err);
@@ -1584,7 +1584,7 @@ adminGodRouter.post('/batches/:batchId/god-bulk', requireSuperAdmin, async (req:
 
       return res.json({
         ok: true,
-        message: `Mass-warped ${batchStudents.length} operators in ${batch.batchCode} to Chapter 0${targetChapter}.`,
+        message: `Mass-warped ${batchStudents.length} players in ${batch.batchCode} to Chapter 0${targetChapter}.`,
       });
     }
 
@@ -1621,7 +1621,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         lines: [
           {
             tone: 'err',
-            text: `ACCESS DENIED: "${cmd}" requires elevated Admin clearance. Operator X-Ray & direct overrides are restricted.`,
+            text: `ACCESS DENIED: "${cmd}" requires elevated Admin clearance. Player X-Ray & direct overrides are restricted.`,
           },
         ],
       });
@@ -1642,7 +1642,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
             : 'CHRONOSPHERE CLI — ADMIN CLEARANCE',
         },
         { tone: 'info', text: '  status                               Live node heap, DB ping, SSE sockets, active batches' },
-        { tone: 'info', text: '  scan online | scan stuck             List live operators or flag high-friction accounts' },
+        { tone: 'info', text: '  scan online | scan stuck             List live players or flag high-friction accounts' },
         { tone: 'info', text: '  hardest                              Top 8 stations by real failure rate across facility' },
         { tone: 'info', text: '  unlock <ID>                          Unlock proctoring-locked student workstation & reset strikes' },
         { tone: 'info', text: '  broadcast <msg> | alert <msg>        Push live COMMAND or ECHO_GLITCH banner to all students' },
@@ -1660,15 +1660,15 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           { tone: 'info', text: '  cutscenes <ID>                       Unlock mandatory cutscenes CS01–CS05' },
           { tone: 'info', text: '  finish <ID>                          Instant valid completion (100/100 + CS06)' },
           { tone: 'info', text: '  freeze <ID> | unfreeze <ID>          Block or re-enable student login immediately' },
-          { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp operator live to Chapter 1–5' },
+          { tone: 'info', text: '  kick <ID> | teleport <ID> <1-5>      Disconnect session or warp player live to Chapter 1–5' },
           { tone: 'info', text: '  reset-progress <ID>                  Wipe student run back to clean Chapter 01 start' }
         );
       }
       if (hasSovereignPowers(req.adminUser)) {
         lines.push(
           { tone: 'accent', text: '  [EXTENDED OPS]' },
-          { tone: 'ok', text: '  bless <ID> [boost|chapter|next5|victory]   Bless operator (battery, bonus, unlock, or auto-clear)' },
-          { tone: 'ok', text: '  bless-batch <BATCH_CODE>                   Bless every operator in a batch (+45m battery, unlock)' }
+          { tone: 'ok', text: '  bless <ID> [boost|chapter|next5|victory]   Bless player (battery, bonus, unlock, or auto-clear)' },
+          { tone: 'ok', text: '  bless-batch <BATCH_CODE>                   Bless every player in a batch (+45m battery, unlock)' }
         );
       }
       return res.json({ ok: true, lines });
@@ -1719,7 +1719,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
           const s = latestSess.get(st.id);
           return s && s.connected && (s.status === 'ACTIVE' || s.status === 'WAITING') && now - s.lastHeartbeatAt.getTime() < 90_000;
         });
-        lines.push({ tone: 'accent', text: `LIVE OPERATORS ONLINE (${onlineRows.length})` });
+        lines.push({ tone: 'accent', text: `LIVE PLAYERS ONLINE (${onlineRows.length})` });
         if (!onlineRows.length) {
           lines.push({ tone: 'warn', text: '  No active student heartbeats in the last 90 seconds.' });
         } else {
@@ -1731,7 +1731,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
             });
           }
           if (onlineRows.length > 25) {
-            lines.push({ tone: 'info', text: `  ... +${onlineRows.length - 25} more online operators` });
+            lines.push({ tone: 'info', text: `  ... +${onlineRows.length - 25} more online players` });
           }
         }
         return res.json({ ok: true, lines });
@@ -1754,7 +1754,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
 
         lines.push({ tone: 'accent', text: `STUCK / HIGH-FRICTION RADAR (${flagged.length} flagged)` });
         if (!flagged.length) {
-          lines.push({ tone: 'ok', text: '  All active operators progressing normally. Zero anomalies.' });
+          lines.push({ tone: 'ok', text: '  All active players progressing normally. Zero anomalies.' });
         } else {
           for (const item of flagged) {
             lines.push({
@@ -1776,7 +1776,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Player "${args[0].toUpperCase()}" not found.` }] });
       }
       const [progRows, sessRows, attRows] = await Promise.all([
         db.select().from(playerProgress).where(eq(playerProgress.studentId, st.id)).limit(1),
@@ -1846,7 +1846,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
         message: msg.slice(0, 280),
         severity,
         sender: req.adminUser!.displayName || req.adminUser!.email,
-        scopeLabel: 'ALL ACTIVE OPERATORS',
+        scopeLabel: 'ALL ACTIVE PLAYERS',
         ts: new Date().toISOString(),
       };
       const delivered = realtimeHub.broadcastToStudents(payload);
@@ -1871,7 +1871,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Player "${args[0].toUpperCase()}" not found.` }] });
       }
       await pauseStudentStopwatch(st.id, new Date());
       await db
@@ -1899,7 +1899,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st || !st.batchId) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Player not found or unassigned to a batch.' }] });
       }
       const chap = Number(args[1]);
       if (!Number.isInteger(chap) || chap < 1 || chap > 5) {
@@ -1928,7 +1928,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st || !st.batchId) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Player not found or unassigned to a batch.' }] });
       }
       const spec = args.slice(1).join(',');
       const ids = parseStationSpec(spec);
@@ -1965,7 +1965,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Player "${args[0].toUpperCase()}" not found.` }] });
       }
       await db.delete(attempts).where(and(eq(attempts.studentId, st.id), eq(attempts.isCorrect, false)));
       await recomputeStudentProgressCounts(st.id);
@@ -1987,7 +1987,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Player "${args[0].toUpperCase()}" not found.` }] });
       }
       await applyUnlockCutscenes(st.id, false);
       realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: 'Cutscenes CS01–CS05 unlocked by Command.' });
@@ -2008,7 +2008,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st || !st.batchId) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Player not found or unassigned to a batch.' }] });
       }
       const fin = await applyInstantFinish(st.id, st.batchId);
       realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: 'Run finalized by Competition Command.' });
@@ -2032,7 +2032,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Player "${args[0].toUpperCase()}" not found.` }] });
       }
       const nextActive = cmd === 'unfreeze';
       await db.update(students).set({ isActive: nextActive }).where(eq(students.id, st.id));
@@ -2064,7 +2064,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: `Operator "${args[0].toUpperCase()}" not found.` }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: `Player "${args[0].toUpperCase()}" not found.` }] });
       }
       const now = new Date();
       if (st.batchId) {
@@ -2129,7 +2129,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st || !st.batchId) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Player not found or unassigned to a batch.' }] });
       }
       await applyResetProgress(st.id, st.batchId);
       realtimeHub.sendSessionCommand(st.id, { action: 'SYNC', reason: 'Mission reset by Command.' });
@@ -2217,7 +2217,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       }
       const st = await findStudentByCompId(args[0]);
       if (!st || !st.batchId) {
-        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Operator not found or unassigned to a batch.' }] });
+        return res.json({ ok: false, lines: [{ tone: 'err', text: 'Player not found or unassigned to a batch.' }] });
       }
       const modeArg = (args[1] || 'boost').toLowerCase();
       const mode: BlessMode =
@@ -2288,7 +2288,7 @@ adminGodRouter.post('/terminal/exec', async (req: AdminAuthRequest, res) => {
       });
       lines.push({
         tone: 'ok',
-        text: `BLESSED BATCH ${code}: ${batchStudents.length} operators (+45m battery, +25 bonus pts, locks cleared).`,
+        text: `BLESSED BATCH ${code}: ${batchStudents.length} players (+45m battery, +25 bonus pts, locks cleared).`,
       });
       return res.json({ ok: true, lines });
     }

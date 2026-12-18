@@ -681,7 +681,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 };
                 notify(
                   'INFO',
-                  `Workstation unlocked for ${p.fullName || p.competitionId || 'operator'} by ${p.unlockedBy || 'Admin'}.`
+                  `Workstation unlocked for ${p.fullName || p.competitionId || 'player'} by ${p.unlockedBy || 'Admin'}.`
                 );
                 void loadAll(true);
                 triggerLeaderboardSync();
@@ -700,7 +700,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                 };
                 soundEngine.playReject();
                 const idTag = p.mockId || p.competitionId || '';
-                const who = `${p.fullName || 'Mock Operator'}${idTag ? ` (${idTag})` : ''}`;
+                const who = `${p.fullName || 'Mock Player'}${idTag ? ` (${idTag})` : ''}`;
                 notify(
                   'ERROR',
                   p.locked
@@ -3998,7 +3998,7 @@ export function AdminDashboard({ onReturnHome }: { onReturnHome?: () => void }) 
                                   type="button"
                                   onClick={() => setXrayStudentId(m.studentId)}
                                   className="px-2.5 py-1.5 rounded-md bg-[#C4B5FD]/14 border border-[#C4B5FD]/50 text-[#E0D4FF] hover:bg-[#C4B5FD]/25 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
-                                  title="Open Operator X-Ray & God Interventions"
+                                  title="Open Player X-Ray & God Interventions"
                                 >
                                   <Crosshair className="w-3.5 h-3.5" />
                                   X-Ray

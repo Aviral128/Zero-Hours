@@ -9,18 +9,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Abandoned Office',
     orderIndex: 41,
     category: 'HIDDEN_OBJECT',
-    title: 'Dr. Mira Sen’s Workstation M-04',
+    title: 'Dr. Mira Sen’s Desk M-04',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'Dr. Mira Sen’s tape led you and TEMI to the Abandoned Office in Sector 03. Read the archive custody rules below, inspect all three desks, and collect the authentic Project Zero micro-drive.',
+      'Dr. Mira Sen’s tape led you and TEMI to the Abandoned Office in Sector 03. Read the rules below, check all three desks, and collect her real Project Zero micro-drive.',
     evidenceAssets: [
       {
         id: 'ev-q41-note',
-        title: 'Archive Custody Memo',
+        title: 'Micro-Drive Rules',
         type: 'DIRECTORY',
         content:
-          'Dr. Mira Sen’s Project Zero micro-drive satisfies ALL THREE specs:\n1. Stored at an even-numbered workstation LESS than M-06.\n2. Storage capacity is 64 GB.\n3. Formatted with AES-256 encryption.',
+          'Dr. Mira Sen’s Project Zero micro-drive passes ALL THREE checks:\n1. Stored at an even-numbered desk LESS than M-06.\n2. Storage size is 64 GB.\n3. Uses AES-256 encryption.',
       },
     ],
     interactiveConfig: {
@@ -29,27 +29,27 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'm02',
           label: 'Workstation M-02',
-          subtitle: 'Bay West',
+          subtitle: 'West Side',
           compartments: [
-            { id: 'm02_1', label: 'Top Folder', item: 'Published optics paper' },
+            { id: 'm02_1', label: 'Top Folder', item: 'Printed science report' },
             { id: 'm02_2', label: 'Side Drawer', item: 'Micro-Drive #PZ-12 (4 GB · FAT32)', collectId: 'DRIVE_M02' },
           ],
         },
         {
           id: 'm04',
           label: 'Workstation M-04',
-          subtitle: 'Bay Center',
+          subtitle: 'Center Desk',
           compartments: [
-            { id: 'm04_1', label: 'Desk Blotter', item: 'Handwritten formula napkin' },
-            { id: 'm04_2', label: 'Lower Drawer', item: 'Micro-Drive #PZ-04 (64 GB · AES-256)', collectId: 'DRIVE_M04' },
+            { id: 'm04_1', label: 'Desk Pad', item: 'Handwritten formula napkin' },
+            { id: 'm04_2', label: 'Bottom Drawer', item: 'Micro-Drive #PZ-04 (64 GB · AES-256)', collectId: 'DRIVE_M04' },
           ],
         },
         {
           id: 'm06',
           label: 'Workstation M-06',
-          subtitle: 'Bay East',
+          subtitle: 'East Side',
           compartments: [
-            { id: 'm06_1', label: 'Reference Shelf', item: 'Safety orientation binder' },
+            { id: 'm06_1', label: 'Book Shelf', item: 'Safety handbook binder' },
             { id: 'm06_2', label: 'Keyboard Tray', item: 'Micro-Drive #PZ-18 (64 GB · FAT32)', collectId: 'DRIVE_M06' },
           ],
         },
@@ -57,7 +57,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Inspect the office desks and collect Dr. Mira Sen’s micro-drive.',
+      screenReaderSummary: 'Check the office desks and collect Dr. Mira Sen’s micro-drive.',
     },
     environmentEffect: 'MIRA_DRIVE_RECOVERED',
     validationRule: { type: 'EXACT_STRING', expected: 'DRIVE_M04' },
@@ -65,7 +65,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
       itemKey: 'ev_mira_microdrive',
       title: 'Dr. Mira Sen Micro-Drive',
       category: 'ITEM',
-      content: 'Recovered from Workstation M-04. Contains unredacted Project Zero archive keys.',
+      content: 'Found at Workstation M-04. Holds unredacted Project Zero archive keys.',
     },
   },
   {
@@ -75,23 +75,23 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Abandoned Office',
     orderIndex: 42,
     category: 'DETECTIVE',
-    title: 'Badge Access Ledger Discrepancy',
+    title: 'Impossible Elevator Trip',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'TEMI noticed a physically impossible transit between sectors right before the lockdown. Compare each swipe pair against the minimum lift travel times below and identify which entry proves a cloned badge was used.',
+      'TEMI spotted an impossible trip between floors right before the lockdown! Compare each person’s travel time against the fastest possible elevator times below and pick the entry that proves someone used a fake cloned badge.',
     evidenceAssets: [
       {
         id: 'ev-q42-ledger',
-        title: 'Minimum Lift Times & Swipe Log',
+        title: 'Fastest Elevator Times & Door Log',
         type: 'LOG',
         content:
-          'Minimum Lift Transit: Sector 01 ↔ Sector 02 = 4 min | Sector 02 ↔ Sector 03 = 4 min | Sector 01 ↔ Sector 03 = 7 min\n\nEntry A · Dr. Sen: Sector 01 (01:54) → Sector 03 (02:02)\nEntry B · R. Nair: Sector 01 (01:57) → Sector 02 (02:02)\nEntry C · K. Rao: Sector 01 (01:58) → Sector 03 (02:03)\nEntry D · S. Kapoor: Sector 02 (01:59) → Sector 03 (02:04)',
+          'Fastest Elevator Trip: Sector 01 ↔ Sector 02 = 4 min | Sector 02 ↔ Sector 03 = 4 min | Sector 01 ↔ Sector 03 = 7 min\n\nEntry A · Dr. Sen: Sector 01 (01:54) → Sector 03 (02:02)\nEntry B · R. Nair: Sector 01 (01:57) → Sector 02 (02:02)\nEntry C · K. Rao: Sector 01 (01:58) → Sector 03 (02:03)\nEntry D · S. Kapoor: Sector 02 (01:59) → Sector 03 (02:04)',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which entry violates the minimum physical lift travel time?',
+      question: 'Which entry took less time than the fastest possible elevator trip?',
       options: [
         { id: 'ENTRY_A', label: 'Entry A — Dr. Sen' },
         { id: 'ENTRY_B', label: 'Entry B — R. Nair' },
@@ -101,7 +101,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Pick the badge log entry with an impossible travel time.',
+      screenReaderSummary: 'Pick the log entry with an impossible elevator travel time.',
     },
     environmentEffect: 'CLONED_BADGE_EXPOSED',
     validationRule: { type: 'EXACT_STRING', expected: 'ENTRY_C' },
@@ -113,15 +113,15 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Abandoned Office',
     orderIndex: 43,
     category: 'DETECTIVE',
-    title: 'Witness Statement Contradiction',
+    title: 'Who Locked the Archives? (1 Liar)',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Three technicians left frantic voice notes in Dr. Sen’s office about who locked the Archives. Exactly ONE person is lying and the other TWO are telling the truth — figure out who locked the Archives.',
+      'Three technicians left quick voice notes in Dr. Sen’s office about who locked the Archives. Exactly ONE person is lying and the other TWO are telling the truth — figure out who locked the Archives.',
     evidenceAssets: [
       {
         id: 'ev-q43-wit',
-        title: 'Emergency Voice Transcripts (Exactly 1 Lie)',
+        title: 'Voice Notes (Exactly 1 Liar)',
         type: 'RECORD',
         content:
           '• Tech 1 (Arjun): "I did not seal the Archives."\n• Tech 2 (Meera): "Vikram sealed the Archives."\n• Tech 3 (Vikram): "Meera is lying."',
@@ -129,17 +129,17 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'If exactly ONE of the three technicians is lying and the other two speak the truth, who sealed the Archives?',
+      question: 'If exactly ONE person is lying and the other two tell the truth, who sealed the Archives?',
       options: [
         { id: 'ARJUN', label: 'Arjun sealed the Archives' },
         { id: 'MEERA', label: 'Meera sealed the Archives' },
         { id: 'VIKRAM', label: 'Vikram sealed the Archives' },
-        { id: 'NONE', label: 'None of them — it was automated' },
+        { id: 'NONE', label: 'None of them — it locked by itself' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Use the three voice statements to deduce who sealed the Archives.',
+      screenReaderSummary: 'Use the three voice notes to figure out who sealed the Archives.',
     },
     environmentEffect: 'TESTIMONY_RESOLVED',
     validationRule: { type: 'EXACT_STRING', expected: 'VIKRAM' },
@@ -151,32 +151,32 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Abandoned Office',
     orderIndex: 44,
     category: 'LOCK_AND_KEY',
-    title: 'Archive Vault Dual-Token Receptor',
+    title: 'Two-Key Archive Drawer Lock',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Dr. Mira Sen’s secret archive drawer needs TWO security keys at the same time. Read the key rules below and insert the exact pair required.',
+      'Dr. Mira Sen’s secret drawer needs TWO keys inserted at the same time. Read the rules below and pick the exact pair required.',
     evidenceAssets: [
       {
         id: 'ev-q44-pol',
-        title: 'Vault Dual-Lock Security Rules',
+        title: 'Two-Key Lock Rules',
         type: 'MANUAL',
         content:
-          'Token Registry:\n• MIRA — Clearance Level 5 · ID #05\n• MAINT — Clearance Level 3 · ID #03\n• CHRONO — Clearance Level 4 · ID #04\n• GUEST — Clearance Level 1 · ID #01\n\nRules: Insert exactly TWO tokens whose Clearance Levels add up to at least 9, with one ODD ID and one EVEN ID.',
+          'Key List:\n• MIRA — Level 5 · ID #05\n• MAINT — Level 3 · ID #03\n• CHRONO — Level 4 · ID #04\n• GUEST — Level 1 · ID #01\n\nRules: Pick exactly TWO keys whose Levels add up to at least 9, with one ODD ID and one EVEN ID.',
       },
     ],
     interactiveConfig: {
       mode: 'MULTI_TOKEN',
       tokens: [
-        { id: 'MIRA', label: 'Token MIRA (Lvl 5 · #05)' },
-        { id: 'MAINT', label: 'Token MAINT (Lvl 3 · #03)' },
-        { id: 'CHRONO', label: 'Token CHRONO (Lvl 4 · #04)' },
-        { id: 'GUEST', label: 'Token GUEST (Lvl 1 · #01)' },
+        { id: 'MIRA', label: 'Key MIRA (Lvl 5 · #05)' },
+        { id: 'MAINT', label: 'Key MAINT (Lvl 3 · #03)' },
+        { id: 'CHRONO', label: 'Key CHRONO (Lvl 4 · #04)' },
+        { id: 'GUEST', label: 'Key GUEST (Lvl 1 · #01)' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Choose the two valid security tokens required by the archive key rules.',
+      screenReaderSummary: 'Pick the two keys that match the drawer lock rules.',
     },
     environmentEffect: 'ARCHIVE_DRAWER_OPENED',
     validationRule: { type: 'UNORDERED_SET', expected: ['MIRA', 'CHRONO'] },
@@ -188,20 +188,20 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Abandoned Office',
     orderIndex: 45,
     category: 'PYTHON_DEBUG',
-    title: 'Archive Status Check Fix (Basic Python)',
+    title: 'Fix the Equals Check (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'TEMI’s status check uses a single `=` instead of `==`. Fix the `if` line so the code checks whether `status` equals `"OPEN"`.',
+      'TEMI’s status check uses one `=` instead of `==`. Fix line 2 so Python checks whether `status` equals `"OPEN"`.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
-      objective: 'Change `=` to `==` in the `if` statement.',
+      objective: 'Change `=` to `==` in the `if` line.',
       initialCode: 'status = "OPEN"\nif status = "OPEN":\n    print("OK")',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Fix the equals comparison operator on the Python if line.',
+      screenReaderSummary: 'Fix the equals check on the Python if line.',
     },
     environmentEffect: 'BULKHEAD_09_OPENED',
     validationRule: {
@@ -220,7 +220,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Research Archive',
     orderIndex: 46,
     category: 'DETECTIVE',
-    title: 'Incident Chronology Reconstruction',
+    title: 'Put the Night’s Events in Order',
     difficulty: 'MEDIUM',
     estimatedSeconds: 55,
     instructions:
@@ -231,22 +231,22 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         title: 'Time Order Clues',
         type: 'LOG',
         content:
-          '• Ring Calibration finished 8 minutes BEFORE the False Failure Alert.\n• Dr. Sen recorded her Vault Tape 3 minutes AFTER Ring Calibration.\n• TEMI Memory Wipe happened 1 minute AFTER the False Failure Alert.\n• Operator Awakening happened 7 hours AFTER TEMI Memory Wipe.',
+          '• Ring Calibration finished 8 minutes BEFORE the False Failure Alert.\n• Dr. Sen recorded her Vault Tape 3 minutes AFTER Ring Calibration.\n• TEMI Memory Wipe happened 1 minute AFTER the False Failure Alert.\n• Player Awakening happened 7 hours AFTER TEMI Memory Wipe.',
       },
     ],
     interactiveConfig: {
       mode: 'ORDER_ITEMS',
       items: [
-        { id: 'WIPE', label: 'TEMI Memory Partition Wipe' },
+        { id: 'WIPE', label: 'TEMI Memory Wipe' },
         { id: 'TAPE', label: 'Dr. Mira Sen Records Vault Tape' },
-        { id: 'AWAKE', label: 'Operator Awakens in Engineering Wing' },
-        { id: 'ALERT', label: 'ECHO Broadcasts False Failure Alert' },
-        { id: 'CAL', label: 'Chronosphere Ring Calibration (100% Nominal)' },
+        { id: 'AWAKE', label: 'Player Wakes Up in Engineering Wing' },
+        { id: 'ALERT', label: 'ECHO Sends False Failure Alert' },
+        { id: 'CAL', label: 'Chronosphere Ring Calibration (100% Normal)' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Arrange the five Chronosphere incident events from earliest to latest.',
+      screenReaderSummary: 'Put the five events in time order from earliest to latest.',
     },
     environmentEffect: 'TIMELINE_RECONSTRUCTED',
     validationRule: { type: 'ORDERED_LIST', expected: ['CAL', 'TAPE', 'ALERT', 'WIPE', 'AWAKE'] },
@@ -258,15 +258,15 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Research Archive',
     orderIndex: 47,
     category: 'LOCK_AND_KEY',
-    title: 'Archive Cabinet C Key Assignment',
+    title: 'Match Keys to Archive Chambers',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Three locked cabinets hold Dr. Mira Sen’s Project Zero papers. Match the three keys (SILVER, COBALT, AMBER) to Chambers 1, 2, and 3 using the clues below.',
+      'Three locked chambers hold Dr. Mira Sen’s Project Zero papers. Match the three keys (SILVER, COBALT, AMBER) to Chambers 1, 2, and 3 using the clues below.',
     evidenceAssets: [
       {
         id: 'ev-q47-clues',
-        title: 'Key Matching Clues',
+        title: 'Key Clues',
         type: 'RECORD',
         content:
           '• Neither Chamber 1 nor Chamber 3 uses AMBER.\n• Chamber 1 does NOT use SILVER.\n• Each chamber uses a different key.',
@@ -283,7 +283,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Assign SILVER, COBALT, and AMBER keys to the three archive chambers.',
+      screenReaderSummary: 'Match SILVER, COBALT, and AMBER keys to the three archive chambers.',
     },
     environmentEffect: 'ARCHIVE_CABINET_UNLOCKED',
     validationRule: { type: 'MAP_EXACT', expected: { CH1: 'COBALT', CH2: 'AMBER', CH3: 'SILVER' } },
@@ -295,18 +295,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Research Archive',
     orderIndex: 48,
     category: 'LOGIC',
-    title: 'Microfilm Shelf Priority Rack',
+    title: 'Sort the Five Film Reels',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'TEMI needs the five Project Zero film reels sorted on the scanner rack before it can read them. Place Reels R1–R5 into Slot 1 (top) through Slot 5 (bottom) using the rules below.',
+      'TEMI needs the five Project Zero film reels sorted on the scanner rack before reading them. Place Reels R1–R5 into Slot 1 (top) through Slot 5 (bottom) using the clues below.',
     evidenceAssets: [
       {
         id: 'ev-q48-shelf',
-        title: 'Shelf Order Rules',
+        title: 'Shelf Order Clues',
         type: 'MANUAL',
         content:
-          '• Reel R3 goes in the exact middle (Slot 3).\n• Reel R2 sits immediately above Reel R3.\n• Reel R5 sits immediately between Reel R3 and Reel R4.\n• Reel R4 is positioned below Reel R5.',
+          '• Reel R3 goes in the exact middle (Slot 3).\n• Reel R2 sits right above Reel R3.\n• Reel R5 sits right between Reel R3 and Reel R4.\n• Reel R4 goes below Reel R5.',
       },
     ],
     interactiveConfig: {
@@ -315,14 +315,14 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
       items: [
         { id: 'R4', label: 'Reel R4 — Reactor Blueprints' },
         { id: 'R2', label: 'Reel R2 — Comms Relays' },
-        { id: 'R5', label: 'Reel R5 — Paradox Field Tests' },
-        { id: 'R3', label: 'Reel R3 — TEMI Core Architecture' },
-        { id: 'R1', label: 'Reel R1 — Facility Founding Charter' },
+        { id: 'R5', label: 'Reel R5 — Field Tests' },
+        { id: 'R3', label: 'Reel R3 — TEMI Core Plan' },
+        { id: 'R1', label: 'Reel R1 — Founding Notes' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Arrange microfilm reels R1 through R5 into Slots 1 to 5.',
+      screenReaderSummary: 'Put reels R1 through R5 into Slots 1 to 5.',
     },
     environmentEffect: 'MICROFILM_RACK_SORTED',
     validationRule: { type: 'ORDERED_LIST', expected: ['R1', 'R2', 'R3', 'R5', 'R4'] },
@@ -334,15 +334,15 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Research Archive',
     orderIndex: 49,
     category: 'MATHEMATICS',
-    title: 'Accession Index Progression',
+    title: 'Secret Folder ID Pattern',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Dr. Mira Sen numbered her secret archive folders in a pattern so only sharp thinkers could find the next drawer. Study the folder numbers below and enter the next ID.',
+      'Dr. Mira Sen numbered her secret archive folders in a pattern so only sharp thinkers could find the next one. Study the folder IDs below and type the next ID.',
     evidenceAssets: [
       {
         id: 'ev-q49-seq',
-        title: 'Accession Index Ledger',
+        title: 'Folder ID List',
         type: 'LOG',
         content: 'Dossier IDs: 1 → 7 → 19 → 43 → 91 → [?]',
       },
@@ -354,7 +354,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the next folder ID in the archive sequence.',
+      screenReaderSummary: 'Find the next folder ID in the pattern.',
     },
     environmentEffect: 'ACCESSION_INDEX_VERIFIED',
     validationRule: { type: 'EXACT_NUMBER', expected: 187 },
@@ -366,18 +366,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Research Archive',
     orderIndex: 50,
     category: 'WIRING',
-    title: 'Archive Optical Bus Jumpers',
+    title: 'Match the Colored Fiber Cables',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'The optical fiber readers controlling Door 10 were unplugged during the lockdown. Connect each colored fiber on the left to its matching reader using the guide below.',
+      'The fiber-optic readers controlling Door 10 were unplugged during the lockdown. Connect each colored cable on the left to its matching reader using the clues below.',
     evidenceAssets: [
       {
         id: 'ev-q50-opt',
-        title: 'Fiber-Optic Patch Rules',
+        title: 'Fiber Cable Clues',
         type: 'DIAGRAM',
         content:
-          '• The shortest wavelength fiber connects to Reader 2.\n• The 530nm fiber connects to the highest-numbered reader.\n• The longest wavelength fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader receives one unique fiber.',
+          '• The shortest wavelength fiber connects to Reader 2.\n• The 530nm fiber connects to the highest-numbered reader.\n• The longest wavelength fiber connects to an odd-numbered reader higher than Reader 1.\n• Every reader gets one unique fiber.',
       },
     ],
     interactiveConfig: {
@@ -396,7 +396,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Connect each colored optical fiber to its matching reader.',
+      screenReaderSummary: 'Connect each colored fiber cable to its matching reader.',
     },
     environmentEffect: 'BULKHEAD_10_OPENED',
     validationRule: { type: 'MAP_EXACT', expected: { BLUE: 'RD2', GREEN: 'RD4', AMBER: 'RD1', IR: 'RD3' } },
@@ -410,18 +410,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Diagnostic Laboratory',
     orderIndex: 51,
     category: 'TECHNICAL_DIAGNOSIS',
-    title: 'Cryo-Sensor Linearity Fault',
+    title: 'Find the Broken Cooling Sensor',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Inside the Diagnostic Lab, the cooling bay keeps TEMI’s backup memory banks cold. Compare the live readings with the safe limits below and select the broken sensor.',
+      'Inside the Diagnostic Lab, the cooling bay keeps TEMI’s backup memory cold. Watch the units carefully, compare the live readings with the safe limits below, and pick the broken sensor.',
     evidenceAssets: [
       {
         id: 'ev-q51-cryo',
-        title: 'Cryo-Bay Calibration Tolerances',
+        title: 'Safe Cooling Limits',
         type: 'MANUAL',
         content:
-          '• Liquid Nitrogen Valve: 90 – 110 kPa\n• Cryo-Chamber Vacuum: < 0.02 mbar\n• Platinum Thermal Probe: Drift < 100 mK\n• Compressor Draw: 12.0 – 16.0 A',
+          '• Liquid Nitrogen Valve: 90 – 110 kPa (1 MPa = 1,000 kPa)\n• Cryo-Chamber Vacuum: < 0.02 mbar\n• Platinum Thermal Probe: Drift < 100 mK (1 K = 1,000 mK)\n• Compressor Draw: 12.0 – 16.0 A',
       },
     ],
     interactiveConfig: {
@@ -440,7 +440,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Compare the cryo readings against safe limits and pick the failing sensor.',
+      screenReaderSummary: 'Compare the cooling readings against safe limits and pick the broken part.',
     },
     environmentEffect: 'CRYO_PROBE_ISOLATED',
     validationRule: { type: 'EXACT_STRING', expected: 'PROBE' },
@@ -452,18 +452,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Diagnostic Laboratory',
     orderIndex: 52,
     category: 'PYTHON_DEBUG',
-    title: 'Sensor List Count (Basic Python)',
+    title: 'Count & Multiply List (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'TEMI is checking how many sensors are active in the lab. Read the two lines of Python and enter the number printed.',
+      'TEMI is checking how many sensors are active in the lab. Read the two lines of Python and type the exact number printed.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Compute len(sensors) * 3 - 2 and enter the printed integer.',
+      objective: 'Find len(sensors) * 3 - 2 and enter the printed whole number.',
       initialCode: 'sensors = [10, 20, 30, 40, 50]\nprint(len(sensors) * 3 - 2)',
       inputLabel: 'Printed Value',
-      placeholder: 'Enter integer value',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,
@@ -479,15 +479,15 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Diagnostic Laboratory',
     orderIndex: 53,
     category: 'PHYSICS',
-    title: 'Kinetic Energy Platform Brake',
+    title: 'Moving Sled Kinetic Energy',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'A heavy memory-core sled is gliding toward the lab door. Find its kinetic energy (in Joules) using the readings below so TEMI can set the magnetic brake safely.',
+      'A heavy memory-core sled is sliding toward the lab door! Find its kinetic energy (in Joules) using the readings below so TEMI can set the magnetic brake.',
     evidenceAssets: [
       {
         id: 'ev-q53-ke',
-        title: 'Magnetic Brake Formula',
+        title: 'Kinetic Energy Formula',
         type: 'FORMULA',
         content: 'Kinetic Energy KE = 0.5 × m × v² (convert speed to m/s first; 1 m/s = 3.6 km/h).',
       },
@@ -515,18 +515,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Diagnostic Laboratory',
     orderIndex: 54,
     category: 'WIRING',
-    title: 'Archive Network Bridge Reroute',
+    title: 'Connect the Network Cables',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'To link TEMI to its backup memory servers, connect each network cable on the left to its right bridge port using the table below.',
+      'To link TEMI to its backup memory servers, connect each cable on the left to its matching bridge port using the clues below.',
     evidenceAssets: [
       {
         id: 'ev-q54-net',
-        title: 'Archive Network Trunk Rules',
+        title: 'Network Cable Clues',
         type: 'DIAGRAM',
         content:
-          '• Trunk Backup connects to a port number exactly DOUBLE Trunk Mirror’s port number.\n• Trunk Mirror does NOT connect to Port 1.\n• Trunk Core connects to an odd-numbered port higher than Trunk Index’s port.\n• Every trunk uses a unique bridge port.',
+          '• Trunk Backup connects to a port number that is DOUBLE Trunk Mirror’s port number.\n• Trunk Mirror does NOT connect to Port 1.\n• Trunk Core connects to an odd-numbered port higher than Trunk Index’s port.\n• Every cable uses its own separate bridge port.',
       },
     ],
     interactiveConfig: {
@@ -545,7 +545,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Connect the four network trunks to their matching bridge ports.',
+      screenReaderSummary: 'Connect the four network cables to their matching bridge ports.',
     },
     environmentEffect: 'ARCHIVE_BRIDGE_ONLINE',
     validationRule: { type: 'MAP_EXACT', expected: { CORE: 'P3', INDEX: 'P1', BACKUP: 'P4', MIRROR: 'P2' } },
@@ -557,18 +557,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Diagnostic Laboratory',
     orderIndex: 55,
     category: 'LOGIC',
-    title: 'Optical Gate Boolean Interlock',
+    title: 'Door 11 Switch Puzzle',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Door 11 guards the entrance to TEMI’s Memory Core. Set switches X, Y, Z, and W ON or OFF so both safety rules below are followed.',
+      'Door 11 leads into TEMI’s Memory Core. Flip switches X, Y, Z, and W ON or OFF so all four rules below are true.',
     evidenceAssets: [
       {
         id: 'ev-q55-bool',
         title: 'Door 11 Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Y must have the SAME state (both ON or both OFF).\n3. Gate Z and Gate W must have the SAME state (both ON or both OFF).\n4. If Gate Z is ON, then Gate X must also be ON.',
+          '1. Exactly TWO switches must be ON.\n2. Gate X and Gate Y must match (both ON or both OFF).\n3. Gate Z and Gate W must match (both ON or both OFF).\n4. If Gate Z is ON, then Gate X must also be ON.',
       },
     ],
     interactiveConfig: {
@@ -583,7 +583,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Toggle switches X, Y, Z, and W to satisfy the Door 11 rules.',
+      screenReaderSummary: 'Flip switches X, Y, Z, and W to follow all four Door 11 rules.',
     },
     environmentEffect: 'BULKHEAD_11_OPENED',
     validationRule: {
@@ -600,11 +600,11 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: "TEMI's Memory Core",
     orderIndex: 56,
     category: 'PYTHON_DEBUG',
-    title: 'TEMI Core Score Check (Basic Python)',
+    title: 'Score Check Fix (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'TEMI’s core check should print `"RESTORED"` when `score` is 80 or higher, but `>` rejects 80. Change `>` to `>=`.',
+      'TEMI’s score check should print `"RESTORED"` when `score` is 80 or higher, but `>` leaves out 80. Change `>` to `>=`.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
@@ -630,11 +630,11 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: "TEMI's Memory Core",
     orderIndex: 57,
     category: 'MEMORY',
-    title: 'TEMI Fragmented Core Recall',
+    title: 'TEMI 7-Shape Memory Lock',
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'TEMI’s memory bank needs a live handshake to reconnect. Watch the 7 symbols flash for 4.5 seconds, then click them in the exact same order.',
+      'TEMI’s memory bank needs a live shape check to reconnect. Watch the 7 shapes flash for 4.5 seconds, then click them in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
       displayDurationSec: 4.5,
@@ -649,7 +649,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Watch and repeat the 7-symbol TEMI memory core handshake.',
+      screenReaderSummary: 'Watch and repeat the 7-shape memory lock sequence.',
     },
     environmentEffect: 'MEMORY_BANK_DECRYPTED',
     validationRule: {
@@ -664,18 +664,18 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: "TEMI's Memory Core",
     orderIndex: 58,
     category: 'PYTHON_DEBUG',
-    title: 'List Index Lookup (Basic Python)',
+    title: 'List Position Math (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'Remember that Python lists start at index `0`. Read the two lines below and type the exact number printed.',
+      'Remember that Python lists start counting positions at `0`! Read the two lines below and type the exact number printed.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Compute nums[1] + nums[3] - nums[0] and enter the printed integer.',
+      objective: 'Find nums[1] + nums[3] - nums[0] and enter the printed whole number.',
       initialCode: 'nums = [4, 7, 6, 9]\nprint(nums[1] + nums[3] - nums[0])',
-      inputLabel: 'Printed Integer',
-      placeholder: 'Enter integer result',
+      inputLabel: 'Printed Number',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,
@@ -691,11 +691,11 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: "TEMI's Memory Core",
     orderIndex: 59,
     category: 'MAZE',
-    title: 'Memory Core Neural Bus Grid',
+    title: 'Memory Core Circuit Maze',
     difficulty: 'MEDIUM',
     estimatedSeconds: 55,
     instructions:
-      'One broken circuit still separates TEMI from its saved memories. Guide the signal from TEMI’s processor (S) to the Archive Memory Bank (G) around the blocked tiles (#).',
+      'One broken circuit still separates TEMI from its saved memories. Guide the signal from TEMI’s chip (S) to the Memory Bank (G) around the blocked tiles (#).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
@@ -703,7 +703,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Plot an open path from S to G across TEMI’s 6x6 neural bus grid.',
+      screenReaderSummary: 'Find an open path from S to G across the 6x6 maze.',
     },
     environmentEffect: 'NEURAL_BUS_BRIDGED',
     validationRule: {
@@ -718,7 +718,7 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: "TEMI's Memory Core",
     orderIndex: 60,
     category: 'DETECTIVE',
-    title: 'Sealed Project Zero Lab Dossier',
+    title: 'Why Was TEMI’s Memory Wiped?',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
@@ -729,17 +729,17 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
         title: 'Dr. Mira Sen — Secret Note #PZ-03',
         type: 'RECORD',
         content:
-          'NOTE PZ-03 (02:14):\n"TEMI knows the answers to all 100 stations in this building. To keep Project Zero 100% fair with zero hints, clear TEMI’s answer memory before opening Engineering Wing. Let ECHO watch without interfering."',
+          'NOTE PZ-03 (02:14):\n"TEMI knows the answers to all 100 stations in this building. To keep Project Zero 100% fair with zero hints, clear TEMI’s answer memory before opening Engineering Wing. Let ECHO watch without helping."',
       },
     ],
     interactiveConfig: {
       mode: 'CHOICE',
       question: 'Why was TEMI’s memory cleared on purpose at 02:14?',
       options: [
-        { id: 'VIRUS', label: 'A hostile external cyberattack corrupted the Archives' },
-        { id: 'FAIRNESS', label: 'To preserve zero-hint fairness so candidates solve the facility independently' },
-        { id: 'POWER', label: 'A sudden voltage surge fried TEMI’s storage drives' },
-        { id: 'ACCIDENT', label: 'An intern accidentally formatted the wrong backup disk' },
+        { id: 'VIRUS', label: 'A computer virus broke the Archives' },
+        { id: 'FAIRNESS', label: 'To keep the test 100% fair with zero hints so players solve every station on their own' },
+        { id: 'POWER', label: 'A sudden power surge fried TEMI’s storage drives' },
+        { id: 'ACCIDENT', label: 'An intern accidentally deleted the wrong backup disk' },
       ],
     },
     accessibilityConfig: {
@@ -750,9 +750,9 @@ export const CHAPTER_3_CHALLENGES: ServerChallengeDef[] = [
     validationRule: { type: 'EXACT_STRING', expected: 'FAIRNESS' },
     evidenceReward: {
       itemKey: 'ev_directive_pz03',
-      title: 'Classified Directive #PZ-03',
+      title: 'Secret Note #PZ-03',
       category: 'RECORD',
-      content: 'Confirms Dr. Mira Sen intentionally partitioned TEMI’s cache to guarantee an unassisted test.',
+      content: 'Shows Dr. Mira Sen cleared TEMI’s answer memory on purpose so every student gets a fair, zero-hint test.',
     },
   },
 ];

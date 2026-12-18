@@ -557,7 +557,7 @@ export function ProctorGuard({ onOpenAdminLogin }: ProctorGuardProps) {
 
             <div className="rounded-xl bg-[#020408] border border-[#FF2A5F]/35 p-4 text-left space-y-2 text-xs sm:text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[#B8C4D4]">OPERATOR</span>
+                <span className="font-mono text-[#B8C4D4]">PLAYER</span>
                 <span className="font-mono font-bold text-white">
                   {bootstrap.student.fullName} ({bootstrap.student.competitionId})
                 </span>

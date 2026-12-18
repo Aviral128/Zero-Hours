@@ -127,10 +127,10 @@ export function MockOperatorXRayModal({
         setFetchedAtMs(Date.now());
       } else {
         const err = await res.json().catch(() => ({}));
-        notify('ERROR', err.error || 'Could not load Mock Operator X-Ray dossier.');
+        notify('ERROR', err.error || 'Could not load Mock Player X-Ray dossier.');
       }
     } catch {
-      notify('ERROR', 'Network error while scanning mock operator.');
+      notify('ERROR', 'Network error while scanning mock player.');
     } finally {
       setLoading(false);
     }
@@ -284,7 +284,7 @@ export function MockOperatorXRayModal({
       className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Mock Operator X-Ray Inspector"
+      aria-label="Mock Player X-Ray Inspector"
     >
       <div className="relative w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl border border-[#FFB800]/45 modal-pop-in flex flex-col overflow-hidden shadow-[0_0_22px_rgba(0,240,255,0.22)]">
         <div
@@ -300,10 +300,10 @@ export function MockOperatorXRayModal({
             </div>
             <div className="min-w-0">
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#FFB800]">
-                MOCK OPERATOR X-RAY // ISOLATED PRACTICE OVERRIDE
+                MOCK PLAYER X-RAY // ISOLATED PRACTICE OVERRIDE
               </div>
               <h2 className="font-display text-xl font-bold text-[#F5F8FC] truncate">
-                {dossier ? `${dossier.student.fullName} · ${dossier.student.mockId}` : 'Scanning mock operator...'}
+                {dossier ? `${dossier.student.fullName} · ${dossier.student.mockId}` : 'Scanning mock player...'}
               </h2>
             </div>
           </div>

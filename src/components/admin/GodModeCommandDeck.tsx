@@ -199,7 +199,7 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
       return {
         tag: 'UPLINK',
         color: 'text-[#35D9FF]',
-        summary: `${String(p.competitionId || p.studentId || 'Operator')} connected to facility`,
+        summary: `${String(p.competitionId || p.studentId || 'Player')} connected to facility`,
       };
     case 'student:progress':
       return {
@@ -229,7 +229,7 @@ function summarizeWiretap(item: WiretapItem): { tag: string; color: string; summ
       return {
         tag: p.locked ? 'LOCKED' : 'PROCTOR',
         color: p.locked ? 'text-[#FF2A5F]' : 'text-[#FFB800]',
-        summary: `${String(p.competitionId || p.fullName || 'Operator')} · ${
+        summary: `${String(p.competitionId || p.fullName || 'Player')} · ${
           p.locked ? 'WORKSTATION LOCKED' : `Warning ${String(p.warningsCount ?? 1)}/${PROCTOR_MAX_WARNINGS}`
         } (${String(p.summary || p.reasonLabel || p.reason || 'Focus violation')})`,
       };
@@ -308,10 +308,10 @@ export function OperatorXRayModal({
         setFetchedAtMs(Date.now());
       } else {
         const err = await res.json().catch(() => ({}));
-        notify('ERROR', err.error || 'Could not load operator X-Ray dossier.');
+        notify('ERROR', err.error || 'Could not load player X-Ray dossier.');
       }
     } catch {
-      notify('ERROR', 'Network error while inspecting operator.');
+      notify('ERROR', 'Network error while inspecting player.');
     } finally {
       setLoading(false);
     }
@@ -366,7 +366,7 @@ export function OperatorXRayModal({
       await loadDossier();
       onMutated();
     } catch {
-      notify('ERROR', 'Network error while applying operator boost.');
+      notify('ERROR', 'Network error while applying player boost.');
     } finally {
       setBusyAction(null);
     }
@@ -492,7 +492,7 @@ export function OperatorXRayModal({
       className="fixed inset-0 z-50 bg-[#020408]/88 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Operator X-Ray Inspector"
+      aria-label="Player X-Ray Inspector"
     >
       <div className="relative w-full max-w-5xl max-h-[92vh] chrono-glass rounded-2xl border border-[#00F0FF]/35 modal-pop-in flex flex-col overflow-hidden shadow-[0_0_22px_rgba(0,240,255,0.22)]">
         <div
@@ -508,10 +508,10 @@ export function OperatorXRayModal({
             </div>
             <div className="min-w-0">
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#35D9FF]">
-                OPERATOR X-RAY // LIVE ROOT OVERRIDE
+                PLAYER X-RAY // LIVE ROOT OVERRIDE
               </div>
               <h2 className="font-display text-xl font-bold text-[#F5F8FC] truncate">
-                {dossier ? `${dossier.student.fullName} · ${dossier.student.competitionId}` : 'Scanning operator...'}
+                {dossier ? `${dossier.student.fullName} · ${dossier.student.competitionId}` : 'Scanning player...'}
               </h2>
             </div>
           </div>
@@ -540,7 +540,7 @@ export function OperatorXRayModal({
         <div className="p-6 overflow-y-auto space-y-6">
           {loading && !dossier ? (
             <div className="py-16 text-center font-mono text-sm text-[#B8C4D4]">
-              Pulling operator telemetry from PostgreSQL...
+              Pulling player telemetry from PostgreSQL...
             </div>
           ) : dossier ? (
             <>
@@ -2102,7 +2102,7 @@ export function GodModeCommandDeck({
               {[
                 { sev: 'INFO' as const, label: 'Auto-Save Notice', msg: 'Reminder: All solved consoles auto-save in real time. Do not refresh your browser.' },
                 { sev: 'ALERT' as const, label: '10 Min Warning', msg: 'PRIORITY ALERT: 10 minutes remaining in this session. Finalize your current sector!' },
-                { sev: 'OVERRIDE' as const, label: 'Sector 05 Push', msg: 'SYSTEM OVERRIDE: Central Chronosphere Core unlocked for eligible operators. Proceed to Q100.' },
+                { sev: 'OVERRIDE' as const, label: 'Sector 05 Push', msg: 'SYSTEM OVERRIDE: Central Chronosphere Core unlocked for eligible players. Proceed to Q100.' },
                 { sev: 'ECHO_GLITCH' as const, label: 'ECHO Intrusion', msg: 'ECHO SIGNAL DETECTED: Facility firewalls destabilizing. Maintain focus on your console!' },
               ].map((p) => (
                 <button
@@ -2148,13 +2148,13 @@ export function GodModeCommandDeck({
           </form>
         </section>
 
-        {/* Operator X-Ray Quick Target Launcher (SUPER_ADMIN only) */}
+        {/* Player X-Ray Quick Target Launcher (SUPER_ADMIN only) */}
         {isSuperAdmin && (
           <section className="xl:col-span-5 chrono-glass rounded-2xl border border-white/[0.1] p-5 space-y-3.5">
             <div>
               <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#35D9FF] flex items-center gap-1.5">
                 <Crosshair className="w-3.5 h-3.5" />
-                <span>OPERATOR X-RAY TARGETING</span>
+                <span>PLAYER X-RAY TARGETING</span>
               </div>
               <p className="text-xs text-[#B8C4D4] mt-0.5">
                 Inspect any student&apos;s 100-station matrix, teleport sectors, force-solve, or disconnect live.
@@ -2173,7 +2173,7 @@ export function GodModeCommandDeck({
 
             <div className="divide-y divide-white/[0.06] max-h-48 overflow-y-auto">
               {xrayMatches.length === 0 ? (
-                <div className="py-6 text-center text-xs font-mono text-[#B8C4D4]">No matching operators.</div>
+                <div className="py-6 text-center text-xs font-mono text-[#B8C4D4]">No matching players.</div>
               ) : (
                 xrayMatches.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between gap-2">
@@ -2458,7 +2458,7 @@ export function GodModeCommandDeck({
         {/* 5-Sector Live Heat Map */}
         <section className="chrono-glass rounded-2xl border border-white/[0.1] p-5 space-y-3.5">
           <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#00FF9D]">
-            5-SECTOR OPERATOR HEAT MAP
+            5-SECTOR PLAYER HEAT MAP
           </div>
           <div className="space-y-3">
             {(telemetry?.sectorHeat || []).map((sec) => {
@@ -2470,7 +2470,7 @@ export function GodModeCommandDeck({
                       <strong className="text-[#35D9FF]">S0{sec.chapter}</strong> · {sec.name}
                     </span>
                     <span className="text-[#B8C4D4] shrink-0 tabular-nums">
-                      {sec.operators} ops · avg {sec.avgSolved}/100
+                      {sec.operators} players · avg {sec.avgSolved}/100
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">

@@ -13,8 +13,8 @@ export interface ServerChallengeDef extends PublicChallenge {
 
 export const PYTHON_SYNTAX_REFERENCE = {
   id: 'python-ref',
-  title: 'Facility Python 3 Console',
+  title: 'Python 3 Quick Help',
   type: 'SYNTAX_REF' as const,
   content:
-    'Python 3.x runtime active. Read every line carefully, check syntax and loop bounds, and verify the exact result before submitting.',
+    'Python 3 console is active. Read each line step by step, check your math and symbols carefully, and double-check your final answer before submitting.',
 };

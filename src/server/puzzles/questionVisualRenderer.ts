@@ -1839,7 +1839,7 @@ function renderPythonIdeVisual(
       .fillColor('#64748B')
       .font('Courier')
       .fontSize(8)
-      .text('$ python3 station_script.py  ->  [ AWAITING OPERATOR SUBMISSION ]', ideX + 10, termY + 18, {
+      .text('$ python3 station_script.py  ->  [ AWAITING PLAYER SUBMISSION ]', ideX + 10, termY + 18, {
         width: ideW - 20,
         lineBreak: false,
       });
@@ -2021,7 +2021,7 @@ function renderTextInputTerminalVisual(
   accentHex: string
 ) {
   const cfg = (q.interactiveConfig ?? {}) as Record<string, unknown>;
-  const label = sanitizePdfText(cfg.inputLabel ?? cfg.prompt ?? 'Operator Input Terminal');
+  const label = sanitizePdfText(cfg.inputLabel ?? cfg.prompt ?? 'Player Input Terminal');
   const placeholder = sanitizePdfText(cfg.placeholder ?? 'Enter verified value...');
   const answer = buildRichTextAnswer(q);
 

@@ -299,7 +299,7 @@ studentRouter.post('/login', async (req, res) => {
     const modeSnap = await getActiveGameModeStrict();
     if (modeSnap.mode !== 'REAL') {
       return res.status(403).json({
-        error: `System is currently in Mock Practice Mode (${MOCK_TOTAL_CHALLENGES} Stations). Please sign in using your Mock Operator ID.`,
+        error: `System is currently in Mock Practice Mode (${MOCK_TOTAL_CHALLENGES} Stations). Please sign in using your Mock Player ID.`,
         activeMode: modeSnap.mode,
       });
     }
@@ -332,7 +332,7 @@ studentRouter.post('/login', async (req, res) => {
 
     const student = found[0];
     if (!student.isActive) {
-      return res.status(403).json({ error: 'Operator account is deactivated. Contact your batch administrator.' });
+      return res.status(403).json({ error: 'Player account is deactivated. Contact your batch administrator.' });
     }
 
     if (!(await verifyAccessCodeAsync(accessCode, student.accessCodeHash))) {
@@ -350,7 +350,7 @@ studentRouter.post('/login', async (req, res) => {
     clearStudentLoginFailures(competitionId);
 
     if (!student.batchId) {
-      return res.status(403).json({ error: 'Operator is not assigned to an active batch.' });
+      return res.status(403).json({ error: 'Player is not assigned to an active batch.' });
     }
 
     const batchRows = await withDbRetry(() =>
@@ -527,7 +527,7 @@ studentRouter.post('/login', async (req, res) => {
       return res.status(503).json({ error: 'Competition server is waking up. Please retry in a moment.', retryable: true });
     }
     console.error('Student login error:', err);
-    return res.status(500).json({ error: 'Unable to authenticate operator at this time.' });
+    return res.status(500).json({ error: 'Unable to authenticate player at this time.' });
   }
 });
 
@@ -619,7 +619,7 @@ studentRouter.get('/session', async (req: StudentAuthRequest, res) => {
       return res.status(503).json({ error: 'Competition server reconnecting...', retryable: true });
     }
     console.error('Session bootstrap error:', err);
-    return res.status(500).json({ error: 'Failed to retrieve operator session.' });
+    return res.status(500).json({ error: 'Failed to retrieve player session.' });
   }
 });
 

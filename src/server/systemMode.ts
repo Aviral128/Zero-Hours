@@ -228,11 +228,11 @@ export async function ensureMockSeeded(): Promise<void> {
             if (!batch) return;
 
             const starterAccounts = [
-              { mockId: 'MOCK-101', fullName: 'Mock Operator 01', className: '9', section: 'MOCK' },
-              { mockId: 'MOCK-102', fullName: 'Mock Operator 02', className: '10', section: 'MOCK' },
-              { mockId: 'MOCK-103', fullName: 'Mock Operator 03', className: '10', section: 'MOCK' },
-              { mockId: 'MOCK-104', fullName: 'Mock Operator 04', className: '11', section: 'MOCK' },
-              { mockId: 'MOCK-105', fullName: 'Mock Operator 05', className: '11', section: 'MOCK' },
+              { mockId: 'MOCK-101', fullName: 'Mock Player 01', className: '9', section: 'MOCK' },
+              { mockId: 'MOCK-102', fullName: 'Mock Player 02', className: '10', section: 'MOCK' },
+              { mockId: 'MOCK-103', fullName: 'Mock Player 03', className: '10', section: 'MOCK' },
+              { mockId: 'MOCK-104', fullName: 'Mock Player 04', className: '11', section: 'MOCK' },
+              { mockId: 'MOCK-105', fullName: 'Mock Player 05', className: '11', section: 'MOCK' },
             ];
 
             await db

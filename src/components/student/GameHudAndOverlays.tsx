@@ -540,7 +540,7 @@ export function GameWorkspace() {
                     : 'bg-gradient-to-r from-transparent via-[#00F0FF]/85 to-transparent'
             }`}
           />
-          <div className="text-center" title="Your personal mission stopwatch (tracked separately for each operator)">
+          <div className="text-center" title="Your personal mission stopwatch (tracked separately for each player)">
             <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#35D9FF] flex items-center justify-center gap-1 whitespace-nowrap">
               <Timer className="w-3 h-3" /> MY STOPWATCH
             </div>
@@ -1580,7 +1580,7 @@ export function EvidenceJournalDrawer() {
         <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between bg-[#020408]/90">
           <div>
             <div className="font-mono text-xs font-bold tracking-[0.2em] text-[#35D9FF]">
-              Operator Archive · {items.length} Evidence · {unlockedShardsCount}/{storyShards.length} Story Logs
+              Player Archive · {items.length} Evidence · {unlockedShardsCount}/{storyShards.length} Story Logs
             </div>
             <h2 className="font-display text-2xl font-bold text-[#F5F8FC] mt-0.5">
               {journalTab === 'STORY' ? 'Story Memory Logs' : 'Evidence Journal'}
@@ -1919,7 +1919,7 @@ const INTERACTIVE_CONTROLS = [
     keys: ['Click'],
     matchKeys: [],
     label: 'Click / Hold to Steer',
-    detail: 'Click any floor tile or hold the mouse button down to guide your operator, swipe keycards, or move your shield drone.',
+    detail: 'Click any floor tile or hold the mouse button down to guide your player, swipe keycards, or move your shield drone.',
   },
   {
     id: 'sprint',
@@ -2685,7 +2685,7 @@ function CompetitionRulesModal({ onClose }: { onClose: () => void }) {
                     className="group btn-sheen-container px-5 py-2.5 rounded-xl chrono-btn-primary font-display text-xs sm:text-sm font-bold tracking-wider uppercase inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <KeyRound className="w-4 h-4" />
-                    <span>Operator Login</span>
+                    <span>Player Login</span>
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </button>
                 ) : (
@@ -2947,7 +2947,7 @@ export function UtilityModals() {
                           const name = useGameStore.getState().bootstrap?.student.fullName;
                           soundEngine.speakDialogue(
                             personalizeDialogue(
-                              'Hello Operator! I am Temi, ready to guide you through the lab.',
+                              'Hello Player! I am Temi, ready to guide you through the lab.',
                               name,
                             ),
                             'TEMI',
@@ -2964,7 +2964,7 @@ export function UtilityModals() {
                           const name = useGameStore.getState().bootstrap?.student.fullName;
                           soundEngine.speakDialogue(
                             personalizeDialogue(
-                              'Welcome back, Operator. Let us see if you can unlock the truth.',
+                              'Welcome back, Player. Let us see if you can unlock the truth.',
                               name,
                             ),
                             'ECHO',

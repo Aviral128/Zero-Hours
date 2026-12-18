@@ -18,18 +18,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 1,
     category: 'HIDDEN_OBJECT',
-    title: 'Docking Passcard Inspection',
+    title: 'Passcard Check',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'Welcome to the refreshed Mock Arena! Inspect all four docking trays below and collect the ONLY valid operator passcard that satisfies all four security checks.',
+      'Welcome to the Practice Arena! Check all four trays below and pick up the ONLY player passcard that passes all four rules.',
     evidenceAssets: [
       {
         id: 'ev-m01-rules',
-        title: 'Docking Passcard Rules',
+        title: 'Passcard Rules',
         type: 'DIRECTORY',
         content:
-          'A valid Mock passcard satisfies ALL FOUR conditions:\n1. Its serial number is divisible by 4.\n2. Its clearance timestamp is AFTER 09:15.\n3. Its upper tray holds a Sapphire lens.\n4. Its tag color is COBALT.',
+          'A valid Practice passcard passes ALL FOUR rules:\n1. Its number divides evenly by 4.\n2. Its time is AFTER 09:15.\n3. Its upper tray holds a Sapphire lens.\n4. Its color is COBALT.',
       },
     ],
     interactiveConfig: {
@@ -87,23 +87,23 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 2,
     category: 'LOCK_AND_KEY',
-    title: 'Bulkhead Emblem Receptor',
+    title: 'Door Shape Lock',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'Unseal the Orientation Bay receptor by inserting the ONLY geometric emblem that matches every specification below.',
+      'Unlock the Orientation Bay door by choosing the ONLY shape token that passes all three rules below.',
     evidenceAssets: [
       {
         id: 'ev-m02-rules',
-        title: 'Emblem Lock Specifications',
+        title: 'Shape Lock Rules',
         type: 'MANUAL',
         content:
-          '• Rule 1: The emblem must be a closed polygon with an ODD number of straight sides.\n• Rule 2: Its interior angles must sum to exactly 180°.\n• Rule 3: Curved rings, 4-sided squares, and star-pointed seals are rejected.',
+          '• Rule 1: The token must be a closed shape with an ODD number of straight sides.\n• Rule 2: Its inside angles must add up to 180°.\n• Rule 3: Round circles, 4-sided squares, and star tokens are rejected.',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_TOKEN',
-      prompt: 'Select & Insert Bulkhead Emblem Token',
+      prompt: 'Pick & Insert Door Shape Token',
       tokens: [
         { id: 'CIRCLE', label: 'Orbital Ring', shape: 'circle' },
         { id: 'TRIANGLE', label: 'Tri-Apex Seal', shape: 'triangle' },
@@ -125,18 +125,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 3,
     category: 'WIRING',
-    title: 'Auxiliary Power Matrix',
+    title: 'Backup Power Wiring',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Use the four wiring rules below to route each auxiliary line (L1–L4) into its exact matching port (P1–P4).',
+      'Use the four clues below to plug each wire (L1–L4) into its matching port (P1–P4).',
     evidenceAssets: [
       {
         id: 'ev-m03-wire',
-        title: 'Auxiliary Wiring Notes',
+        title: 'Power Wiring Clues',
         type: 'DIAGRAM',
         content:
-          '• Line L3 connects directly to Port P1.\n• Line L1 connects to the port whose number is 3× Line L3’s port number.\n• Line L4 does NOT connect to Port P2.\n• Line L2 takes the final remaining port.',
+          '• Line L3 plugs straight into Port P1.\n• Line L1 plugs into the port number that is 3× Line L3’s port number.\n• Line L4 does NOT plug into Port P2.\n• Line L2 takes the leftover port.',
       },
     ],
     interactiveConfig: {
@@ -167,11 +167,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 4,
     category: 'MATHEMATICS',
-    title: 'Pulse Frequency Escalation',
+    title: 'Growing Signal Pattern',
     difficulty: 'MEDIUM',
     estimatedSeconds: 40,
     instructions:
-      'Check how much the jump between consecutive readings increases at each step, then enter the 6th reading in the log.',
+      'Notice how the jump between numbers grows at each step, then enter the 6th number in the pattern.',
     evidenceAssets: [
       {
         id: 'ev-m04-seq',
@@ -199,18 +199,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 01 · Orientation Bay',
     orderIndex: 5,
     category: 'PYTHON_DEBUG',
-    title: 'Python Threshold Branch Trace',
+    title: 'Python If/Else Trace',
     difficulty: 'EASY',
     estimatedSeconds: 40,
     instructions:
-      'Trace the Python `if / else` snippet below and enter the exact integer printed. Resolving this station unlocks Bulkhead 01 and logs Mock Fragment I in your Evidence Journal!',
+      'Follow the Python `if / else` code below and enter the whole number it prints. Solving this opens Door 01 and saves Mock Fragment I in your Evidence Journal!',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Enter the exact integer printed by this Python code.',
+      objective: 'Enter the exact whole number printed by this Python code.',
       initialCode: 'power = 15\nif power >= 15:\n    power = power - 4\nelse:\n    power = power + 6\nprint(power * 3)',
-      inputLabel: 'Printed Output',
-      placeholder: 'Enter integer output',
+      inputLabel: 'Printed Answer',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,
@@ -236,15 +236,15 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 6,
     category: 'PHYSICS',
-    title: 'Gravitational Potential Lift Check',
+    title: 'Crane Lifting Energy',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Compute the exact gravitational potential energy gained when the Diagnostics crane raises a 6 kg core module by 7 meters.',
+      'Find the potential energy gained when the crane lifts a 6 kg box up by 7 meters.',
     evidenceAssets: [
       {
         id: 'ev-m06-formula',
-        title: 'Mechanics Reference',
+        title: 'Potential Energy Formula',
         type: 'FORMULA',
         content: 'Potential Energy PE = m × g × h, where m is mass (kg), g = 10 m/s², and h is height (m).',
       },
@@ -272,11 +272,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 7,
     category: 'TECHNICAL_DIAGNOSIS',
-    title: 'Sensor Unit Drift Audit',
+    title: 'Sensor Unit Check',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Convert the units carefully! Compare all four live Diagnostics readings against the safe limits below and isolate the ONLY module operating outside tolerance.',
+      'Convert the units carefully! Compare all four live readings against the safe limits below and pick the ONLY part outside its safe limit.',
     evidenceAssets: [
       {
         id: 'ev-m07-limits',
@@ -314,23 +314,23 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 8,
     category: 'LOGIC',
-    title: 'Diagnostics Relay Interlock',
+    title: 'Switch Rule Puzzle',
     difficulty: 'MEDIUM',
     estimatedSeconds: 55,
     instructions:
-      'Set Switches S1, S2, S3, and S4 ON or OFF so that all four relay safety rules below are satisfied simultaneously.',
+      'Flip Switches S1, S2, S3, and S4 ON or OFF so that all four rules below are true at the same time.',
     evidenceAssets: [
       {
         id: 'ev-m08-logic',
-        title: 'Relay Interlock Rules',
+        title: 'Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly TWO switches must be ON.\n2. Switch S3 MUST be ON.\n3. Switch S2 and Switch S4 must have the SAME state (both ON or both OFF).\n4. If Switch S2 is OFF, then Switch S1 MUST be ON.',
+          '1. Exactly TWO switches must be ON.\n2. Switch S3 MUST be ON.\n3. Switch S2 and Switch S4 must match (both ON or both OFF).\n4. If Switch S2 is OFF, then Switch S1 MUST be ON.',
       },
     ],
     interactiveConfig: {
       mode: 'TOGGLE_SWITCHES',
-      ruleDescription: 'Find the unique ON/OFF combination for S1–S4 that satisfies all four rules.',
+      ruleDescription: 'Find the only ON/OFF setup for S1–S4 that follows all four rules.',
       switches: [
         { id: 'S1', label: 'Switch S1' },
         { id: 'S2', label: 'Switch S2' },
@@ -355,11 +355,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 9,
     category: 'MEMORY',
-    title: 'Optical Pulse Sequence Recall',
+    title: '6-Symbol Memory Flash',
     difficulty: 'MEDIUM',
     estimatedSeconds: 40,
     instructions:
-      'Watch the 6-symbol Diagnostics flash carefully for 5 seconds, then click the symbols in the exact same order.',
+      'Watch the 6-symbol flash for 5 seconds, then click the shapes in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
       displayDurationSec: 5.0,
@@ -389,11 +389,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 02 · Diagnostics Wing',
     orderIndex: 10,
     category: 'PYTHON_DEBUG',
-    title: 'Python Accumulator Operator Fix',
+    title: 'Fix the Python Loop Math',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'The Python `for` loop below multiplies `total` by `k` (keeping it stuck at 0) instead of adding! Fix the operator so `total` sums `2 + 3 + 4 + 5 + 6` and prints `20`. Resolving this unlocks Bulkhead 02 and logs Mock Fragment II!',
+      'This Python `for` loop multiplies `total` by `k` (keeping it stuck at 0) instead of adding! Fix the math symbol so `total` adds `2 + 3 + 4 + 5 + 6` and prints `20`. Solving this opens Door 02 and saves Mock Fragment II!',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
@@ -429,11 +429,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 11,
     category: 'MAZE',
-    title: 'Quantum Conduit 6×6 Maze',
+    title: 'Quantum Duct 6×6 Maze',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Navigate the relay probe from Start (S) to Goal (G) through the 6×6 shielded quantum duct without crossing any solid wall (#).',
+      'Guide the probe from Start (S) to Goal (G) through the 6×6 maze without touching any wall (#).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
@@ -456,11 +456,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 12,
     category: 'DETECTIVE',
-    title: 'Vault Shift Checkout Audit',
+    title: 'Badge Time Check',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Every engineer must return their Quantum Vault badge within 18 minutes of checkout. Compute each engineer’s elapsed time and identify the ONLY badge that broke the 18-minute cap.',
+      'Every worker must return their Quantum Vault badge within 18 minutes of taking it out. Find each person’s total time and pick the ONLY badge kept longer than 18 minutes.',
     evidenceAssets: [
       {
         id: 'ev-m12-log',
@@ -494,11 +494,11 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 13,
     category: 'RHYTHM',
-    title: 'Harmonic Carrier Pulse Sync',
+    title: '8-Beat Rhythm Match',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Synchronize the vault transmitter! Watch the 8-beat light sequence, then press D, F, J, and K in rhythm to lock the carrier wave.',
+      'Sync the transmitter! Watch the 8-beat light pattern, then tap D, F, J, and K in time with the beat.',
     evidenceAssets: [],
     interactiveConfig: {
       bpm: 96,
@@ -523,17 +523,17 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 14,
     category: 'MATHEMATICS',
-    title: 'Relay Doubling + Offset Series',
+    title: 'Double + 1 Pattern',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Each relay stage doubles the previous reading and adds 1 (`2n + 1`). Fill in BOTH missing readings in the amplifier series.',
+      'Each step doubles the number before it and adds 1 (`2n + 1`). Fill in BOTH missing numbers in the pattern.',
     evidenceAssets: [
       {
         id: 'ev-m14-seq',
-        title: 'Relay Amplifier Readout',
+        title: 'Amplifier Number Log',
         type: 'LOG',
-        content: 'Stage 1: 3  |  Stage 2: 7  |  Stage 3: 15  |  Stage 4: ?  |  Stage 5: 63  |  Stage 6: ?',
+        content: 'Step 1: 3  |  Step 2: 7  |  Step 3: 15  |  Step 4: ?  |  Step 5: 63  |  Step 6: ?',
       },
     ],
     interactiveConfig: {
@@ -556,18 +556,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 03 · Quantum Relay Vault',
     orderIndex: 15,
     category: 'PYTHON_DEBUG',
-    title: 'Python List Index & Difference Trace',
+    title: 'Python List Index Trace',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Remember that Python lists are 0-indexed! Evaluate the two lines below and enter the exact integer printed. Resolving this unlocks Bulkhead 03 and records Mock Fragment III!',
+      'Remember that Python list counting starts at 0! Follow the two lines below and enter the whole number printed. Solving this opens Door 03 and saves Mock Fragment III!',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Enter the exact integer printed by `vals[2] - vals[0] + len(vals)`.',
+      objective: 'Enter the exact whole number printed by `vals[2] - vals[0] + len(vals)`.',
       initialCode: 'vals = [4, 9, 14, 19, 24]\nprint(vals[2] - vals[0] + len(vals))',
-      inputLabel: 'Printed Output',
-      placeholder: 'Enter integer output',
+      inputLabel: 'Printed Answer',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,
@@ -593,18 +593,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 16,
     category: 'WIRING',
-    title: 'Core Conduit Phase Sync',
+    title: 'Core Wire Match',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Deduce the exact Simulation Core routing map from the four clues below and wire Lines Q1–Q4 into Terminals T1–T4.',
+      'Use the four clues below to plug Lines Q1–Q4 into the right Terminals (T1–T4).',
     evidenceAssets: [
       {
         id: 'ev-m16-wire',
-        title: 'Core Conduit Routing Spec',
+        title: 'Core Wire Clues',
         type: 'DIAGRAM',
         content:
-          '• Line Q2 connects directly to Terminal T1.\n• Line Q4 connects to an ODD-numbered terminal higher than T1.\n• Line Q1 connects to the highest-numbered terminal.\n• Line Q3 takes the remaining terminal.',
+          '• Line Q2 plugs straight into Terminal T1.\n• Line Q4 plugs into an ODD-numbered terminal higher than T1.\n• Line Q1 plugs into the highest-numbered terminal.\n• Line Q3 takes the leftover terminal.',
       },
     ],
     interactiveConfig: {
@@ -635,17 +635,17 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 17,
     category: 'PHYSICS',
-    title: 'Core Resistor Thermal Energy',
+    title: 'Core Resistor Heat Energy',
     difficulty: 'HARD',
     estimatedSeconds: 50,
     instructions:
-      'Calculate the total thermal energy dissipated in the Simulation Core resistor during a 4-second charge pulse.',
+      'Find the total heat energy produced by the Core resistor during a 4-second charge.',
     evidenceAssets: [
       {
         id: 'ev-m17-formula',
-        title: 'Joule Heating Formula',
+        title: 'Heat Energy Formula',
         type: 'FORMULA',
-        content: 'Power P = I² × R (Watts), and Thermal Energy E = P × t = I² × R × t (Joules).',
+        content: 'Power P = I² × R (Watts), and Heat Energy E = P × t = I² × R × t (Joules).',
       },
     ],
     interactiveConfig: {
@@ -671,18 +671,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 18,
     category: 'LOGIC',
-    title: 'Five-Step Core Ignition Sequence',
+    title: '5-Step Core Startup Order',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'Place all five Simulation Core ignition steps in order from Step 1 to Step 5 so every safety constraint below holds.',
+      'Put all five startup steps in order from Step 1 to Step 5 so every rule below is followed.',
     evidenceAssets: [
       {
         id: 'ev-m18-order',
-        title: 'Core Ignition Rules',
+        title: 'Startup Order Rules',
         type: 'MANUAL',
         content:
-          '• VERIFY must run first (Step 1).\n• LAUNCH must run last (Step 5).\n• SYNC must run immediately AFTER PRIME.\n• LOCK must run immediately AFTER SYNC.',
+          '• VERIFY must run first (Step 1).\n• LAUNCH must run last (Step 5).\n• SYNC must run right AFTER PRIME.\n• LOCK must run right AFTER SYNC.',
       },
     ],
     interactiveConfig: {
@@ -710,18 +710,18 @@ export const MOCK_SERVER_CHALLENGES: readonly ServerChallengeDef[] = [
     obstacleTitle: 'Chamber 04 · Simulation Core',
     orderIndex: 19,
     category: 'PYTHON_DEBUG',
-    title: 'Python Threshold Filter Sum',
+    title: 'Python Filtered Sum Loop',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Trace the Python loop below — it adds ONLY the values strictly greater than 5 (`x > 5`) — and enter the exact integer printed.',
+      'Follow the Python loop below — it adds ONLY the numbers bigger than 5 (`x > 5`) — and enter the whole number printed.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Enter the exact integer printed by the Python loop.',
+      objective: 'Enter the exact whole number printed by this Python loop.',
       initialCode: 'total = 0\nfor x in [3, 8, 5, 10, 6]:\n    if x > 5:\n        total = total + x\nprint(total)',
-      inputLabel: 'Printed Output',
-      placeholder: 'Enter integer output',
+      inputLabel: 'Printed Answer',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,

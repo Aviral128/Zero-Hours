@@ -458,14 +458,14 @@ export function MockArenaPanel({
       });
       const json = await res.json();
       if (!res.ok) {
-        setEditStudentError(json.error || 'Failed to save mock operator.');
+        setEditStudentError(json.error || 'Failed to save mock player.');
         return;
       }
       notify('SUCCESS', `Saved changes for ${json.student.mockId}.`);
       setEditingStudent(null);
       await loadMockOverview(true);
     } catch {
-      setEditStudentError('Network error saving mock operator.');
+      setEditStudentError('Network error saving mock player.');
     } finally {
       setEditStudentBusy(false);
     }
@@ -560,7 +560,7 @@ export function MockArenaPanel({
       if (!res.ok) {
         notify('ERROR', json.error || 'Bulk generation failed.');
       } else {
-        notify('SUCCESS', `Generated ${json.createdCount} new Mock Operator accounts & access codes.`);
+        notify('SUCCESS', `Generated ${json.createdCount} new Mock Player accounts & access codes.`);
         await loadMockOverview(true);
       }
     } catch {
@@ -583,7 +583,7 @@ export function MockArenaPanel({
         notify('ERROR', json.error || 'CSV import failed.');
         return;
       }
-      notify('SUCCESS', `Imported ${json.imported} mock operators (${json.skipped} skipped).`);
+      notify('SUCCESS', `Imported ${json.imported} mock players (${json.skipped} skipped).`);
       setCsvText('');
       setShowCsvImport(false);
       await loadMockOverview(true);
@@ -605,11 +605,11 @@ export function MockArenaPanel({
       if (!res.ok) {
         notify('ERROR', json.error || 'Action failed.');
       } else {
-        notify('SUCCESS', json.message || 'Mock operator updated.');
+        notify('SUCCESS', json.message || 'Mock player updated.');
         await loadMockOverview(true);
       }
     } catch {
-      notify('ERROR', 'Network error while updating mock operator.');
+      notify('ERROR', 'Network error while updating mock player.');
     } finally {
       setBusyStudentId(null);
     }
@@ -621,13 +621,13 @@ export function MockArenaPanel({
       const res = await adminFetch(`/api/admin/mock/students/${studentId}`, { method: 'DELETE' });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        notify('ERROR', json.error || 'Could not delete mock operator.');
+        notify('ERROR', json.error || 'Could not delete mock player.');
       } else {
-        notify('INFO', `Deleted Mock Operator ${mockId}.`);
+        notify('INFO', `Deleted Mock Player ${mockId}.`);
         await loadMockOverview(true);
       }
     } catch {
-      notify('ERROR', 'Network error while deleting mock operator.');
+      notify('ERROR', 'Network error while deleting mock player.');
     } finally {
       setBusyStudentId(null);
     }
@@ -818,7 +818,7 @@ export function MockArenaPanel({
             </h2>
             <p className="text-xs sm:text-sm text-[#35D9FF] max-w-2xl">
               {isMockLive
-                ? 'Students see the amber-gold Mock Practice Arena and sign in with isolated Mock Operator IDs & Codes. Official competition tables and logins are completely sealed.'
+                ? 'Students see the amber-gold Mock Practice Arena and sign in with isolated Mock Player IDs & Codes. Official competition tables and logins are completely sealed.'
                 : `Students see the official 5-sector, 100-question Chronosphere competition. Switch to Mock Mode anytime to run isolated ${MOCK_TOTAL_CHALLENGES}-question practice trials.`}
             </p>
           </div>
@@ -943,7 +943,7 @@ export function MockArenaPanel({
                       type="button"
                       onClick={() => setXrayMockStudentId(s.id)}
                       className="ml-1 px-2 py-1 rounded bg-[#FFB800]/15 border border-[#FFB800]/50 text-[#FFB800] hover:bg-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold inline-flex items-center gap-1"
-                      title="Open Mock Operator X-Ray"
+                      title="Open Mock Player X-Ray"
                     >
                       <Crosshair className="w-3 h-3" /> X-Ray
                     </button>
@@ -968,7 +968,7 @@ export function MockArenaPanel({
         {[
           ['Mock Questions', MOCK_TOTAL_CHALLENGES, 'text-[#FFB800]'],
           ['Mock Batches', data?.summary.totalBatches ?? batches.length, 'text-white'],
-          ['Mock Operators', data?.summary.totalStudents ?? students.length, 'text-[#35D9FF]'],
+          ['Mock Players', data?.summary.totalStudents ?? students.length, 'text-[#35D9FF]'],
           ['Online in Mock', data?.summary.onlineStudents ?? 0, 'text-[#00FF9D]'],
           ['Completed Mock Runs', data?.summary.completedStudents ?? 0, 'text-[#35D9FF]'],
         ].map(([label, val, cls]) => (
@@ -1300,13 +1300,13 @@ export function MockArenaPanel({
             </button>
           </div>
 
-          {/* Bulk Selection Action Bar for Mock Operators */}
+          {/* Bulk Selection Action Bar for Mock Players */}
           {selectedMockIds.length > 0 && (
             <div className="bg-[#020408] border border-[#FFB800]/55 rounded-xl px-4 py-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 text-xs">
                   <span className="font-mono font-bold text-[#FFB800]">
-                    {selectedMockIds.length} mock operator{selectedMockIds.length === 1 ? '' : 's'} selected
+                    {selectedMockIds.length} mock player{selectedMockIds.length === 1 ? '' : 's'} selected
                   </span>
                   {!allFilteredSelected && filteredStudents.length > 0 && (
                     <button
@@ -1550,11 +1550,11 @@ export function MockArenaPanel({
                       type="checkbox"
                       checked={allFilteredSelected}
                       onChange={toggleSelectAllFiltered}
-                      aria-label="Select all mock operators"
+                      aria-label="Select all mock players"
                       className="w-4 h-4 accent-[#FFB800] cursor-pointer"
                     />
                   </th>
-                  <th className="py-3 px-4">Mock Operator ID</th>
+                  <th className="py-3 px-4">Mock Player ID</th>
                   <th className="py-3 px-4">Name</th>
                   <th className="py-3 px-4">Batch</th>
                   <th className="py-3 px-4">Mock Access Code</th>
@@ -1568,7 +1568,7 @@ export function MockArenaPanel({
                 {filteredStudents.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-8 text-center text-[#B8C4D4]">
-                      No mock operators found. Generate accounts above to get started.
+                      No mock players found. Generate accounts above to get started.
                     </td>
                   </tr>
                 ) : (
@@ -1797,7 +1797,7 @@ export function MockArenaPanel({
                               <button
                                 type="button"
                                 onClick={() => setXrayMockStudentId(s.id)}
-                                title="Open Mock Operator X-Ray & Live Overrides"
+                                title="Open Mock Player X-Ray & Live Overrides"
                                 className="px-2 py-1 rounded bg-[#FFB800]/15 border border-[#FFB800]/55 hover:bg-[#FFB800] text-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
                               >
                                 <Crosshair className="w-3 h-3" /> X-Ray
@@ -1807,7 +1807,7 @@ export function MockArenaPanel({
                               type="button"
                               disabled={busyStudentId === s.id}
                               onClick={() => openEditStudentModal(s)}
-                              title="Edit mock operator profile & code"
+                              title="Edit mock player profile & code"
                               className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#FFB800] text-[#F5F8FC] hover:text-[#FFB800]"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -1843,7 +1843,7 @@ export function MockArenaPanel({
                               type="button"
                               disabled={busyStudentId === s.id}
                               onClick={() => void handleDeleteStudent(s.id, s.mockId)}
-                              title="Delete mock operator"
+                              title="Delete mock player"
                               className="p-1.5 rounded bg-[#020408] border border-[#212B3B] hover:border-[#FF2A5F] text-[#B8C4D4] hover:text-[#FF2A5F]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1949,7 +1949,7 @@ export function MockArenaPanel({
                     </div>
                     <div className="text-sm font-semibold text-white mt-1">{b.name}</div>
                     <div className="text-xs text-[#B8C4D4] mt-1 font-mono">
-                      {b.durationMinutes} min · {b.studentCount} operators · {b.onlineCount} online ·{' '}
+                      {b.durationMinutes} min · {b.studentCount} players · {b.onlineCount} online ·{' '}
                       {b.completedCount} completed
                     </div>
                   </div>
@@ -2068,7 +2068,7 @@ export function MockArenaPanel({
               <thead>
                 <tr className="border-b border-[#212B3B] bg-[#020408] font-mono text-[11px] text-[#B8C4D4]">
                   <th className="py-3 px-4">Rank</th>
-                  <th className="py-3 px-4">Mock Operator</th>
+                  <th className="py-3 px-4">Mock Player</th>
                   <th className="py-3 px-4">Batch</th>
                   <th className="py-3 px-4">Correct</th>
                   <th className="py-3 px-4">Resolved</th>
@@ -2081,7 +2081,7 @@ export function MockArenaPanel({
                 {leaderboard.length === 0 ? (
                   <tr>
                     <td colSpan={isSuperAdmin ? 8 : 7} className="py-8 text-center text-[#B8C4D4]">
-                      No mock runs recorded yet. Switch to Mock Mode and sign in with any Mock Operator ID.
+                      No mock runs recorded yet. Switch to Mock Mode and sign in with any Mock Player ID.
                     </td>
                   </tr>
                 ) : (
@@ -2137,7 +2137,7 @@ export function MockArenaPanel({
                           <button
                             type="button"
                             onClick={() => setXrayMockStudentId(row.id)}
-                            title="Open Mock Operator X-Ray & Live Overrides"
+                            title="Open Mock Player X-Ray & Live Overrides"
                             className="px-2.5 py-1 rounded bg-[#FFB800]/15 border border-[#FFB800]/55 hover:bg-[#FFB800] text-[#FFB800] hover:text-[#020408] font-mono text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
                           >
                             <Crosshair className="w-3 h-3" /> X-Ray
@@ -2226,7 +2226,7 @@ export function MockArenaPanel({
         </div>
       )}
 
-      {/* Edit Mock Operator Modal */}
+      {/* Edit Mock Player Modal */}
       {editingStudent && (
         <div
           className="fixed inset-0 z-50 bg-[#020408]/85 flex items-center justify-center p-4"
@@ -2238,7 +2238,7 @@ export function MockArenaPanel({
             className="w-full max-w-md bg-[#020408] border border-[#FFB800]/55 rounded-xl p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-white">Edit Mock Operator</h3>
+              <h3 className="font-display text-lg font-bold text-white">Edit Mock Player</h3>
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
@@ -2250,7 +2250,7 @@ export function MockArenaPanel({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs text-[#F5F8FC] mb-1">Mock Operator ID</label>
+                <label className="block text-xs text-[#F5F8FC] mb-1">Mock Player ID</label>
                 <input
                   required
                   value={editMockId}

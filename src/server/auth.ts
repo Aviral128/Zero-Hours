@@ -459,7 +459,7 @@ export async function resolveStudentSession(req: Request): Promise<StudentSessio
     return {
       ok: false,
       reason: 'REVOKED',
-      message: 'Operator session is no longer active.',
+      message: 'Player session is no longer active.',
     };
   }
 

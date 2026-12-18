@@ -9,18 +9,18 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Sealed Entrance',
     orderIndex: 1,
     category: 'HIDDEN_OBJECT',
-    title: 'Missing Operator Access Card',
+    title: 'Missing Player Access Card',
     difficulty: 'EASY',
     estimatedSeconds: 25,
     instructions:
-      'You and TEMI just woke up in the locked Engineering Wing after the 02:14 alarm. Read the card verification policy below, inspect the three workstations, and collect the ONLY valid Shift-Zero access card.',
+      'You and TEMI woke up in the locked Engineering Wing after the 02:14 alarm. Check all three desks below and collect the ONLY valid access card that passes every rule.',
     evidenceAssets: [
       {
         id: 'ev-q01-dir',
-        title: 'Shift-Zero Card Verification Policy',
+        title: 'Access Card Rules',
         type: 'DIRECTORY',
         content:
-          'To be valid for the main console, an operator card must satisfy ALL THREE checks:\n1. Its serial number must be an ODD number.\n2. It must have been issued AFTER 01:30.\n3. It must be stored at a desk holding an optical tool on its surface.',
+          'To work on the main console, the player card must pass ALL THREE checks:\n1. Its card number must be an ODD number.\n2. It must have been issued AFTER 01:30.\n3. The desk must also have an optical tool (like a lens or stylus) on it.',
       },
     ],
     interactiveConfig: {
@@ -29,43 +29,43 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
         {
           id: 'desk_a',
           label: 'Desk A',
-          subtitle: 'Bay North',
+          subtitle: 'North Corner',
           compartments: [
-            { id: 'desk_a_top', label: 'Surface Tray', item: 'Thermal grease syringe' },
-            { id: 'desk_a_tray', label: 'Under-Desk Drawer', item: 'Operator Card #E-15 (Issued 01:45)', collectId: 'CARD_DESK_A' },
+            { id: 'desk_a_top', label: 'Top Tray', item: 'Thermal grease tube' },
+            { id: 'desk_a_tray', label: 'Bottom Drawer', item: 'Player Card #E-15 (Issued 01:45)', collectId: 'CARD_DESK_A' },
           ],
         },
         {
           id: 'desk_b',
           label: 'Desk B',
-          subtitle: 'Bay Center',
+          subtitle: 'Center Spot',
           compartments: [
-            { id: 'desk_b_top', label: 'Monitor Dock', item: 'Damaged optical stylus' },
-            { id: 'desk_b_tray', label: 'Side Tray', item: 'Operator Card #E-09 (Issued 01:55)', collectId: 'CARD_DESK_B' },
+            { id: 'desk_b_top', label: 'Screen Stand', item: 'Damaged optical stylus' },
+            { id: 'desk_b_tray', label: 'Side Tray', item: 'Player Card #E-09 (Issued 01:55)', collectId: 'CARD_DESK_B' },
           ],
         },
         {
           id: 'desk_c',
           label: 'Desk C',
-          subtitle: 'Bay South',
+          subtitle: 'South Corner',
           compartments: [
             { id: 'desk_c_top', label: 'Tool Rack', item: 'Optical alignment lens' },
-            { id: 'desk_c_tray', label: 'Spare Drawer', item: 'Operator Card #E-12 (Issued 02:05)', collectId: 'CARD_DESK_C' },
+            { id: 'desk_c_tray', label: 'Spare Drawer', item: 'Player Card #E-12 (Issued 02:05)', collectId: 'CARD_DESK_C' },
           ],
         },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Inspect Desk A, Desk B, and Desk C and collect the active operator access card.',
+      screenReaderSummary: 'Check Desk A, Desk B, and Desk C and collect the valid player access card.',
     },
     environmentEffect: 'OPERATOR_CARD_RECOVERED',
     validationRule: { type: 'EXACT_STRING', expected: 'CARD_DESK_B' },
     evidenceReward: {
       itemKey: 'ev_card_desk_b',
-      title: 'Operator Access Card (#E-09)',
+      title: 'Player Access Card (#E-09)',
       category: 'ITEM',
-      content: 'Recovered from Desk B in Engineering Wing. Grants access to Sector 01 diagnostic consoles.',
+      content: 'Found at Desk B in Engineering Wing. Opens Sector 01 diagnostic consoles.',
     },
   },
   {
@@ -75,33 +75,33 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Sealed Entrance',
     orderIndex: 2,
     category: 'LOCK_AND_KEY',
-    title: 'Harmonic Seal Receptor',
+    title: 'Door 01 Shape Lock',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'The 02:14 lockdown jammed Door 01 so normal keys do not work. TEMI scanned the door rules below — pick the ONLY shape token that unlocks the entrance.',
+      'The 02:14 lockdown jammed Door 01, so normal keys will not open it. Read Door 01’s shape rules below and pick the ONLY shape token that unlocks the door.',
     evidenceAssets: [
       {
         id: 'ev-q02-spec',
-        title: 'Door 01 Geometric Lock Rules',
+        title: 'Door 01 Shape Rules',
         type: 'MANUAL',
         content:
-          'Rule 1: Any token containing a 90° right angle keeps the door sealed.\nRule 2: Any polygon whose interior angles sum to 180° triggers an alarm.\nRule 3: Tokens with sharp pointed vertices are reserved exclusively for Sector 05.',
+          'Rule 1: Any shape with a 90° right angle keeps the door locked.\nRule 2: Any triangle (a 3-sided shape whose angles add up to 180°) sets off an alarm.\nRule 3: Shapes with sharp pointed tips (stars) only work in Sector 05.',
       },
     ],
     interactiveConfig: {
       mode: 'SINGLE_TOKEN',
-      prompt: 'Select & Insert Sector 01 Entrance Token',
+      prompt: 'Pick & Insert Door 01 Shape Token',
       tokens: [
-        { id: 'TRIANGLE', label: 'Tri-Edge Token', shape: 'triangle' },
-        { id: 'SQUARE', label: 'Quad-Core Token', shape: 'square' },
-        { id: 'CIRCLE', label: 'Orbital Ring Token', shape: 'circle' },
-        { id: 'STAR', label: 'Nova Star Token', shape: 'star' },
+        { id: 'TRIANGLE', label: 'Triangle Token', shape: 'triangle' },
+        { id: 'SQUARE', label: 'Square Token', shape: 'square' },
+        { id: 'CIRCLE', label: 'Circle Ring Token', shape: 'circle' },
+        { id: 'STAR', label: 'Star Token', shape: 'star' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Read the Door 01 shape rules and pick the matching token.',
+      screenReaderSummary: 'Read the Door 01 shape rules and pick the matching shape.',
     },
     environmentEffect: 'ENTRANCE_SEAL_UNLOCKED',
     validationRule: { type: 'EXACT_STRING', expected: 'CIRCLE' },
@@ -113,37 +113,37 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Sealed Entrance',
     orderIndex: 3,
     category: 'WIRING',
-    title: 'Emergency Conduit Restoration',
+    title: 'Entrance Wire Repair',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'The lockdown power surge knocked out the entrance lights and TEMI’s charging dock. Follow the guide below to plug each wire on the left into its right socket.',
+      'The power surge knocked out the entrance lights and TEMI’s charger. Use the clues below to connect each wire on the left to its matching socket on the right.',
     evidenceAssets: [
       {
         id: 'ev-q03-wire',
-        title: 'Conduit Deduction Notes',
+        title: 'Wiring Clues',
         type: 'DIAGRAM',
         content:
-          '• Feeder A connects to Socket 3.\n• Feeder C connects to an odd-numbered socket lower than Feeder A’s socket.\n• Feeder B connects to a socket whose number is exactly DOUBLE Feeder D’s socket number.\n• Every feeder connects to a different socket.',
+          '• Wire A connects to Socket 3.\n• Wire C connects to an odd-numbered socket lower than Wire A’s socket.\n• Wire B connects to a socket number that is DOUBLE Wire D’s socket number.\n• Every wire connects to a different socket.',
       },
     ],
     interactiveConfig: {
       sources: [
-        { id: 'A', label: 'Feeder A (Primary)', symbol: 'circle' },
-        { id: 'B', label: 'Feeder B (Sensor)', symbol: 'triangle' },
-        { id: 'C', label: 'Feeder C (Logic)', symbol: 'square' },
-        { id: 'D', label: 'Feeder D (Ground)', symbol: 'star' },
+        { id: 'A', label: 'Wire A (Main)', symbol: 'circle' },
+        { id: 'B', label: 'Wire B (Sensor)', symbol: 'triangle' },
+        { id: 'C', label: 'Wire C (Control)', symbol: 'square' },
+        { id: 'D', label: 'Wire D (Ground)', symbol: 'star' },
       ],
       targets: [
-        { id: 'S1', label: 'Socket 1 — Bus α' },
-        { id: 'S2', label: 'Socket 2 — Bus β' },
-        { id: 'S3', label: 'Socket 3 — Bus γ' },
-        { id: 'S4', label: 'Socket 4 — Bus δ' },
+        { id: 'S1', label: 'Socket 1' },
+        { id: 'S2', label: 'Socket 2' },
+        { id: 'S3', label: 'Socket 3' },
+        { id: 'S4', label: 'Socket 4' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Connect Feeders A, B, C, and D to their matching sockets using the guide.',
+      screenReaderSummary: 'Connect Wires A, B, C, and D to their matching sockets using the clues.',
     },
     environmentEffect: 'ENTRANCE_LIGHTS_RESTORED',
     validationRule: { type: 'MAP_EXACT', expected: { A: 'S3', B: 'S4', C: 'S1', D: 'S2' } },
@@ -155,18 +155,18 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Sealed Entrance',
     orderIndex: 4,
     category: 'MATHEMATICS',
-    title: 'Turbine Spin-Up Sequence',
+    title: 'Air Fan Speed Pattern',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'The air inside the Sealed Entrance is getting thin. TEMI restarted the backup air fan, and its speed rises in a pattern — find the next RPM value to restore fresh air.',
+      'The air in the Sealed Entrance is getting stuffy. TEMI restarted the backup air fan, and its speed rises in a pattern — find the next RPM number to bring back fresh air.',
     evidenceAssets: [
       {
         id: 'ev-q04-log',
         title: 'Fan Speed Log',
         type: 'LOG',
         content:
-          'Stage 1: 7 RPM  |  Stage 2: 14 RPM  |  Stage 3: 28 RPM  |  Stage 4: 49 RPM  |  Stage 5: 77 RPM  |  Stage 6: ?',
+          'Step 1: 7 RPM  |  Step 2: 14 RPM  |  Step 3: 28 RPM  |  Step 4: 49 RPM  |  Step 5: 77 RPM  |  Step 6: ?',
       },
     ],
     interactiveConfig: {
@@ -188,20 +188,20 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Sealed Entrance',
     orderIndex: 5,
     category: 'PYTHON_DEBUG',
-    title: 'TEMI Wakeup Check (Basic Python)',
+    title: 'TEMI Wakeup Check (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'TEMI’s startup check uses `=` instead of `==` inside the `if` statement. Fix the comparison operator so the Python code runs and prints `"ONLINE"`.',
+      'TEMI’s startup script uses a single `=` instead of `==` inside the `if` check. Fix it so Python checks whether `power` equals `100` and prints `"ONLINE"`.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
-      objective: 'Change `=` to `==` in the `if` line so the code checks if power equals 100.',
+      objective: 'Change `=` to `==` on the `if` line so the code checks if power equals 100.',
       initialCode: 'power = 100\nif power = 100:\n    print("ONLINE")',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Fix the equals comparison operator in the Python if statement.',
+      screenReaderSummary: 'Fix the equals check in the Python if statement.',
     },
     environmentEffect: 'BULKHEAD_01_OPENED',
     validationRule: {
@@ -220,26 +220,26 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Power Station',
     orderIndex: 6,
     category: 'WIRING',
-    title: 'High-Voltage Bus Rebalance',
+    title: 'Power Line Matching',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'Inside the Power Station, half the machines went dark during the 02:14 shutdown. Connect each power line on the left to the right machine using TEMI’s voltage chart.',
+      'Half the machines in the Power Station went dark during the 02:14 shutdown. Follow TEMI’s voltage clues below to connect each power line on the left to the right machine.',
     evidenceAssets: [
       {
         id: 'ev-q06-bus',
-        title: 'Power Load Ratios',
+        title: 'Power Line Clues',
         type: 'MANUAL',
         content:
-          '• Turbine Core requires MORE than 200 V.\n• Cooling Pumps draw exactly HALF the voltage of the Turbine Core.\n• Telemetry Rack requires 4× the voltage of the Security Relays.\n• Each rail powers exactly one subsystem.',
+          '• Turbine Core needs MORE than 200 V.\n• Cooling Pumps use HALF the voltage of the Turbine Core.\n• Telemetry Rack needs 4× (four times) the voltage of the Security Relays.\n• Each power line connects to one machine.',
       },
     ],
     interactiveConfig: {
       sources: [
-        { id: 'R1', label: 'Rail 1 · 240V' },
-        { id: 'R2', label: 'Rail 2 · 120V' },
-        { id: 'R3', label: 'Rail 3 · 48V' },
-        { id: 'R4', label: 'Rail 4 · 12V' },
+        { id: 'R1', label: 'Line 1 · 240V' },
+        { id: 'R2', label: 'Line 2 · 120V' },
+        { id: 'R3', label: 'Line 3 · 48V' },
+        { id: 'R4', label: 'Line 4 · 12V' },
       ],
       targets: [
         { id: 'SEC', label: 'Security Relays' },
@@ -250,7 +250,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Match each power rail to its correct subsystem.',
+      screenReaderSummary: 'Match each power line to its correct machine.',
     },
     environmentEffect: 'HIGH_VOLTAGE_BALANCED',
     validationRule: { type: 'MAP_EXACT', expected: { R1: 'TURB', R2: 'COOL', R3: 'TEL', R4: 'SEC' } },
@@ -262,31 +262,31 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Power Station',
     orderIndex: 7,
     category: 'PHYSICS',
-    title: 'Series Transformer Voltage Drop',
+    title: 'Total Circuit Voltage',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Before TEMI can restart the Power Station transformer, you must set the safe supply voltage. Three resistors sit in series on the power line — find the total voltage V needed.',
+      'Before TEMI can turn the Power Station back on, it needs the right supply voltage. Three resistors are wired one after another in a row (in series) — calculate the total voltage V needed.',
     evidenceAssets: [
       {
         id: 'ev-q07-ohm',
-        title: 'Power Formula Card',
+        title: 'Voltage Formula',
         type: 'FORMULA',
-        content: 'For resistors in series: R_total = R1 + R2 + R3, and Voltage V = I × R_total.',
+        content: 'For resistors in one line (series): R_total = R1 + R2 + R3, and Voltage V = I × R_total.',
       },
     ],
     interactiveConfig: {
       formulaDisplay: 'V = I × (R1 + R2 + R3)',
       readings: [
-        { label: 'Series Current (I)', value: '5 A' },
-        { label: 'Ballast R1 / R2 / R3', value: '4 Ω + 7 Ω + 8 Ω' },
+        { label: 'Current (I)', value: '5 A' },
+        { label: 'Resistors R1 / R2 / R3', value: '4 Ω + 7 Ω + 8 Ω' },
       ],
       unit: 'Volts',
-      inputLabel: 'Required Supply Voltage (V)',
+      inputLabel: 'Required Voltage (V)',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Calculate the required supply voltage from the given readings.',
+      screenReaderSummary: 'Calculate the required voltage from the given current and resistors.',
     },
     environmentEffect: 'VOLTAGE_CALIBRATED',
     validationRule: { type: 'EXACT_NUMBER', expected: 95 },
@@ -298,18 +298,18 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Power Station',
     orderIndex: 8,
     category: 'TECHNICAL_DIAGNOSIS',
-    title: 'Thermal Overload Isolation',
+    title: 'Find the Broken Part',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'Alarms are blaring in the Power Station near Door 02 because temperatures are climbing. Carefully check units, compare every live sensor against the safe limits and cooling loop architecture below, and isolate the ROOT failing component.',
+      'Alarms are blaring near Door 02 because temperatures are climbing! Watch the units carefully (remember 1 min = 60 s), compare every live reading with the safe limits below, and pick the ONE broken part causing the problem.',
     evidenceAssets: [
       {
         id: 'ev-q08-limits',
-        title: 'Safe Limits & Thermal Loop Spec',
+        title: 'Safe Limits & Cooling Design',
         type: 'MANUAL',
         content:
-          '• Primary Inverter: 35°C – 65°C\n• Coolant Circulation Pump: 2.0 – 2.7 L/s (feeds chilled fluid directly into the Core Chamber)\n• Bus Capacitor Bank: 49.0 – 51.0 Hz\n• Core Chamber Temp: ≤ 72°C (cooled exclusively by the Circulation Pump loop)',
+          '• Primary Inverter: 35°C – 65°C\n• Coolant Circulation Pump: 2.0 – 2.7 L/s (1 min = 60 s; pumps cold liquid into the Core Chamber)\n• Bus Capacitor Bank: 49.0 – 51.0 Hz\n• Core Chamber Temp: ≤ 72°C (cooled only by the Circulation Pump)',
       },
     ],
     interactiveConfig: {
@@ -328,7 +328,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Identify the root failing module causing the Power Station overheat.',
+      screenReaderSummary: 'Find the single broken part causing the Power Station overheat.',
     },
     environmentEffect: 'COOLANT_PUMP_ISOLATED',
     validationRule: { type: 'EXACT_STRING', expected: 'COOLANT_PUMP' },
@@ -340,33 +340,33 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Power Station',
     orderIndex: 9,
     category: 'LOGIC',
-    title: 'Generator Interlock Switches',
+    title: 'Generator Switch Puzzle',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'To send safe power toward the Security Corridor, set the four generator switches (A, B, C, D) ON or OFF so every safety rule below is true at the same time.',
+      'To send safe power toward the Security Corridor, flip the four switches (A, B, C, D) ON or OFF so every rule below is true at the same time.',
     evidenceAssets: [
       {
         id: 'ev-q09-rules',
         title: 'Generator Switch Rules',
         type: 'MANUAL',
         content:
-          '1. Exactly TWO switches must be ON.\n2. Exactly ONE of Breaker A or Breaker B must be ON (never both).\n3. If Breaker B is ON, then Breaker C and Breaker D must BOTH be OFF.\n4. Breaker D can only be ON if Breaker B is ON.',
+          '1. Exactly TWO switches must be ON.\n2. Exactly ONE of Switch A or Switch B must be ON (never both).\n3. If Switch B is ON, then Switch C and Switch D must BOTH be OFF.\n4. Switch D can ONLY be ON if Switch B is ON.',
       },
     ],
     interactiveConfig: {
       mode: 'TOGGLE_SWITCHES',
-      ruleDescription: 'Set A, B, C, and D so every rule above is true at the same time.',
+      ruleDescription: 'Set A, B, C, and D so all four rules above are true at the same time.',
       switches: [
-        { id: 'A', label: 'Breaker A' },
-        { id: 'B', label: 'Breaker B' },
-        { id: 'C', label: 'Breaker C' },
-        { id: 'D', label: 'Breaker D' },
+        { id: 'A', label: 'Switch A' },
+        { id: 'B', label: 'Switch B' },
+        { id: 'C', label: 'Switch C' },
+        { id: 'D', label: 'Switch D' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Toggle Breakers A, B, C, and D to satisfy all four generator safety rules.',
+      screenReaderSummary: 'Flip Switches A, B, C, and D to follow all four generator rules.',
     },
     environmentEffect: 'GENERATOR_INTERLOCKS_SET',
     validationRule: {
@@ -381,15 +381,15 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Power Station',
     orderIndex: 10,
     category: 'MATHEMATICS',
-    title: 'Capacitor Harmonic Charge',
+    title: 'Battery Charge Pattern',
     difficulty: 'MEDIUM',
     estimatedSeconds: 40,
     instructions:
-      'Door 02 needs one final charge reading from the battery banks before it will unlock. Study the pattern in TEMI’s log below and enter the next number.',
+      'Door 02 needs one more reading from the battery bank before it opens. Study the number pattern in TEMI’s log below and type the next number.',
     evidenceAssets: [
       {
         id: 'ev-q10-cap',
-        title: 'Capacitor Telemetry Strip',
+        title: 'Battery Charge Strip',
         type: 'LOG',
         content: 'Bank Readings (kJ): 2 → 7 → 17 → 37 → 77 → [?]',
       },
@@ -401,7 +401,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Find the next number in the capacitor charge pattern.',
+      screenReaderSummary: 'Find the next number in the battery charge pattern.',
     },
     environmentEffect: 'BULKHEAD_02_OPENED',
     validationRule: { type: 'EXACT_NUMBER', expected: 157 },
@@ -419,30 +419,30 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'You reached the Security Corridor, where red laser gates block the hall. Put the five relays in order from Step 1 (first) to Step 5 (last) using the rules below so TEMI can safely power them down.',
+      'Laser beams are blocking the Security Corridor. Put the five relays in order from Step 1 (first) to Step 5 (last) using the clues below so TEMI can safely power them down.',
     evidenceAssets: [
       {
         id: 'ev-q11-deps',
-        title: 'Relay Order Rules',
+        title: 'Relay Order Clues',
         type: 'MANUAL',
         content:
-          '• Relay BETA comes immediately before Relay DELTA.\n• Relay GAMMA is positioned immediately between Relay ALPHA and Relay BETA.\n• Relay ALPHA runs before Relay GAMMA.\n• Relay EPSILON runs after Relay DELTA.',
+          '• Relay BETA comes right before Relay DELTA.\n• Relay GAMMA sits right between Relay ALPHA and Relay BETA.\n• Relay ALPHA runs before Relay GAMMA.\n• Relay EPSILON runs after Relay DELTA.',
       },
     ],
     interactiveConfig: {
       mode: 'SEQUENCE_ORDER',
       slotLabels: ['Step 1', 'Step 2', 'Step 3', 'Step 4', 'Step 5'],
       items: [
-        { id: 'DELTA', label: 'Relay DELTA — Optical Grid' },
-        { id: 'EPSILON', label: 'Relay EPSILON — Lock Release' },
+        { id: 'DELTA', label: 'Relay DELTA — Laser Grid' },
+        { id: 'EPSILON', label: 'Relay EPSILON — Door Release' },
         { id: 'GAMMA', label: 'Relay GAMMA — Surge Filter' },
-        { id: 'ALPHA', label: 'Relay ALPHA — Master Bus' },
+        { id: 'ALPHA', label: 'Relay ALPHA — Main Line' },
         { id: 'BETA', label: 'Relay BETA — Phase Driver' },
       ],
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Place the five corridor relays in the right startup order.',
+      screenReaderSummary: 'Put the five corridor relays in the right order from Step 1 to Step 5.',
     },
     environmentEffect: 'CORRIDOR_RELAYS_SYNCHRONIZED',
     validationRule: { type: 'ORDERED_LIST', expected: ['ALPHA', 'GAMMA', 'BETA', 'DELTA', 'EPSILON'] },
@@ -454,28 +454,28 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Security Corridor',
     orderIndex: 12,
     category: 'LOCK_AND_KEY',
-    title: 'Dual-Cipher Bulkhead Keypad',
+    title: 'Scrambled Door Keypad',
     difficulty: 'HARD',
     estimatedSeconds: 55,
     instructions:
-      'The Security Corridor keypad scrambled its PIN during the lockdown. Use the shift card TEMI found on the wall to decode the 4-digit PIN and type it in.',
+      'The Security Corridor keypad scrambled its PIN during the lockdown. Follow the two steps on TEMI’s note below to decode the 4-digit PIN and type it in.',
     evidenceAssets: [
       {
         id: 'ev-q12-cipher',
         title: 'Door PIN Rule Card',
         type: 'RECORD',
         content:
-          'Intercepted Raw Code: 7153\nStep 1: Reverse the 4 digits.\nStep 2: Add +1 to the 1st and 3rd digits, and add +2 to the 2nd and 4th digits.',
+          'Scrambled Code: 7153\nStep 1: Reverse the order of the 4 digits.\nStep 2: Add +1 to the 1st and 3rd digits, and add +2 to the 2nd and 4th digits.',
       },
     ],
     interactiveConfig: {
       mode: 'KEYPAD',
       digits: 4,
-      prompt: 'Enter 4-Digit Shifted Override PIN',
+      prompt: 'Enter 4-Digit Door PIN',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Decode the 4-digit corridor override PIN using the shift card.',
+      screenReaderSummary: 'Decode the 4-digit corridor PIN using the two-step rule.',
     },
     environmentEffect: 'SECURITY_KEYPAD_CLEARED',
     validationRule: { type: 'EXACT_STRING', expected: '4729' },
@@ -487,11 +487,11 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Security Corridor',
     orderIndex: 13,
     category: 'MEMORY',
-    title: 'Optical Security Glyph Matrix',
+    title: 'Shape Scanner Memory Test',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'The corridor’s optical scanner checks if a real human operator is present. Watch the 6 symbols flash for 4.5 seconds, then click them in the exact same order.',
+      'The corridor’s scanner checks if a real player is standing here. Watch the 6 shapes flash for 4.5 seconds, then click them in the exact same order.',
     evidenceAssets: [],
     interactiveConfig: {
       displayDurationSec: 4.5,
@@ -506,7 +506,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Watch and repeat the 6-symbol security glyph sequence.',
+      screenReaderSummary: 'Watch and repeat the 6-shape memory sequence.',
     },
     environmentEffect: 'OPTICAL_SCANNER_BYPASSED',
     validationRule: {
@@ -521,22 +521,22 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Security Corridor',
     orderIndex: 14,
     category: 'PYTHON_DEBUG',
-    title: 'Corridor Sensor Addition (Basic Python)',
+    title: 'Corridor Math Script (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 30,
     instructions:
-      'TEMI found a simple Python script guarding the corridor sensor gate. Read the three lines and type the number it prints.',
+      'TEMI found a short Python script guarding the corridor sensor. Read the three lines carefully and type the exact number it prints.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'OUTPUT',
-      objective: 'Trace the basic Python arithmetic and enter the exact number printed.',
+      objective: 'Work out the math in Python and enter the exact number printed.',
       initialCode: 'a = 6\nb = 9\nprint(a * 2 + b)',
       inputLabel: 'Printed Output',
-      placeholder: 'Enter integer output',
+      placeholder: 'Enter whole number',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Read the Python arithmetic code and enter the printed integer.',
+      screenReaderSummary: 'Read the Python math code and enter the printed number.',
     },
     environmentEffect: 'SENSOR_LOOP_VERIFIED',
     validationRule: { type: 'EXACT_NUMBER', expected: 21 },
@@ -548,15 +548,15 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Security Corridor',
     orderIndex: 15,
     category: 'DETECTIVE',
-    title: 'Security Shift Breach Audit',
+    title: 'Find the Sneaky Badge',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'The only physical route to reach the Elevator Bay is: Entrance → Power Station → Corridor → Elevator Bay. Trace every badge through the chronological swipe log below and identify which badge entered the Elevator Bay without completing that route.',
+      'The ONLY walking path to the Elevator Bay is: Entrance → Power Station → Corridor → Elevator Bay. Check the door log in time order below and find which badge entered the Elevator Bay without scanning through the rooms before it.',
     evidenceAssets: [
       {
         id: 'ev-q15-log',
-        title: 'Sector 01 Door Swipe Log (02:01 – 02:13)',
+        title: 'Sector 01 Door Log (02:01 – 02:13)',
         type: 'LOG',
         content:
           '02:01 · #104 (R. Nair) — Entrance IN\n02:02 · #219 (Dr. M. Sen) — Entrance IN\n02:03 · #104 (R. Nair) — Power Station IN\n02:04 · #219 (Dr. M. Sen) — Power Station IN\n02:05 · #307 (K. Rao) — Entrance IN\n02:06 · #104 (R. Nair) — Corridor IN\n02:07 · #307 (K. Rao) — Power Station IN\n02:08 · #219 (Dr. M. Sen) — Corridor IN\n02:09 · #307 (K. Rao) — Corridor IN\n02:10 · #104 (R. Nair) — Elevator Bay IN\n02:11 · #219 (Dr. M. Sen) — Elevator Bay IN\n02:12 · #307 (K. Rao) — Corridor OUT\n02:13 · #000 (System Relay Tag) — Elevator Bay IN',
@@ -564,7 +564,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     ],
     interactiveConfig: {
       mode: 'CHOICE',
-      question: 'Which badge entered the Elevator Bay without passing through the mandatory prior rooms?',
+      question: 'Which badge entered the Elevator Bay without scanning through the rooms before it?',
       options: [
         { id: 'B104', label: 'Badge #104 — R. Nair' },
         { id: 'B219', label: 'Badge #219 — Dr. M. Sen' },
@@ -574,15 +574,15 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Select the badge that entered Elevator Bay without prior corridor swipes.',
+      screenReaderSummary: 'Pick the badge that entered Elevator Bay without scanning through the earlier rooms.',
     },
     environmentEffect: 'BULKHEAD_03_OPENED',
     validationRule: { type: 'EXACT_STRING', expected: 'B000' },
     evidenceReward: {
       itemKey: 'ev_ghost_badge_000',
-      title: 'Ghost Badge #000 Anomaly',
+      title: 'Ghost Badge #000 Clue',
       category: 'LOG',
-      content: 'At 02:13, an unregistered Badge #000 materialized directly inside Engineering Elevator Bay.',
+      content: 'At 02:13, an unregistered Badge #000 appeared straight inside the Engineering Elevator Bay.',
     },
   },
 
@@ -594,11 +594,11 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Elevator Bay',
     orderIndex: 16,
     category: 'MAZE',
-    title: 'Maintenance Duct Telemetry Route',
+    title: 'Air Duct Repair Maze',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'The elevator hatch is jammed from inside the air duct. Guide TEMI’s tiny repair probe from Start (S) to Goal (G) without touching blocked tiles (#).',
+      'The elevator hatch is stuck from inside the air duct. Guide TEMI’s tiny repair robot from Start (S) to Goal (G) without hitting any blocked walls (#).',
     evidenceAssets: [],
     interactiveConfig: {
       mode: 'GRID_PATH',
@@ -606,7 +606,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Guide the repair probe from S to G across the 5x5 duct grid.',
+      screenReaderSummary: 'Guide the repair robot from S to G across the 5x5 maze.',
     },
     environmentEffect: 'DUCT_ROUTE_CLEARED',
     validationRule: {
@@ -621,15 +621,15 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Elevator Bay',
     orderIndex: 17,
     category: 'WIRING',
-    title: 'Elevator Drive Phase Coupling',
+    title: 'Elevator Motor Wire Match',
     difficulty: 'MEDIUM',
     estimatedSeconds: 50,
     instructions:
-      'The Sector 01 lift motor was unplugged when the lockdown began. Connect each wire on the left to its matching terminal using TEMI’s hoist chart.',
+      'The Sector 01 elevator motor was unplugged when the lockdown began. Connect each wire on the left to its matching terminal on the right using TEMI’s guide below.',
     evidenceAssets: [
       {
         id: 'ev-q17-spec',
-        title: 'Hoist Motor Coupling Rules',
+        title: 'Motor Wiring Rules',
         type: 'MANUAL',
         content:
           '• Phase W connects to the lowest-numbered terminal.\n• Phase V connects to an even-numbered terminal, but NOT Terminal 4.\n• Brake Sense connects to an odd-numbered terminal.\n• Phase U connects to a terminal higher than Brake Sense.',
@@ -651,7 +651,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Match each elevator motor phase to its terminal using the spec.',
+      screenReaderSummary: 'Connect each elevator wire to its matching terminal using the rules.',
     },
     environmentEffect: 'ELEVATOR_MOTOR_COUPLED',
     validationRule: { type: 'MAP_EXACT', expected: { U: 'T4', V: 'T2', W: 'T1', BRK: 'T3' } },
@@ -663,31 +663,31 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Elevator Bay',
     orderIndex: 18,
     category: 'PHYSICS',
-    title: 'Counterweight Net Acceleration',
+    title: 'Elevator Weight Acceleration',
     difficulty: 'MEDIUM',
     estimatedSeconds: 45,
     instructions:
-      'TEMI must verify the elevator counterweight before we ride down to Sector 02. Calculate the counterweight’s net acceleration (in m/s²) using the readings below.',
+      'TEMI needs to check the elevator counterweight before riding down to Sector 02. Calculate its acceleration (in m/s²) using the readings below.',
     evidenceAssets: [
       {
         id: 'ev-q18-newton',
-        title: 'Elevator Mechanics Sheet',
+        title: 'Force & Motion Formula',
         type: 'FORMULA',
-        content: 'Net Force F_net = F_applied − F_friction, and Acceleration a = F_net / m.',
+        content: 'Net Force F_net = F_applied − F_friction, and Acceleration a = F_net / m (in kg; 1 kg = 1,000 g).',
       },
     ],
     interactiveConfig: {
       formulaDisplay: 'a = (F_applied − F_friction) / m',
       readings: [
-        { label: 'Applied / Friction Force', value: '220 N / 40 N' },
-        { label: 'Counterweight Mass (m)', value: '30,000 g' },
+        { label: 'Push / Friction Force', value: '220 N / 40 N' },
+        { label: 'Weight Mass (m)', value: '30,000 g' },
       ],
       unit: 'm/s²',
-      inputLabel: 'Net Acceleration (a)',
+      inputLabel: 'Acceleration (a)',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Calculate the counterweight net acceleration from the given force and mass.',
+      screenReaderSummary: 'Calculate the elevator weight acceleration from the given force and mass.',
     },
     environmentEffect: 'COUNTERWEIGHT_VERIFIED',
     validationRule: { type: 'EXACT_NUMBER', expected: 6 },
@@ -699,11 +699,11 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Elevator Bay',
     orderIndex: 19,
     category: 'PYTHON_DEBUG',
-    title: 'Elevator Door Safety Check (Basic Python)',
+    title: 'Elevator Door Logic Fix (Python)',
     difficulty: 'EASY',
     estimatedSeconds: 35,
     instructions:
-      'The elevator door should open ONLY when BOTH `stopped` and `aligned` are True. Replace `or` with `and` on the `if` line.',
+      'The elevator door should open ONLY when BOTH `stopped` and `aligned` are True. Change `or` to `and` on the `if` line.',
     evidenceAssets: [PYTHON_SYNTAX_REFERENCE],
     interactiveConfig: {
       mode: 'PATCH',
@@ -729,28 +729,28 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
     obstacleTitle: 'Elevator Bay',
     orderIndex: 20,
     category: 'LOCK_AND_KEY',
-    title: 'Sector 01 Elevator Override Keypad',
+    title: 'Sector 01 Elevator Keypad',
     difficulty: 'HARD',
     estimatedSeconds: 60,
     instructions:
-      'This is the final lock blocking our escape from Sector 01. Use the four facility clues below to build the 4-digit lift code, unlock the elevator to Sector 02, and collect Protocol Fragment I.',
+      'This is the last lock blocking your way out of Sector 01. Solve the four clues below to get the 4-digit code, unlock the elevator to Sector 02, and save Protocol Fragment I.',
     evidenceAssets: [
       {
         id: 'ev-q20-placard',
         title: 'Elevator Code Clues',
         type: 'RECORD',
         content:
-          '• Digit 1: Count of even integers strictly between 1 and 10.\n• Digit 2: Protocol Fragment I engraved inside the lift shaft: 2.\n• Digit 3: Net acceleration (m/s²) of a 30 kg counterweight under 220 N lift and 40 N friction.\n• Digit 4: Product of Digit 1 and Digit 2.',
+          '• Digit 1: How many even whole numbers are strictly between 1 and 10 (do not count 1 or 10)?\n• Digit 2: Protocol Fragment I carved inside the elevator shaft: 2.\n• Digit 3: Acceleration (in m/s²) of a 30 kg weight with 220 N push force and 40 N friction.\n• Digit 4: Multiply Digit 1 and Digit 2.',
       },
     ],
     interactiveConfig: {
       mode: 'KEYPAD',
       digits: 4,
-      prompt: 'Enter Sector 01 Descent Override Code',
+      prompt: 'Enter Sector 01 Elevator Code',
     },
     accessibilityConfig: {
       keyboardSupported: true,
-      screenReaderSummary: 'Build the 4-digit Sector 01 elevator code from the four clues.',
+      screenReaderSummary: 'Solve the four clues to build the 4-digit elevator code.',
     },
     environmentEffect: 'SECTOR_01_ELEVATOR_UNLOCKED',
     validationRule: { type: 'EXACT_STRING', expected: '4268' },
@@ -758,7 +758,7 @@ export const CHAPTER_1_CHALLENGES: ServerChallengeDef[] = [
       itemKey: 'ev_protocol_clue_1',
       title: 'Project Zero Protocol Fragment I',
       category: 'PROTOCOL_CLUE',
-      content: 'Engraved inside Sector 01 Elevator Shaft — Section 1 Code: 2',
+      content: 'Found inside Sector 01 Elevator Shaft — Section 1 Code: 2',
     },
   },
 ];

@@ -529,7 +529,7 @@ export function TitleScreen({ onOpenAdminLogin }: { onOpenAdminLogin: () => void
             }`}
           >
             <KeyRound className="w-5 h-5" />
-            <span>{isMockMode ? 'Mock Operator Login' : 'Operator Login'}</span>
+            <span>{isMockMode ? 'Mock Player Login' : 'Player Login'}</span>
             <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
           </button>
 
@@ -648,7 +648,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
       soundEngine.playReject();
       setError(
         isMockMode
-          ? 'Please enter both your Mock Operator ID and Mock Access Code.'
+          ? 'Please enter both your Mock Player ID and Mock Access Code.'
           : 'Please enter both your Competition ID and Unique Access Code.'
       );
       return;
@@ -735,7 +735,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
             (res.status >= 500
               ? 'Server is reconnecting right now. Please click Sign In again in a moment.'
               : isMockMode
-                ? 'Mock Arena sign-in failed. Check your Mock Operator ID and Mock Access Code.'
+                ? 'Mock Arena sign-in failed. Check your Mock Player ID and Mock Access Code.'
                 : 'Authentication failed. Check your Competition ID and Access Code.')
         );
         setLoading(false);
@@ -876,7 +876,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
                   </div>
                   <p className="text-sm text-[#E7F0FA] mt-1 leading-snug">
                     {isMockMode
-                      ? `“Sign in with your Mock Operator ID and Mock Access Code. Let’s warm up across all ${MOCK_TOTAL_CHALLENGES} practice consoles!”`
+                      ? `“Sign in with your Mock Player ID and Mock Access Code. Let’s warm up across all ${MOCK_TOTAL_CHALLENGES} practice consoles!”`
                       : '“Sign in with your Competition ID and access code. I will meet you at the Engineering Wing.”'}
                   </p>
                 </div>
@@ -927,18 +927,18 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
                   <span>Return to Title</span>
                 </button>
                 <span className={`font-mono text-xs font-semibold tracking-[0.18em] ${isMockMode ? 'text-[#FCD34D]' : 'text-[#8EA2BC]'}`}>
-                  {isMockMode ? 'Mock Arena Gateway' : 'Operator Gateway'}
+                  {isMockMode ? 'Mock Arena Gateway' : 'Player Gateway'}
                 </span>
               </div>
 
               <div className="hero-stagger-in" style={{ animationDelay: '110ms' }}>
                 <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#FFFFFF]">
-                  {isMockMode ? 'Mock Arena Sign In' : 'Operator Sign In'}
+                  {isMockMode ? 'Mock Arena Sign In' : 'Player Sign In'}
                 </h1>
                 <p className="text-base text-[#B8C4D4] mt-2">
                   {isMockMode ? (
                     <>
-                      Enter your separate <strong className="text-[#FCD34D]">Mock Operator ID</strong> and{' '}
+                      Enter your separate <strong className="text-[#FCD34D]">Mock Player ID</strong> and{' '}
                       <strong className="text-[#FCD34D]">Mock Access Code</strong> provided by your Administrator.
                     </>
                   ) : (
@@ -952,7 +952,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
 
               <div
                 role="form"
-                aria-label={isMockMode ? 'Mock Arena Sign In' : 'Operator Sign In'}
+                aria-label={isMockMode ? 'Mock Arena Sign In' : 'Player Sign In'}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -972,7 +972,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
                         : 'text-[#F5F8FC]'
                     }`}
                   >
-                    {isMockMode ? 'Mock Operator ID' : 'Competition ID'}
+                    {isMockMode ? 'Mock Player ID' : 'Competition ID'}
                   </label>
                   <div className="relative overflow-hidden rounded-xl">
                     <input
@@ -1098,7 +1098,7 @@ export function OperatorLoginScreen({ onOpenAdminLogin }: { onOpenAdminLogin?: (
                     )}
                     <span>
                       {loading
-                        ? 'Verifying Operator...'
+                        ? 'Verifying Player...'
                         : isMockMode
                           ? 'Sign In & Enter Mock Arena'
                           : 'Sign In & Enter Facility'}
@@ -1187,7 +1187,7 @@ export function WaitingRoomScreen() {
             </div>
             <div className="space-y-2">
               <div className={`font-mono text-xs sm:text-sm font-bold tracking-[0.22em] ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
-                {isMockMode ? `MOCK PRACTICE EDITION · ${totalStations} STATIONS` : 'Operator Authenticated · Standby Ready'}
+                {isMockMode ? `MOCK PRACTICE EDITION · ${totalStations} STATIONS` : 'Player Authenticated · Standby Ready'}
               </div>
               <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#FFFFFF]">
                 {isMockMode ? 'Waiting for Mock Session Start' : 'Waiting for Batch Start'}
@@ -1198,7 +1198,7 @@ export function WaitingRoomScreen() {
             </div>
           </div>
 
-          {/* Single-Elevation Operator Telemetry Strip */}
+          {/* Single-Elevation Player Telemetry Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] border-y border-white/[0.09] py-5">
             <div className="px-3 py-2 sm:py-0 first:pl-0">
               <div className="text-xs font-mono text-[#8697AE]">Student</div>
@@ -1211,7 +1211,7 @@ export function WaitingRoomScreen() {
               </div>
             </div>
             <div className="px-3 py-2 sm:py-0">
-              <div className="text-xs font-mono text-[#8697AE]">Operator ID</div>
+              <div className="text-xs font-mono text-[#8697AE]">Player ID</div>
               <div className={`font-mono text-base font-bold mt-1 ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>
                 {bootstrap.student.competitionId}
               </div>
@@ -1265,7 +1265,7 @@ export function WaitingRoomScreen() {
 
           <div className="flex items-center justify-between text-sm text-[#9BA8BC]">
             <span className="font-mono">
-              Operator ID: <strong className="text-white">{bootstrap.student.competitionId}</strong>
+              Player ID: <strong className="text-white">{bootstrap.student.competitionId}</strong>
             </span>
             <button
               type="button"
@@ -1356,11 +1356,11 @@ export function CompletionScreen() {
           <div className="chrono-glass-well rounded-xl p-6 text-left space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
               <div>
-                <div className="text-xs font-mono text-[#8697AE]">Operator</div>
+                <div className="text-xs font-mono text-[#8697AE]">Player</div>
                 <div className="text-base font-bold text-[#FFFFFF] mt-1">{bootstrap.student.fullName}</div>
               </div>
               <div>
-                <div className="text-xs font-mono text-[#8697AE]">{isMockMode ? 'Mock Operator ID' : 'Competition ID'}</div>
+                <div className="text-xs font-mono text-[#8697AE]">{isMockMode ? 'Mock Player ID' : 'Competition ID'}</div>
                 <div className={`font-mono text-base font-bold mt-1 ${isMockMode ? 'text-[#FCD34D]' : 'text-[#00F0FF]'}`}>{bootstrap.student.competitionId}</div>
               </div>
               <div>
